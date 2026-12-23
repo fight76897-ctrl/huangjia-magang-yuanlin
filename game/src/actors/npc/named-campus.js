@@ -6,6 +6,7 @@ import {gaitPhase} from '../animation/avatar-gait.js'
 import {actorTiming} from '../animation/clip-player.js'
 import {modelFor,updateHost} from './named-actors.js'
 import {social} from '../../gameplay/social/named-social.js'
+import {vehicleThreat,dash,alertness} from './evade.js'
 import {enableImpact,advanceImpact,clearImpact,clearSceneImpacts} from '../../physics/impact/resident-impact.js'
 
 const {sin,cos,hypot,atan2,min,max}=Math
@@ -21,7 +22,7 @@ function resident(profile,i){
   const scale=height/1.76
   root.scale.set(scale*appearance.build,scale,scale*appearance.build)
   return {profile,root,id:profile.id,home:new Vector3(),phase:i*1.721,seed:i*.819,cadence:actorTiming(profile.id,i).cadence,
-    speed:0,dir:1,pause:0,stop:null,activity:'',range:Infinity,appearance}
+    speed:0,dir:1,pause:0,stop:null,activity:'',range:Infinity,appearance,run:{x:0,z:0},alarm:0}
 }
 
 // One persistent object per identity, even while a room is being disposed.
@@ -192,8 +193,21 @@ export function namedCampus({scene,world,state,hero,camera,lens,clear,onLesson,i
     const pace=clamp((state.speed||0)+.7*(gap-1),p.profile.speed,4.15)
     if(steer(p,target.x,target.z,pace,dt,.24))p.root.rotation.y+=wrap(angle-p.root.rotation.y)*(1-Math.exp(-dt*5))
   }
+  // Drop whatever they were doing and clear the road. They walk back later.
+  function escape(p,dt){
+    const {root,run}=p,a=root.position,threat=vehicleThreat(a,state.hull,alertness(p.seed*13+3)),speed=dash(run,threat,dt)
+    p.alarm=threat.side?min(1,p.alarm+dt*7):max(0,p.alarm-dt*1.1)
+    if(speed<.3)return false
+    const x=a.x+run.x*dt,z=a.z+run.z*dt
+    if(!valid(x,z,a)){run.x*=.4;run.z*=.4;return false}
+    p.speed=speed;p.phase+=gaitPhase(speed*dt/root.scale.y,speed)*p.cadence
+    a.set(x,floor(x,z),z);p.returning=true;p.pause=time+1.4;p.greet=p.talking=false
+    root.rotation.y+=clamp(wrap(atan2(-run.x,-run.z)-root.rotation.y),-dt*12,dt*12)
+    return true
+  }
   function move(p,dt){
     const {root,stop,home,profile}=p,a=root.position
+    if(!state.inside&&(state.hull?.active||p.alarm)&&p!==portrait?.person&&escape(p,dt))return
     if(p===portrait?.person){root.rotation.y=atan2(a.x-camera.position.x,a.z-camera.position.z);return}
     if(p===companion?.person){if(!lens.active)join(p,dt);return}
     const near=pos.distanceToSquared(a)<6.25&&!lens.active&&walking(state)

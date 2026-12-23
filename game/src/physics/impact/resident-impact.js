@@ -55,10 +55,12 @@ export function enableImpact(person,world,eligible=()=>true){
   person.previous=root.position.clone()
   person.down=false;person.flight=null;person.protectedUntil=-Infinity
   person.knockDown=(t,side,hit)=>{
-    if(!hit||!root.visible||person.seated||person.flight||t<person.protectedUntil||!eligible())return false
+    // Someone walking back to their spot can be hit again. They still return
+    // to the original place, not to wherever the first collision left them.
+    if(!hit||!root.visible||person.seated||person.flight&&person.down||t<person.protectedUntil||!eligible())return false
     const indoor=!!person.indoorRoom
     if(indoor&&hit.mode!=='walk')return false
-    const strike={...hit,side:side??hit.side}
+    const strike={...hit,side:side??hit.side,anchor:person.flight?.anchor}
     const obstacles=indoor?person.indoorRoom.world:world
     if(indoor)strike.floor=person.indoorRoom.heightAt??(()=>0)
     let flight=npcFlight(root,obstacles,strike)

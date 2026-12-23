@@ -6,6 +6,9 @@ import {gaitSpeeds} from '../../physics/movement/motion.js'
 import {gaitPhase} from '../animation/avatar-gait.js'
 import {part} from '../avatar/avatar-mesh.js'
 import {ambientPerson} from './named-actors.js'
+import {vehicleThreat,dash,alertness} from './evade.js'
+import {haltSignal} from '../animation/detention.js'
+import {enableImpact,advanceImpact,clearImpact} from '../../physics/impact/resident-impact.js'
 
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const yaw=(a,b)=>Math.atan2(a.x-b.x,a.z-b.z)
@@ -52,25 +55,32 @@ function detour(from,to,clear,size){
 // sample the same twelve rays so they can also queue along a narrow walkway.
 const sectors=[0,5,-5,2,-2],spacing=.88
 
+// Nobody pulls a driver out of a moving car. An officer has to stand at the
+// door, or run level with a bicycle, for this long before the arrest counts.
+const doorTime=.55,sideTime=.4,crawl=2.2,arm=.62
+
 // Keep the original root available at boot. The other residents and their rigs
 // are allocated on demand and stay out of the population and contact queues.
 export function createPursuit(scene,world){
   const probe=new Capsule(new Vector3(),new Vector3(),.32)
   const next=new Vector3(),previous=new Vector3()
-  const guards=[]
+  const guards=[],team={},local={x:0,z:0}
   let searched=false
   function recruit(){
     const index=guards.length
     const guard=ambientPerson(scene,'NightPatrolPursuit'+(index||''),index,0x214d73,true)
     guard.profile.appearance.lower=1
-    guard.floor=ground
-    guard.nav={sector:sectors[index],goal:new Vector3(),path:[],equipped:false}
+    guard.floor=ground;enableImpact(guard,world)
+    Object.assign(guard,{pursuer:true,run:{x:0,z:0},alarm:0,alert:alertness(index*23+7,.55)})
+    guard.nav={sector:sectors[index],goal:new Vector3(),aim:new Vector3(),path:[],equipped:false,hold:0,signal:0,look:0,sight:false}
     hide(guard)
     guards.push(guard)
+    team.onRecruit?.(guard)
   }
   function hide(guard){
-    guard.root.visible=false;guard.speed=guard.phase=0
-    guard.nav.path.length=0;guard.nav.cellSize=.8;guard.nav.retry=0
+    if(guard.flight)clearImpact(guard)
+    guard.root.visible=false;guard.speed=guard.phase=guard.alarm=guard.run.x=guard.run.z=0
+    guard.nav.path.length=0;guard.nav.cellSize=.8;guard.nav.retry=guard.nav.hold=guard.nav.signal=guard.nav.look=0
   }
   function reset(){for(const guard of guards)hide(guard)}
   recruit()
@@ -91,14 +101,15 @@ export function createPursuit(scene,world){
       if(other!==guard&&other.root.visible&&gap(point,other.root.position)<spacing)return other.root.position
     }
   }
-  function dispatch(guard,target,heading){
+  function dispatch(guard,target,heading,riding){
     const {root,nav}=guard,pos=root.position
-    for(const radius of [12,8,5,3])for(let i=0;i<12;i++){
+    // A faster player needs more warning, and a longer run-up looks less sudden.
+    for(const radius of riding?[24,17,11,6]:[16,11,7,4])for(let i=0;i<12;i++){
       const offset=i%2?(i+1)/2:-i/2
       const angle=heading+(nav.sector+offset)*Math.PI/6
       next.set(target.x-radius*Math.sin(angle),0,target.z+radius*Math.cos(angle))
       if(neighbour(guard,next)||!clear(target,next))continue
-      pos.set(next.x,ground(next.x,next.z),next.z)
+      pos.set(next.x,ground(next.x,next.z),next.z);guard.previous.copy(pos)
       root.rotation.y=yaw(pos,target);root.visible=true
       guard.phase=MathUtils.euclideanModulo(nav.sector,12)*Math.PI/6
       return true
@@ -116,10 +127,66 @@ export function createPursuit(scene,world){
     }
     return false
   }
-  function advance(guard,t,dt,target,reach){
+  // Where to run for a vehicle: round the nearer corner to the door, or to the
+  // point that a moving one is about to reach.
+  function approach(guard,hull,out){
+    const pos=guard.root.position
+    hull.toLocal(pos.x,pos.z,local)
+    const side=Math.abs(local.x)<.25?(guard.nav.sector<0?-1:1):Math.sign(local.x)
+    const beside=Math.abs(local.x)>hull.w+.30
+    const x=side*(hull.w+(beside?.44:.62)),z=beside?-.12:Math.sign(local.z||1)*(hull.l+.36)
+    const c=Math.cos(hull.yaw),s=Math.sin(hull.yaw)
+    const lead=hull.speed>crawl?MathUtils.clamp(gap(pos,hull)/(gaitSpeeds.sprint+hull.speed),0,1.1):0
+    out.set(hull.x+c*x-s*z+hull.vx*lead,0,hull.z+s*x+c*z+hull.vz*lead)
+    return out
+  }
+  // Coachwork is solid for officers as well.
+  function keepOut(pos,hull){
+    hull.toLocal(pos.x,pos.z,local)
+    const px=hull.w+.29-Math.abs(local.x),pz=hull.l+.29-Math.abs(local.z)
+    if(px<=0||pz<=0)return
+    const lateral=px<pz,x=lateral?px*(Math.sign(local.x)||1):0,z=lateral?0:pz*(Math.sign(local.z)||1)
+    const c=Math.cos(hull.yaw),s=Math.sin(hull.yaw)
+    next.set(pos.x+c*x-s*z,0,pos.z+s*x+c*z)
+    if(clear(pos,next))pos.set(next.x,ground(next.x,next.z),next.z)
+  }
+  // Jump clear of a bumper that will not stop, then take up the chase again.
+  function dodge(guard,t,dt,hull){
+    const {root,run}=guard,pos=root.position,threat=vehicleThreat(pos,hull,guard.alert),rush=dash(run,threat,dt,4.6)
+    guard.alarm=threat.side?Math.min(1,guard.alarm+7*dt):Math.max(0,guard.alarm-1.4*dt)
+    if(!threat.side||rush<.3)return false
+    previous.copy(pos)
+    next.set(pos.x+run.x*dt,0,pos.z+run.z*dt)
+    if(clear(pos,next)&&!neighbour(guard,next))pos.set(next.x,ground(next.x,next.z),next.z)
+    const angle=Math.atan2(-run.x,-run.z)-root.rotation.y,travel=gap(previous,pos)
+    root.rotation.y+=MathUtils.clamp(Math.atan2(Math.sin(angle),Math.cos(angle)),-11*dt,11*dt)
+    guard.speed=dt>0?travel/dt:0;guard.phase+=gaitPhase(travel,guard.speed)
+    guard.nav.path.length=0;guard.nav.hold=0;guard.nav.signal*=Math.exp(-12*dt)
+    guard.pose(t,'chase',gap(pos,hull))
+    return true
+  }
+  // With the vehicle still some way off, stand in its path and wave it down.
+  function block(guard,t,dt,hull){
+    const {root,nav}=guard,pos=root.position,{speed}=hull
+    if(speed<=crawl)return false
+    const ux=hull.vx/speed,uz=hull.vz/speed,dx=pos.x-hull.x,dz=pos.z-hull.z
+    const ahead=dx*ux+dz*uz-hull.l
+    if(ahead<0||ahead>17||Math.abs(dz*ux-dx*uz)>hull.w+1.1)return false
+    // The sweep along the road is long, so look again only a few times a second.
+    nav.look-=dt
+    if(nav.look<=0){nav.look=.3;nav.sight=clear(pos,hull)}
+    if(!nav.sight)return false
+    const angle=yaw(pos,hull)-root.rotation.y
+    root.rotation.y+=MathUtils.clamp(Math.atan2(Math.sin(angle),Math.cos(angle)),-9*dt,9*dt)
+    guard.speed=nav.hold=0;nav.path.length=0
+    nav.signal=MathUtils.damp(nav.signal,1,11,dt)
+    guard.pose(t,'guard',gap(pos,hull));haltSignal(guard,nav.signal)
+    return true
+  }
+  function advance(guard,t,dt,target,reach,hull,quarry){
     const {root,nav}=guard,pos=root.position
     previous.copy(pos)
-    const speed=Math.min(gaitSpeeds.sprint,guard.speed+12*dt,gaitSpeeds.brisk+2.4*Math.max(0,gap(pos,target)-reach))
+    const speed=Math.min(gaitSpeeds.sprint,guard.speed+12*dt,gaitSpeeds.brisk+2.4*Math.max(0,gap(pos,target)-reach)+(hull?hull.speed:0))
     let budget=speed*dt
     if(!nav.retry&&gap(nav.goal,target)>2){nav.path.length=0;nav.cellSize=.8}
     while(budget>1e-6){
@@ -154,12 +221,17 @@ export function createPursuit(scene,world){
       if(other)break
       if(nav.path.length&&d-step<1e-6)nav.path.shift()
     }
-    const distance=gap(pos,target),travel=gap(previous,pos)
-    const angle=yaw(pos,nav.path[0]??target)-root.rotation.y
+    if(hull&&hull.speed<=crawl)keepOut(pos,hull)
+    const distance=gap(pos,quarry),travel=gap(previous,pos)
+    const angle=yaw(pos,nav.path[0]??(gap(pos,target)>.3?target:quarry))-root.rotation.y
     root.rotation.y+=MathUtils.clamp(Math.atan2(Math.sin(angle),Math.cos(angle)),-10*dt,10*dt)
     guard.speed=dt>0?travel/dt:0
     guard.phase+=gaitPhase(travel,guard.speed)
-    guard.pose(t,travel?'chase':'guard',distance)
+    // An officer in front of the bumper signals the driver to pull over.
+    const halt=!!hull&&hull.speed<=crawl&&distance<3.6&&guard.speed<2.6
+    nav.signal=MathUtils.damp(nav.signal,+halt,9,dt)
+    guard.pose(t,travel>.4*dt?'chase':'guard',distance)
+    if(nav.signal>.01&&distance<30)haltSignal(guard,nav.signal)
     if(guard.model&&!nav.equipped){uniform(guard.model.skin);nav.equipped=true}
     return distance
   }
@@ -171,22 +243,39 @@ export function createPursuit(scene,world){
     while(guards.length<count)recruit()
     for(let i=count;i<guards.length;i++)hide(guards[i])
     dt=MathUtils.clamp(dt,0,.12);searched=false
-    const target=state.pos,reach=state.mode==='car'?1.8:1.05
-    let distance=Infinity,catchDistance=Infinity,officer=null
+    const quarry=state.pos,hull=state.hull?.active?state.hull:null,reach=hull?.12:state.mode==='car'?1.8:1.05
+    const enclosed=state.mode==='car'
+    let distance=Infinity,catchDistance=Infinity,officer=null,grabbing=0
     for(let i=0;i<count;i++){
-      const guard=guards[i],{root,nav}=guard
+      const guard=guards[i],{root,nav}=guard,pos=root.position
       nav.retry=Math.max(0,nav.retry-dt)
       if(!root.visible){
         if(nav.retry)continue
-        if(!dispatch(guard,target,state.yaw??0)){nav.retry=.5;continue}
+        if(!dispatch(guard,quarry,state.yaw??0,!!hull)){nav.retry=.5;continue}
       }
-      const d=advance(guard,t,dt,target,reach)
+      guard.previous.copy(pos)
+      if(guard.flight){
+        // Knocked over by the vehicle: get up and carry on from there.
+        advanceImpact(guard,dt)
+        if(!guard.down){clearImpact(guard);guard.protectedUntil=t+.5}
+        guard.speed=0;nav.hold=0;nav.path.length=0
+        const d=gap(pos,quarry)
+        guard.pose(t,'guard',d);distance=Math.min(distance,d)
+        continue
+      }
+      if(hull&&(dodge(guard,t,dt,hull)||block(guard,t,dt,hull))){distance=Math.min(distance,gap(pos,quarry));continue}
+      const d=advance(guard,t,dt,hull?approach(guard,hull,nav.aim):quarry,reach,hull,quarry)
       distance=Math.min(distance,d)
-      if(d<=reach&&d<catchDistance&&Math.abs(root.position.y-target.y)<.65&&clear(root.position,target)){
-        catchDistance=d;officer=guard
-      }
+      const close=(hull?hull.gap(pos.x,pos.z)<=arm:d<=reach)&&Math.abs(pos.y-quarry.y)<.65&&clear(pos,hull?nav.aim:quarry)
+      if(!hull){if(close&&d<catchDistance){catchDistance=d;officer=guard}continue}
+      const level=enclosed?hull.speed<crawl:Math.abs(hull.speed-guard.speed)<3&&hull.speed<6.6
+      nav.hold=close&&level?nav.hold+dt:Math.max(0,nav.hold-2*dt)
+      const need=enclosed?doorTime:sideTime
+      grabbing=Math.max(grabbing,Math.min(1,nav.hold/need))
+      if(nav.hold>=need&&d<catchDistance){catchDistance=d;officer=guard}
     }
-    return {caught:!!officer,distance,officer}
+    if(officer)for(const guard of guards)guard.nav.hold=0
+    return {caught:!!officer,distance,officer,...hull&&{grabbing}}
   }
-  return {root:guards[0].root,guards,update,reset}
+  return Object.assign(team,{root:guards[0].root,guards,update,reset})
 }

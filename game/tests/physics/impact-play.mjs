@@ -27,7 +27,7 @@ try{
     const subject=students.people.find(p=>p.root.visible&&!p.seat&&!p.leaving)
     if(!subject)throw Error('No visible pedestrian')
     const start=subject.root.position.set(27,0,-65).clone()
-    subject.previous.copy(start);subject.speed=0;subject.wait=gameplay.time+25;subject.alpha=1
+    subject.previous.copy(start);subject.speed=0;subject.wait=gameplay.time+25;subject.alpha=1;subject.alert=0 // does not see the scooter coming
     const captures={},log={id:subject.id,peak:0,seen:0,approachSpeed:0,closest:Infinity,stages:[],recovered:false}
     keys.add('KeyW');keys.add('ShiftLeft')
     const capture=name=>{

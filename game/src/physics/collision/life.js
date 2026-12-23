@@ -1,8 +1,13 @@
 import {student} from '../../actors/player/people.js'
 import {knockdown} from '../impact/knockdown.js'
-import {ground,hong,mixPoint,yiCourt} from '../../world/map/layout.js'
+import {ground,hong,mixPoint,yiCourt,canStep} from '../../world/map/layout.js'
+import {Capsule} from 'three/addons/math/Capsule.js'
+import {Vector3} from 'three'
 import {crankAngle} from '../../vehicles/bicycle/cycling.js'
 import {boarding} from '../../vehicles/traffic/vehicle-transit.js'
+import {sweepHull,personRadius} from './vehicle-hull.js'
+import {vehicleThreat,dash,alertness} from '../../actors/npc/evade.js'
+import {gaitPhase} from '../../actors/animation/avatar-gait.js'
 
 // Pedestrian routes are game staging, expressed in the same coordinates as the campus.
 const walks=[
@@ -64,20 +69,41 @@ export function impact(a,b,c,d,dt,vehicle,rider,car=false){
     dx:normal.x,dz:normal.z,timeOfImpact:u*dt,radius}
 }
 
+// The same result for a vehicle with its real footprint. Bumper, corners and
+// flanks each give their own normal, so a side-swipe no longer reads as a
+// head-on hit from the middle of the car.
+export function hullImpact(a,b,c,d,dt,mode,rider,hull){
+  if(!(dt>0)||Math.abs(b.y-d.y)>1.05)return null
+  const incoming=typeof rider==='string'?rider:rider?'bike':'walk'
+  const radius=incoming==='walk'?personRadius:.42
+  const touch=sweepHull(a,b,hull.lastYaw,hull.yaw,hull.w,hull.l,c,d,radius)
+  if(!touch)return null
+  const {normal,time,local,face}=touch,impactSpeed=Math.round(touch.closing/dt*1e9)/1e9
+  if(impactSpeed<.05)return null
+  const playerClosing=((b.x-a.x)*normal.x+(b.z-a.z)*normal.z)/dt,otherClosing=impactSpeed-playerClosing
+  const offset=Math.max(-1,Math.min(1,-local.x/(hull.w+.06)))
+  const car=mode==='car',other=playerClosing>.02||face==='side'||incoming!=='walk'&&impactSpeed>=3.5
+  const player=!car&&(incoming!=='walk'?impactSpeed>=2.2:impactSpeed>=(mode==='scooter'?7.4:4.6))
+  return {mode,playerMode:incoming!=='walk'&&otherClosing>playerClosing?incoming:mode,player,other,
+    normal,impactSpeed,force:impactSpeed,closingSpeed:impactSpeed,side:offset<0?-1:1,offset,
+    dx:normal.x,dz:normal.z,timeOfImpact:time*dt,radius,face,hull,drive:playerClosing}
+}
+
 // Named students and student volunteers share the contact loop with staff.
 const studentIds=new Set(['lin-zhixia','chen-yuhang','zhou-yuan','su-qing','liang-jiawen',
   'he-yutong','huang-zixuan','xu-xinyi','lu-jingming','fang-xiaotong','dragon','race','student'])
 
 // Each pair must separate before another impulse can be applied.
 const contacts=new WeakMap()
-export function contactImpact(actor,a,b,dt,mode,onStudentHit){
-  const d=actor.root.position,latched=contacts.get(actor)
+export function contactImpact(actor,a,b,dt,mode,onStudentHit,hull=null){
+  const d=actor.root.position,latched=contacts.get(actor),solid=hull?.active
   if(latched){
-    if(b.distanceToSquared(d)<latched*latched)return null
+    if(solid?hull.gap(d.x,d.z)<personRadius+.16:b.distanceToSquared(d)<latched*latched)return null
     contacts.delete(actor)
   }
   if(!actor.root.visible||actor.down||!actor.previous||d.distanceToSquared(b)>25||actor.previous.distanceToSquared(d)>5)return null
-  const hit=impact(a,b,actor.previous,d,dt,mode,actor.riding?(actor.mode||'bike'):false)
+  const rider=actor.riding?(actor.mode||'bike'):false
+  const hit=solid?hullImpact(a,b,actor.previous,d,dt,mode,rider,hull):impact(a,b,actor.previous,d,dt,mode,rider)
   if(!hit)return null
   contacts.set(actor,hit.radius+.2)
   if(onStudentHit&&hit.other&&hit.mode!=='walk'&&actor.visitor==null&&
@@ -109,7 +135,7 @@ export function campusLife(scene,world,owned=()=>false){
     const visitor=visitors.get(i)
     if(visitor!=null)person.root.name='CampusVisitor'+visitor
     const walker={...person,riding,student:visitor==null,role:roles[i],visitor,sections,total,speed:riding?4.55+i%3:1.05+(i%6)*.12,
-      previous:person.root.position.clone(),delay:0,fallAt:-Infinity,protectedUntil:0}
+      previous:person.root.position.clone(),delay:0,fallAt:-Infinity,protectedUntil:0,slip:new Vector3(),run:{x:0,z:0},stride:0}
     if(riding){
       Object.assign(walker,bike)
       walker.canTake=t=>walker.riding&&walker.root.visible&&!walker.down&&t>=walker.protectedUntil&&!owned(bike.rideId)
@@ -127,8 +153,25 @@ export function campusLife(scene,world,owned=()=>false){
     }
     return walker
   })
+  const probe=new Capsule(new Vector3(),new Vector3(),.3)
+  // The timetable owns the route. A dodge is an offset from it that fades out
+  // once the road is clear, so nobody has to teleport back onto the path.
+  function sidestep(s,state,dt){
+    if(s.riding)return 0
+    const p=s.root.position,threat=vehicleThreat(p,state.hull,s.alert??alertness(s.role*7+s.total)),speed=dash(s.run,threat,dt)
+    if(speed>.3){
+      const x=p.x+s.run.x*dt,z=p.z+s.run.z*dt,y=ground(x,z)
+      probe.start.set(x,y+.35,z);probe.end.set(x,y+1.4,z)
+      if(canStep(p.x,p.z,x,z)&&!world?.capsuleIntersect(probe)){s.slip.x+=s.run.x*dt;s.slip.z+=s.run.z*dt}
+      return speed
+    }
+    const away=s.slip.length()
+    if(away>0)s.slip.multiplyScalar(Math.max(0,1-1.1*dt/away))
+    return 0
+  }
   function update(t,state,previous,dt){
     let playerHit=null
+    const wheels=state.hull?.active
     people.forEach((s,i)=>{
       const density=(s.riding?state.trafficDensity:state.crowdDensity)??1
       if(state.quiet||state.crowdDensity===0||((i*17+3)%37)/37>=density){s.root.visible=false;return}
@@ -165,21 +208,29 @@ export function campusLife(scene,world,owned=()=>false){
       s.nextCheck=t+Math.min(.64,distance/240)
       if(!s.root.visible)return
       s.previous.copy(s.root.position)
-      s.root.position.set(x,ground(x,z),z)
+      if(!active)s.slip.set(0,0,0)
+      const flee=active&&(state.hull?.active||s.slip.x||s.slip.z)?sidestep(s,state,dt):0
+      s.root.position.set(x+s.slip.x,0,z+s.slip.z);s.root.position.y=ground(s.root.position.x,s.root.position.z)
       if(s.returnFrom){
-        const u=Math.min(1,(t-s.recovered)/2.6)
+        // A long throw takes longer to walk back from than a short one.
+        s.rejoin??=Math.max(2.6,Math.hypot(s.returnFrom.x-x,s.returnFrom.z-z)/2.1)
+        const u=Math.min(1,(t-s.recovered)/s.rejoin)
         s.root.position.lerp(s.returnFrom,1-u)
-        if(u===1)s.returnFrom=null
+        if(u===1)s.returnFrom=s.rejoin=null
       }
-      s.root.rotation.y=Math.atan2(a[0]-b[0],a[1]-b[1])+(u<1?0:Math.PI)
+      const course=Math.atan2(a[0]-b[0],a[1]-b[1])+(u<1?0:Math.PI),face=flee?Math.atan2(-s.run.x,-s.run.z):course
+      const swing=Math.atan2(Math.sin(face-s.root.rotation.y),Math.cos(face-s.root.rotation.y))
+      s.root.rotation.y=active&&!s.riding?s.root.rotation.y+swing*Math.min(1,dt*11):face
+      if(flee)s.stride+=gaitPhase(s.root.position.distanceTo(s.previous),flee)
       s.down=false
-      if(active&&previous&&!playerHit&&t>s.protectedUntil&&s.previous.distanceToSquared(s.root.position)<1){
-        const hit=contactImpact(s,previous,state.pos,dt,state.mode,state.onStudentHit)
+      if(active&&previous&&(!playerHit||wheels)&&t>s.protectedUntil&&s.previous.distanceToSquared(s.root.position)<1){
+        const hit=contactImpact(s,previous,state.pos,dt,state.mode,state.onStudentHit,state.hull)
         if(hit){
-          if(hit.player||state.mode==='car'&&hit.impactSpeed>=3.5)playerHit=hit
+          state.onContact?.(hit,s)
+          if(hit.player||state.mode==='car'&&hit.impactSpeed>=3.5)playerHit??=hit
           if(hit.other){
             if(hit.impactSpeed>=3.5)state.memory?.set('incident')
-            s.down=true
+            s.down=true;s.slip.set(0,0,0);s.run.x=s.run.z=0
             s.reaction=knockdown(s,world,hit.normal,hit.force,-hit.side,hit)
             s.protectedUntil=t+s.reaction.duration+.3
             s.delay+=s.reaction.duration;return
@@ -188,7 +239,8 @@ export function campusLife(scene,world,owned=()=>false){
       }
       const phase=s.riding?crankAngle(time*s.speed/s.root.scale.x):time*s.speed*3.16
       if(!active||distance<21||t>=s.nextPose){
-        s.animate(t,phase+i,s.speed,s.riding,0,false,state.raining??[2,4,5,7].includes(state.weather))
+        const pace=flee||(s.returnFrom?Math.min(3.4,s.root.position.distanceTo(s.previous)/Math.max(dt,.001)):s.speed)
+        s.animate(t,phase+i+s.stride,pace,s.riding,0,false,state.raining??[2,4,5,7].includes(state.weather))
         s.nextPose=t+(distance>40?.125:.065)
       }
       s.detail(t,distance,false,s.riding,s.riding?phase+i:undefined)

@@ -2,11 +2,14 @@ import * as T from 'three'
 import {part} from '../../actors/avatar/avatar-mesh.js'
 import {wheelRadius} from '../bicycle/cycling.js'
 import {speeds} from '../../physics/movement/motion.js'
-import {poseRotation} from '../../actors/animation/avatar-poses.js'
+import {poseRotation,poseHeight} from '../../actors/animation/avatar-poses.js'
 
 const {smoothstep:ease,clamp,damp}=T.MathUtils
 const up=new T.Vector3(0,1,0),axisX=new T.Vector3(1,0,0),axisZ=new T.Vector3(0,0,1)
 const lengths={bike:1.12,scooter:1.03,board:.72,car:1.84}
+// Metres covered by one cycle of the recorded walk, and the joints it moves.
+const walkCycle=1.65,walkers=['Pelvis','Spine','Chest','LThigh','LShin','LAnkle','LToe','RThigh','RShin','RAnkle','RToe',
+  'LClavicle','LArm','LForearm','RClavicle','RArm','RForearm']
 const envelope=(v,a,b,c,d)=>ease(v,a,b)*(1-ease(v,c,d))
 const scratch=new T.Quaternion(),rotation=new T.Quaternion()
 const angles=new T.Euler(),thighRest=new T.Quaternion(1,0,0,0)
@@ -181,6 +184,8 @@ export function boarding(root,from,to,delta,yaw,t,vehicle,summon=false,minApproa
   route.push(stand)
   const track=new T.CatmullRomCurve3(route),length=summon?0:track.getLength()
   const approach=summon?.22:clamp(length/(speeds.walk.cruise*.905),minApproach,4.6),duration=lengths[mode]+approach
+  // Further than a step or two away, walk to the vehicle facing where you go.
+  const stroll=ease(length,.6,1.3),tangent=new T.Vector3()
   let lastSample=-1
   if(rig){
     const {Spine,Chest,Neck,Skull}=rig.lookup
@@ -191,7 +196,7 @@ export function boarding(root,from,to,delta,yaw,t,vehicle,summon=false,minApproa
       side:new T.Vector3(),elbow:new T.Vector3(),dir:new T.Vector3(),legs,arms,headPath:[Spine,Chest,Neck,Skull]})
   }
   const state={from,to,mode,entering,side,start:t,duration,progress:0,offset:new T.Vector3(),anchor,
-    seat:entering?0:1,reach:0,stepOver:0,door:0,duck:0,apply,advance}
+    seat:entering?0:1,reach:0,stepOver:0,door:0,duck:0,going:0,gait:0,apply,advance}
   function advance(now){
     state.progress=clamp((now-t)/duration,0,1)
     const elapsed=(entering?state.progress:1-state.progress)*duration
@@ -207,9 +212,18 @@ export function boarding(root,from,to,delta,yaw,t,vehicle,summon=false,minApproa
     if(summon){anchor.copy(stand).multiplyScalar(approachMix-1);path.copy(stand)}
     else {anchor.set(0,0,0);track.getPointAt(approachMix,path)}
     if(!entering)anchor.add(delta)
+    state.going=0
+    if(stroll>0){
+      track.getTangentAt(clamp(approachMix,.002,.998),tangent)
+      const s=entering?1:-1,heading=Math.atan2(-s*tangent.x,-s*tangent.z)-state.turn
+      state.turn+=Math.atan2(Math.sin(heading),Math.cos(heading))*stroll*envelope(approachMix,.01,.17,.76,.98)
+      state.going=stroll*envelope(approachMix,0,.10,.86,1)
+      state.gait=((s*approachMix*length/walkCycle)%1+1)%1
+      state.walk*=1-state.going
+    }
     state.offset.copy(path).multiplyScalar(1-state.seat).add(anchor)
     if(car){
-      state.offset.x+=.102*envelope(u,.015,.103,.12,.196)-.33*envelope(u,.13,.28,.32,.53)
+      state.offset.x+=.130*envelope(u,.010,.094,.128,.205)-.33*envelope(u,.13,.28,.32,.53)
       state.offset.z+=.32*envelope(u,.12,.26,.33,.54)
     }
     return state.progress<1
@@ -233,6 +247,14 @@ export function boarding(root,from,to,delta,yaw,t,vehicle,summon=false,minApproa
       bone.quaternion.slerp(from,1-guided)
     }
     Pelvis.position.lerp(pelvis,1-mix)
+    if(state.going>.001){
+      for(const name of walkers){
+        const q=poseRotation(model,'Walk',name,state.gait)
+        if(q)lookup[name].quaternion.slerp(q,state.going)
+      }
+      const height=poseHeight(model,'Walk',state.gait)
+      if(height!==null)Pelvis.position.y+=(height-Pelvis.position.y)*state.going
+    }
     Pelvis.position.y+=.013*walk*walk+(car?-.093*duck:board?-.035*stepOver:.047*stepOver)
     Spine.rotateX(car?-.54*duck-.19*state.reach:-.2*stepOver)
     Chest.rotateZ(side*(car?.21*duck:-.105*stepOver))

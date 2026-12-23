@@ -151,6 +151,7 @@ export function fleetVisuals(scene,root){
   const parked=new Map(),models=new Map(),batches=new Map(),sources=new Map(),skins=new Map()
   const materials=[new T.MeshLambertMaterial({vertexColors:true}),new T.MeshPhongMaterial({shininess:42}),
     new T.MeshPhongMaterial({vertexColors:true,transparent:true,opacity:.37,depthWrite:false,side:T.DoubleSide})]
+  const nose=new T.Vector3(0,0,1),lay=new T.Quaternion()
   const matrix=new T.Matrix4(),q=new T.Quaternion(),scale=new T.Vector3(),color=new T.Color(),eye=new T.Vector3(Infinity,0,0)
   const pixels=new Uint8Array(32*32*4).fill(255)
   for(let i=0;i<1024;i++){
@@ -235,13 +236,17 @@ export function fleetVisuals(scene,root){
       scale.set(1,1,1)
       if(far&&v.mode==='car')scale.set(v.width/1.66,v.height/1.63,v.length/3.36)
       q.setFromAxisAngle(T.Object3D.DEFAULT_UP,-v.yaw)
+      // A ride that was knocked over rests on its handlebar and pedal.
+      if(v.tilt)q.multiply(lay.setFromAxisAngle(nose,-v.tilt))
       matrix.compose(v,q,scale);color.set(v.color)
+      if(v.tilt)matrix.elements[13]+=.17*Math.sin(Math.abs(v.tilt))
       for(const m of batches.get(key)){
         m.setMatrixAt(m.count,matrix)
         if(m.material===materials[1])m.setColorAt(m.count,color)
         m.count++
       }
-      scale.set(v.width*1.52,1,v.length*1.26)
+      scale.set((v.width+(v.tilt?.45*Math.abs(v.tilt):0))*1.52,1,v.length*1.26)
+      q.setFromAxisAngle(T.Object3D.DEFAULT_UP,-v.yaw)
       matrix.compose(v,q,scale);matrix.elements[13]+=.018
       shadows.setMatrixAt(shadows.count++,matrix)
     }

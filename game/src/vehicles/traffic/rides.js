@@ -32,6 +32,7 @@ import {Capsule} from 'three/addons/math/Capsule.js'
 import {lanes,segmentDistance,gateway,ground,screenWall,onLakeSteps,entrance,walkable,canStep} from '../../world/map/layout.js'
 import {lotCars,setParkingContacts} from '../../world/roads/north-parking.js'
 import {fleetContacts} from '../../physics/collision/fleet-contacts.js'
+import {bodies} from '../../physics/collision/vehicle-hull.js'
 import {fleetVisuals} from './fleet-models.js'
 import {boarding,bicycleFeedback} from './vehicle-transit.js'
 import {campusTank} from '../car/campus-tank.js'
@@ -63,6 +64,9 @@ export function surfaceAt({inside,boat,deck,pos:{x,z}},sites){
 
 export function prepareFleet(k){k.dynamicFleet=true;return k}
 
+// Parked rides are lighter than the same model with someone in the saddle.
+const parkedMass={bike:18,board:4,scooter:96,car:1100,tank:bodies.tank.mass}
+const heaviest={car:120,tank:2000}
 const labels={bike:'骑自行车',car:'进入汽车',board:'使用滑板',scooter:'驾驶小电驴'}
 const sizes={bike:[1.8,.57,1.15],car:[3.36,1.66,1.63],board:[.97,.26,.15],scooter:[1.49,.62,1.35]}
 const colors={bike:0xf3aa26,car:0x25b8a0,board:0x13998a,scooter:0x13998a}
@@ -138,6 +142,7 @@ export function parking(scene,root,world,studentVehicles=[]){
     else visuals.park(v)
   }
   function take(v){
+    v.tilt=0
     if(fleet.delete(v.id)){
       parked.delete(v.id);contacts.remove(v);visuals.remove(v)
     }
@@ -202,6 +207,50 @@ export function parking(scene,root,world,studentVehicles=[]){
     // The slot and approach were clear at pickup, even if all new probes fail.
     if(!found){park(v,v.mount.x,v.mount.z,v.mount.yaw,true);pos.copy(v.approach)}
     active=null;visuals.update(pos);save();return true
+  }
+  // A car sends parked bicycles and scooters flying, a tank pushes cars too.
+  // They slide to rest on the road surface and keep their new place.
+  const loose=new Map()
+  function shove(x,z,yaw,vel,kind,onHit){
+    const limit=heaviest[kind],speed=Math.hypot(vel.x,vel.z)
+    if(!limit||speed<.3||!active)return
+    contacts.overlapping(x,z,yaw,active.width/2,active.length/2,active,(v,nx,nz,depth)=>{
+      const mass=v===tank?parkedMass.tank:parkedMass[v.mode],closing=vel.x*nx+vel.z*nz
+      if(mass>limit||closing<=0)return
+      const a=v.x+nx*(depth+.01),b=v.z+nz*(depth+.01)
+      if(!contacts.freeAt(a,b,v.yaw,v,v))return
+      const share=bodies[kind].mass/(bodies[kind].mass+mass),old=loose.get(v.id)
+      if(!old){
+        onHit?.(mass,closing)
+        // Clear the vehicle's path as well, towards the nearer side.
+        const side=Math.sign((v.x-x)*Math.cos(yaw)+(v.z-z)*Math.sin(yaw))||1
+        loose.set(v.id,{v,vx:0,vz:0,spin:(mass>500?.35:1.9)*side*Math.min(1,closing/7),fall:side*(v.tilt?Math.sign(v.tilt)*side:1)})
+      }
+      const slide=loose.get(v.id),gain=closing*share*1.08-(slide.vx*nx+slide.vz*nz),drift=Math.min(3.2,.32*closing)
+      if(gain>0){slide.vx+=nx*gain;slide.vz+=nz*gain}
+      if(!old){slide.vx+=Math.cos(yaw)*drift*slide.fall;slide.vz+=Math.sin(yaw)*drift*slide.fall}
+      moveParked(v,a,b,v.yaw)
+    })
+  }
+  function moveParked(v,x,z,yaw){
+    contacts.remove(v);Object.assign(v,{x,z,yaw,y:ground(x,z)});contacts.place(v)
+    v.base=0;saved.set(v.id,{x,z,yaw})
+    if(v===tank)tracked?.place(v,yaw);else visuals.park(v)
+  }
+  function settle(dt){
+    if(!loose.size||!(dt>0))return
+    for(const [id,s] of loose){
+      const {v}=s,speed=Math.hypot(s.vx,s.vz),light=parkedMass[v.mode]<500&&v!==tank
+      if(fleet.get(id)!==v){loose.delete(id);continue}
+      if(light&&v.mode!=='board')v.tilt=T.MathUtils.clamp((v.tilt??0)+s.fall*dt*4.4,-1.36,1.36)
+      const done=speed<.12&&(!light||v.mode==='board'||Math.abs(v.tilt)>=1.36)
+      const k=Math.max(0,1-(light?5.2:7.6)*dt/Math.max(speed,1e-6))
+      s.vx*=k;s.vz*=k;s.spin*=Math.exp(-2.4*dt)
+      const x=v.x+s.vx*dt,z=v.z+s.vz*dt,yaw=v.yaw+s.spin*dt
+      if(contacts.freeAt(x,z,yaw,v,v))moveParked(v,x,z,yaw)
+      else{s.vx*=-.2;s.vz*=-.2;s.spin=0;if(speed<.6)s.vx=s.vz=0;visuals.park(v)}
+      if(done){loose.delete(id);save()}
+    }
   }
   const reach=new Capsule(new T.Vector3(),new T.Vector3(),.28)
   let nextHandoff=0
@@ -286,7 +335,7 @@ export function parking(scene,root,world,studentVehicles=[]){
     contacts.dispose();visuals.dispose();tracked?.dispose()
     if(world)setParkingContacts(null)
   }
-  return {parked,fleet,get active(){return active},get tank(){return active===tank?tracked:null},change,animate,busy,nearest:contacts.nearest,save,dispose,drop,
+  return {parked,fleet,shove,settle,get active(){return active},get tank(){return active===tank?tracked:null},change,animate,busy,nearest:contacts.nearest,save,dispose,drop,
     owns:id=>saved.has(id),handoffSide,
     fits:(x,z,yaw)=>contacts.freeAt(x,z,yaw,active??inventory.get('car')),
     // Older callers disperse after change. Atomic swaps already picked a clear spot.

@@ -19,7 +19,7 @@ function partner(parent,id,female){
   const skin=npcStudent(),root=skin.root
   root.name=`Partner_${id}`;parent.add(root)
   const p={id,style:id,carry:-1,posePhase:0,look:0,speed:0,range:0,
-    appearance:{female,hair:id===803?2:id%6,layer:female?1:0,lower:1,bag:null,skin:female?0xeeb596:0xdb9e75,
+    appearance:{female,hair:id===803?2:id%6,layer:female?1:0,lower:1,bag:null,skin:female?0xf8d8c6:0xecc2a4,
       face:id%19,age:20,build:1,accessories:id%3?[]:['watch']}}
   const at=n=>root.getObjectByName(n),side=id%2?'L':'R'
   const arm=at(side+'Arm'),fore=at(side+'Forearm'),palm=at(side+'Palm')

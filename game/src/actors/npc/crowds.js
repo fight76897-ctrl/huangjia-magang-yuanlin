@@ -6,6 +6,7 @@ import {gaitPhase} from '../animation/avatar-gait.js'
 import {actorTiming} from '../animation/clip-player.js'
 import {npcFlight} from '../../physics/impact/npc-flight.js'
 import {population,limits,nearRoutes,routes,demand,district} from './crowds-routes.js'
+import {vehicleThreat,dash,alertness} from './evade.js'
 
 const {smoothstep,clamp,damp}=T.MathUtils
 const dist2=(a,b)=>(a.x-b.x)**2+(a.z-b.z)**2
@@ -15,10 +16,11 @@ const cell=(x,z)=>Math.floor(x/3)*10000+Math.floor(z/3)
 function collisionProxy(world){
   const root=new T.Group()
   root.visible=false
-  return {root,previous:new T.Vector3(),riding:false,down:false,speed:0,protectedUntil:0,
+  return {root,previous:new T.Vector3(),riding:false,down:false,speed:0,protectedUntil:0,run:{x:0,z:0},alarm:0,
     knockDown(t,side=1,hit){
       if(!root.visible||this.down||t<this.protectedUntil)return false
-      this.flight=hit?npcFlight(root,world,{...hit,range:this.range}):null
+      this.flight=hit?npcFlight(root,world,{...hit,range:this.range,anchor:this.flight?.anchor}):null
+      this.run.x=this.run.z=this.alarm=0
       this.seat=null;this.leaving=false;this.wait=0;this.chat=false;this.leader=null
       this.down=true;this.fell=t;this.side=Math.sign(side)||1;this.protectedUntil=t+(this.flight?.duration??2.72)+.45
       return true
@@ -76,7 +78,7 @@ export function crowds(scene,world,benches=[]){
   }
   function clear(x,z,y,state,self,radius){
     const player=state.pos,k=cell(x,z)
-    if(player&&Math.abs(player.y-y)<1.6&&(player.x-x)**2+(player.z-z)**2<(state.mode==='car'?6.25:.85))return false
+    if(player&&Math.abs(player.y-y)<1.6&&(state.hull?.active?state.hull.gap(x,z)<.5:(player.x-x)**2+(player.z-z)**2<(state.mode==='car'?6.25:.85)))return false
     for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
       const list=grid.get(k+i*10000+j)
       if(!list)continue
@@ -135,6 +137,7 @@ export function crowds(scene,world,benches=[]){
       lean:0,look:0,alpha:instant?1:0,leaving:false,down:false,protectedUntil:0,phase:random()*6.28,
       speed:pause||chat||queue?0:pace,poseTime:t,nextPose:t,stuck:0,radius:1.24,entering:true,seeking:false,seat:null,
       nextProbe:t,spacing:1,avoid:0,skinned:false,detail:1,distant:false,appearance:null,flight:null})
+    p.run.x=p.run.z=p.alarm=0
     p.posePhase=p.phase
     p.root.name='CampusStudent_'+id;p.root.position.set(x,y,z);p.previous.copy(p.root.position)
     if(pause&&!chat&&!queue&&!heavy&&random()<.52){
@@ -165,6 +168,27 @@ export function crowds(scene,world,benches=[]){
       }
     }
     nextSpawn=t+.12
+  }
+  // Leave the lane at a run, then stop on the verge and watch the car go by.
+  function escape(p,t,dt,state){
+    const {root,path}=p,pos=root.position
+    const threat=vehicleThreat(pos,state.hull,p.alert??alertness(p.id)),speed=dash(p.run,threat,dt)
+    p.alarm=threat.side?Math.min(1,p.alarm+dt*7):Math.max(0,p.alarm-dt*1.1)
+    if(speed<.3){
+      if(!threat.side&&p.alarm>0&&!p.leaving)p.wait=Math.max(p.wait,t+.25)
+      return false
+    }
+    let x=pos.x+p.run.x*dt,z=pos.z+p.run.z*dt,y=ground(x,z)
+    cap.start.set(x,y+.36,z);cap.end.set(x,y+1.39,z)
+    if(Math.abs(y-pos.y)>.32||!walkable(x,z)||world?.capsuleIntersect(cap)){p.run.x*=.4;p.run.z*=.4;return false}
+    pos.set(x,y,z)
+    p.u=clamp((x-path.x)*path.dx+(z-path.z)*path.dz,.26,path.length-.26)
+    p.speed=speed;p.chat=p.queue=false;p.leader=null
+    root.rotation.y+=wrap(Math.atan2(-p.run.x,-p.run.z)-root.rotation.y)*Math.min(1,dt*13)
+    const to=Math.atan2(pos.x-state.hull.x,pos.z-state.hull.z)-root.rotation.y
+    p.look=clamp(wrap(to),-1.1,1.1);p.nextPose=t+.2
+    p.phase+=gaitPhase(pos.distanceTo(p.previous),speed)*p.cadence/p.height;p.posePhase=p.phase;p.poseTime=t
+    return true
   }
   function move(p,t,dt,state,rain,heavy,quality){
     const {root,path,student}=p,pos=root.position
@@ -200,6 +224,7 @@ export function crowds(scene,world,benches=[]){
       p.phase+=gaitPhase(pos.distanceTo(p.previous),p.speed)*p.cadence/p.height;p.posePhase=p.phase
       return
     }
+    if((state.hull?.active||p.alarm)&&escape(p,t,dt,state))return
     if(heavy&&!p.seeking){
       // Head toward the nearest covered end rather than crossing through buildings.
       if(path.cover==='entry')p.sign=-1
@@ -265,7 +290,8 @@ export function crowds(scene,world,benches=[]){
     for(let attempt=0;attempt<3;attempt++){
       const side=attempt===0?steer:attempt===1?p.sign:-p.sign
       const v=current+dt*side
-      if(Math.abs(v)>edge)continue
+      // Someone who ran off the path may always step back towards it.
+      if(Math.abs(v)>edge&&Math.abs(v)>=Math.abs(current))continue
       const d=attempt===0?u:p.u+(u-p.u)*.26
       const x=path.x+d*path.dx-v*path.dz,z=path.z+d*path.dz+v*path.dx,y=ground(x,z)
       if(Math.abs(y-pos.y)>.29||!clear(x,z,y,state,p,p.radius))continue

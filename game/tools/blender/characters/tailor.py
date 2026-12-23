@@ -4,6 +4,7 @@ import numpy as np
 from math import sin,cos,pi,sqrt,exp,atan2
 from mathutils import Vector
 from couture import anatomy,finish,strip
+import garments
 
 def reference_sheets(g):
     pages=bpy.data.collections.new('Design sheets - toggle to compare')
@@ -99,6 +100,62 @@ def hair(g,index):
                 ribbon(tail,.014,rng.choice(tones),(sin(a),.1,cos(a)),14,cut!=2)
     finish(m,'Hair%02d'%index,'HairFiber',uv)
 
+_fits={}
+def base_top(sex):
+    if sex not in _fits:_fits[sex]=garments.Top(sex,'polo' if sex=='F' else 'tee')
+    return _fits[sex]
+
+def settle(sex,p,lift):
+    """Lay webbing on the shirt that it is worn over."""
+    top=base_top(sex);q=np.array([p],float)
+    for _ in range(8):q=q-top.gradient(q)*(top.field(q)-lift)[:,None]
+    return q[0]
+
+def drape(sex):
+    top=base_top(sex)
+    def at(x,y,back,lift):
+        q=np.array([[x,y,.12 if back else -.12]],float)
+        for _ in range(9):q=q-top.gradient(q)*(top.field(q)-lift)[:,None]
+        return q[0]
+    return at
+
+def strap_guide(sex):
+    path=[(.078,1.345,.165),(.098,1.413,.098),(.104,1.445,.040),(.106,1.447,-.020),(.108,1.410,-.080),(.111,1.345,-.118),(.115,1.262,-.130),(.128,1.176,-.118),(.150,1.112,-.092),(.178,1.062,-.030),(.176,1.042,.070),(.135,1.023,.177)]
+    return [path[0]]+[tuple(settle(sex,p,.0062)) for p in path[1:-1]]+[path[-1]]
+
+def strap_path(sex,side):
+    q=np.array(strap_guide(sex));t=np.linspace(0,len(q)-2,50)
+    return np.stack([np.interp(t,range(len(q)),q[:,j])*(side if j==0 else 1) for j in range(3)],1)
+
+def sling_path(sex):
+    """Loop from the left hip across the chest, over the right shoulder and down the back."""
+    fit=drape(sex);ring=[]
+    for i in range(45):
+        t=i/44;q=1-abs(2*t-1);u=min(1,max(0,q/1.02));u=u*u*(3-2*u)
+        ring.append(fit(-.176+.283*u,.985+.470*q**.93,t>.5,.0058))
+    # Pulling each point to the shirt parts the front from the back. Carry the
+    # webbing over the yoke instead of straight through the shoulder.
+    ring=np.array(ring);j=int(np.linalg.norm(np.diff(ring,axis=0),axis=1).argmax())
+    a,b=ring[j],ring[j+1];over=[]
+    for s in np.linspace(0,1,14)[1:-1]:
+        over.append(settle(sex,a+(b-a)*s+np.array([0,.055*math.sin(math.pi*s),0]),.0058))
+    return np.concatenate([ring[:j+1],over,ring[j+1:]])
+
+def flat(m,path,half,thick,hue,bind):
+    """Closed strap with a flat section, facing away from the body axis."""
+    q=np.array(path);n=len(q);start=len(m.v)
+    t=np.gradient(q,axis=0);t/=np.linalg.norm(t,axis=1)[:,None]
+    out=np.stack([q[:,0]*.7,np.maximum(0,q[:,1]-1.36)*1.6,q[:,2]],1)
+    out-=t*(out*t).sum(1)[:,None];out/=np.linalg.norm(out,axis=1)[:,None]
+    side=np.cross(t,out)
+    for i in range(n):
+        for a,b in ((-1,-1),(-1,1),(-.5,1.5),(.5,1.5),(1,1),(1,-1)):
+            m.point(tuple(q[i]+side[i]*a*half+out[i]*b*thick),hue,bind(q[i]))
+        if i:
+            for j in range(6):
+                a,b=start+(i-1)*6+j,start+(i-1)*6+(j+1)%6
+                m.tris.append((a,b,b+6,a+6))
+
 def backpack(g,sex):
     S,c,w,ease=g['Surface'],g['rgb'],g['blend'],g['ease'];pack=S();trim=S();bottle=S();sat=S();watch=S()
     f=sex=='F';base=c(0xd6c3a7 if f else 0x29334a);edge=c(0xa58c72 if f else 0x171e30);metal=c(0xb7b8b6)
@@ -111,7 +168,7 @@ def backpack(g,sex):
     pack.rings([(0,h,.21,r,d,'Pack') for h,r,d in [(1.363,.093,.049),(1.387,.045,.025),(1.388,.02,.014)]],base,24)
     pack.rings([(0,h,.289,r,d,'Pack') for h,r,d in [(.974,.071,.007),(.985,.11,.03),(1.108,.115,.034),(1.135,.102,.021),(1.141,.068,.015)]],base,32,.02)
     for s,k in g['SIDES']:
-        path=[(.088,1.337,.165),(.115,1.407,.093),(.121,1.437,.038),(.123,1.439,-.022),(.124,1.408,-.082),(.127,1.347,-.123),(.129,1.265,-.137),(.142,1.178,-.117),(.163,1.113,-.089),(.188,1.062,-.026),(.181,1.045,.071),(.135,1.023,.177)]
+        path=strap_guide(sex)
         for row in [0,1]:
             def belt(u,t):
                 v=t*(len(path)-1);j=min(len(path)-2,int(v));r=v-j
@@ -132,8 +189,10 @@ def backpack(g,sex):
         swept(trim,[(s*.113,1.207,-.134),(s*.158,1.207,-.134),(s*.157,1.184,-.128),(s*.113,1.184,-.128),(s*.113,1.207,-.134)],.003,edge,'Chest')
         pack.rings([(s*.137,h,.21,r,d,'Pack') for h,r,d in [(.979,.026,.03),(.999,.04,.044),(1.137,.04,.043),(1.143,.042,.044)]],base,20,.025)
         swept(trim,[(s*.129,.995,.255),(s*.142,1.23,.246),(s*.119,1.312,.242),(s*.066,1.367,.233),(0,1.381,.233)],.003,edge,'Pack')
-        swept(sat,[(s*.134,1.397,.091),(s*.135,1.446,0),(s*.103,1.37,-.129),(-s*.062,1.167,-.163),(-s*.171,.968,-.1)],.013,edge,'Chest') if s==1 else None
-    sat.rings([(-.19,h,-.015,.06,r,'Hem') for h,r in [(.787,.092),(.824,.132),(.978,.121),(.991,.095)]],base,24,.025)
+    # Crossbody bag on the hip. Its strap is laid over the shoulder and wraps both sides.
+    flat(sat,sling_path(sex),.0125,.0022,edge,lambda p:w('Spine','Chest',ease(p[1],1.08,1.26)) if p[1]>1.02 else w('Hem','Spine',ease(p[1],.95,1.06)))
+    sat.rings([(-.196,h,-.004,.034*q,.098*q**.4,'Hem') for h,q in [(.790,.55),(.797,.86),(.815,1),(.900,1.03),(.962,1),(.978,.86),(.983,.5)]],base,28)
+    sat.rings([(-.199,h,-.004,.037*q,.101*q**.4,'Hem') for h,q in [(.893,.55),(.895,1.0),(.930,1.05),(.966,1.01),(.985,.86),(.991,.5)]],edge,28)
     swept(pack,[(-.044,1.351,.148),(-.037,1.408,.14),(0,1.417,.142),(.037,1.408,.14),(.044,1.351,.148)],.009,base,'Pack')
     swept(trim,[(-.109,1.104,.303),(0,1.114,.325),(.109,1.104,.303)],.0028,edge,'Pack')
     swept(trim,[(.079,1.108,.32),(.082,1.062,.325)],.004,c(0xc57437),'Pack')
@@ -321,6 +380,7 @@ def shoes(g,sex):
 def accessories(g,sex):
     c,S=g['rgb'],g['Surface'];black=c(0x1b232c);pale=c(0xe2edeb);teal=c(0x1a5861)
     for name in ['Glasses','Buds','Cap','Mask','Card','Badge','Scope','Book']:
+        if 'head' in g and name in ('Glasses','Buds','Cap','Mask'):continue  # headwear.py
         m=S();head='Skull';b='Chest'
         if name=='Glasses':
             for s in [-1,1]:

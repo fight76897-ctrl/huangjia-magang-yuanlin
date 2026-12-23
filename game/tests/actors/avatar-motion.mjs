@@ -4,6 +4,7 @@ import * as T from 'three'
 import {prepareAvatar,student,gaitPhase,swimRootDepth} from '../../src/actors/player/people.js'
 import {wardrobe} from '../../src/gameplay/dormitory/dorm.js'
 import {gaitSpeeds} from '../../src/physics/movement/motion.js'
+import {rollOver} from '../../src/actors/animation/stride-data.js'
 
 const clips=await prepareAvatar()
 assert.equal(await prepareAvatar(),clips)
@@ -43,16 +44,17 @@ for(const speed of [1.955,2.3,5.175,7.13,walk,brisk,run,sprint]){
       assert.ok(model.visible&&!frame.visible)
       for(const f of feet){
         if(!f.planted){contacts.delete(f);continue}
-        // Reconstruct the stationary contact from the actual skinned ankle transform.
-        const pivot=f.pitch>0?.085:-.195
-        const local=new T.Vector3(0,-.108,pivot).applyQuaternion(f.restFoot.clone().invert())
-        const contact=f.ankle.localToWorld(local)
+        // Reconstruct the stationary footprint from the actual ankle transform. The
+        // shoe rolls over its rounded heel or toe, so take that travel out again.
+        const roll=rollOver(f.pitch,{}),scale=model.scale.y,heading=root.rotation.y+f.yaw
+        const contact=at(f.ankle);contact.y-=roll.y*scale
+        contact.x-=roll.z*scale*Math.sin(heading);contact.z-=roll.z*scale*Math.cos(heading)
         assert.ok(Math.abs(contact.y)<1e-5,'Unplanted support foot')
         const prior=contacts.get(f)
-        if(prior&&prior.pivot===pivot&&prior.cycle===f.cycle){
+        if(prior&&prior.cycle===f.cycle){
           drift=Math.max(drift,contact.distanceTo(prior.contact));samples++
         }
-        contacts.set(f,{contact,pivot,cycle:f.cycle})
+        contacts.set(f,{contact,cycle:f.cycle})
       }
       if(fps===30){
         const bottom=new T.Box3().setFromObject(node('SolesM'),true).min.y

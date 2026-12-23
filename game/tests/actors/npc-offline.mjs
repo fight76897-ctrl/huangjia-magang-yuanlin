@@ -35,10 +35,10 @@ const enter=tail.match(/overview:\(\)=>[\w$]+\.open\(\),resize:[\w$]+,enter:([\w
 assert(hook&&context&&actors&&shadows&&enter,'Release probe no longer matches the entry point')
 const keys=['aerial','state','renderer','scene','camera','hero','world','travel','sites']
 const refs=keys.map((k,i)=>`${k}:${context[i+1]}`).join(',')
-const instrumentation=`window.qa={${refs},named:${actors[1]},students:${actors[2]},shadows:${shadows},enter:${enter}};`
+const instrumentation=`window.qa={${refs},named:${actors[1]},students:${actors[2]},shadows:${shadows},enter:${enter}}`
 const probe=`${scratch}/offline-${report.sha256.slice(0,10)}.html`
 const idx=html.lastIndexOf(hook)
-writeFileSync(probe,html.slice(0,idx)+instrumentation+html.slice(idx))
+writeFileSync(probe,html.slice(0,idx)+`(${instrumentation},${hook.slice(0,-1)})}`+html.slice(idx+hook.length))
 const browser=await chromium.launch({channel:process.env.BROWSER||'chrome',args:['--enable-unsafe-swiftshader','--enable-precise-memory-info']})
 report.browser=browser.version()
 const record=()=>writeFileSync(`${out}/regression-D.json`,JSON.stringify(report,null,2)+'\n')

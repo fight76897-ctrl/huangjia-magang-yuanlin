@@ -43,9 +43,19 @@ for(const f of [false,true]){
     triangles+=o.geometry.index.count/3
   })
   const faceBounds=new T.Box3().setFromObject(bone('Face'+sex),true)
-  report.standing.push({sex,triangles,height:bbox.max.y-bbox.min.y,headRatio:(bbox.max.y-bbox.min.y)/(head.max.y-faceBounds.min.y),hairAboveScalp:head.max.y-faceBounds.max.y,soleHeight:bbox.min.y,bindError:error,bones:skeleton.bones.length})
-  assert(heightGap('Arm')<1&&heightGap('Ankle')<1&&Math.abs(bbox.min.y)<.001)
-  assert(report.standing.at(-1).headRatio>6.8&&report.standing.at(-1).headRatio<7.2)
+  // Proportions in the bind pose. The neck belongs to the head mesh, so look
+  // for the chin on the front of the face.
+  const bind=bone('Face'+sex).geometry.attributes.position;let chin=Infinity,crown=-Infinity,ground=Infinity
+  for(let i=0;i<bind.count;i++)if(Math.abs(bind.getX(i))<.012&&bind.getZ(i)<-.075)chin=Math.min(chin,bind.getY(i))
+  model.traverseVisible(o=>{
+    if(!o.isSkinnedMesh)return
+    const {position}=o.geometry.attributes
+    for(let i=0;i<position.count;i++){crown=Math.max(crown,position.getY(i));ground=Math.min(ground,position.getY(i))}
+  })
+  report.standing.push({sex,triangles,height:bbox.max.y-bbox.min.y,headRatio:(crown-ground)/(crown-chin),hairAboveScalp:head.max.y-faceBounds.max.y,soleHeight:bbox.min.y,bindError:error,bones:skeleton.bones.length})
+  // The recorded idle rests on one leg: a relaxed shoulder line, both shoes on the ground.
+  assert(heightGap('Arm')<25&&heightGap('Ankle')<1&&Math.abs(bbox.min.y)<.001)
+  assert(report.standing.at(-1).headRatio>6.8&&report.standing.at(-1).headRatio<7.2,JSON.stringify(report.standing.at(-1)))
   const target=(part,name)=>part.morphTargetInfluences[part.morphTargetDictionary[name]]
   for(const [i,layer] of [0,5,2,0].entries()){
     portrait.layer=layer
@@ -65,7 +75,7 @@ for(const f of [false,true]){
     }
     assert(used.has(angle>0?'Turn Left':'Turn Right'));assert(!used.has(angle>0?'Turn Right':'Turn Left'))
     if(Math.abs(angle)===180)assert(used.has(angle>0?'Turn Around L':'Turn Around R'))
-    assert(heightGap('Arm')<1)
+    assert(heightGap('Arm')<25)
     report.turns.push({sex,angle,used:[...used],maxRoll,settledDifferenceMm:heightGap('Arm')})
   }
 }

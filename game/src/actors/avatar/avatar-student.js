@@ -173,7 +173,7 @@ function legs({leg,knee,foot,side:s},{pants,hero}){
 
 export function makeStudent(frame,shirt,bag,hero,variant){
   const style=hero?0:variant%6
-  const skin=[0xe6a980,0xf1bd99,0xd99a70,0xf3c3a0][variant%4]
+  const skin=[0xf4d2bd,0xf8d9c8,0xe9bd9f,0xfaddcf][variant%4]
   const hair=[0x2b2123,0x412a26,0x221f23][variant%3]
   const pants=[0x28384e,0x476478,0x303143,0x75685c][variant%4]
   const trim=hero?teal:tint(shirt,ink,style===2||style===5?.77:.46)

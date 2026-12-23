@@ -289,7 +289,7 @@ export function shopKeeper(scene){
   root.name='Shopkeeper';scene.add(root);root.add(model)
   model.scale.set(1.018,.973,1.018)
   const actor={id:'host-auntie',style:35,posePhase:0,look:0,carry:-1,range:0,speed:0,
-    appearance:{female:true,age:50,face:17,hair:2,layer:6,lower:1,bag:null,skin:0xe4b394,accessories:['watch','glasses']}}
+    appearance:{female:true,age:50,face:17,hair:2,layer:6,lower:1,bag:null,skin:0xf3cdb6,accessories:['watch','glasses']}}
   const chest=at('Chest'),head=at('Skull'),face=at('FaceF')
   const arm=at('RArm'),elbow=at('RForearm'),wrist=at('RPalm'),left=at('LForearm')
   const badge=paint(256,96,(c,w,h)=>{
@@ -322,9 +322,9 @@ export function shopKeeper(scene){
     // Aim from the clavicle in chest coordinates so a turn toward the customer
     // carries the whole greeting. Sweep the palm outside the face silhouette.
     const sweep=wave*Math.sin(beat)
-    rotation.setFromEuler(euler.set(Math.PI+.29+.62*lift,0,.15+.59*lift,'ZXY'))
+    rotation.setFromEuler(euler.set(Math.PI+.29+.62*lift,0,.15+.66*lift,'ZXY'))
     arm.quaternion.copy(arm.parent.quaternion).invert().multiply(rotation)
-    rotation.invert().multiply(rotationTarget.setFromEuler(euler.set(-1.27+.99*lift,0,-.09+.045*lift+.19*sweep,'ZXY')))
+    rotation.invert().multiply(rotationTarget.setFromEuler(euler.set(-1.27+.99*lift,0,-.09-.03*lift+.19*sweep,'ZXY')))
     elbow.quaternion.copy(rotation)
     wrist.rotation.set(.04,.07+lift*1.4,.23*wave*Math.sin(beat-.53),'ZXY')
     model.userData.correctClothing?.()

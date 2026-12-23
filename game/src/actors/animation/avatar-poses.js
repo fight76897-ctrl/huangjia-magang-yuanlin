@@ -20,6 +20,15 @@ export function poseRotation(model,name,joint,u){
   if(!item)return null
   return rotation.fromArray(item.sample.evaluate(item.duration*clamp(u,0,1))).normalize()
 }
+// Height of the hips over the ground in a take, in model metres.
+export function poseHeight(model,name,u){
+  const track=model?.animations?.find(c=>c.name===name)?.tracks.find(t=>t.name==='Pelvis.position')
+  if(!track)return null
+  const {times,values}=track,at=clamp(u,0,1)*times.at(-1)
+  let i=0
+  while(i<times.length-2&&times[i+1]<at)i++
+  return MathUtils.lerp(values[3*i+1],values[3*i+4],clamp((at-times[i])/(times[i+1]-times[i]||1),0,1))
+}
 const drawings={
   Phone({block}){
     block(0x162730,0,0,0,.079,.157,.014,.006)

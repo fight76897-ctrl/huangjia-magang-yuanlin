@@ -71,7 +71,7 @@ function play(){
     Object.assign(state,{mode:'scooter',quality:2,autoQuality:false,hour:8,weather:0,timeScale:0,syncClock:false,trafficDensity:0,crowdDensity:1})
     for(let i=0;i<38;i++)step()
     const p=students.people.find(s=>s.root.visible&&!s.seat&&!s.leaving)
-    p.root.position.set(27,0,-65);p.previous.copy(p.root.position);p.speed=0;p.wait=game.time+25;p.alpha=1
+    p.root.position.set(27,0,-65);p.previous.copy(p.root.position);p.speed=0;p.wait=game.time+25;p.alpha=1;p.alert=0 // does not see the scooter coming
     keys.add('KeyW');keys.add('ShiftLeft')
     let flight,seen=0,skin
     for(let i=0;i<650;i++){
@@ -280,7 +280,7 @@ function check(r,base){
   const stable=r.contacts.filter(c=>c.u>=r.riseAt-.25)
   r.groundCheck={landing:r.contacts[0],firstTouch:r.contacts.find(c=>c.gapMm<=20)?.u??null,
     highest:r.contacts.reduce((a,b)=>a.gapMm>b.gapMm?a:b),
-    minGap:Math.min(...r.contacts.map(c=>c.gapMm)),maxRestGap:Math.max(...stable.map(c=>c.gapMm))}
+    minGap:Math.min(...r.contacts.filter(c=>c.u>0).map(c=>c.gapMm)),maxRestGap:Math.max(...stable.map(c=>c.gapMm))}
   r.chestUp=settled.reduce((sum,s)=>sum+s.facing,0)/settled.length
   r.orientationConsistent=r.faceUp?r.chestUp>0:r.chestUp<0
   if(r.swap)assert.equal(r.detailChanges,2,label+' detail changes')

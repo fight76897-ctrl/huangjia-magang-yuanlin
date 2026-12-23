@@ -71,7 +71,7 @@ export function student(scene,shirt=0xfff9ea,bag=0x244357,hero=false,variant=0,r
       nearby=crowdStudent()
       const model=nearby.root,matrices=model.updateMatrixWorld
       model.name='CampusAvatar'
-      nearFeet=footwork(root,n=>model.getObjectByName(n))
+      nearFeet=footwork(root,n=>model.getObjectByName(n),nearby.player)
       contacts=contactSolver(model,rig,cycle)
       // Cannon writes joint rotations after fall(). Keep the same nearby GLB
       // attached while those last physics corrections and boarding IK run.

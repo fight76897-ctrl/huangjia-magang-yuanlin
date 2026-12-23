@@ -134,7 +134,7 @@ try{
         const flight=actor.flight
         const furniture={depth:0,frames:0}
         check(flight.stage===(speed>3.5?'fall':'stumble'),'indoor stage '+flight.stage)
-        for(let j=0;j<210;j++){
+        for(let j=0;j<240;j++){
           indoors(pos)
           if(actor.down&&j%4===0)inspect(actor,adjacent,furniture)
           check(actor.root.position.equals(start)&&actor.root.visible&&flight.air===0,'indoor position or visibility')

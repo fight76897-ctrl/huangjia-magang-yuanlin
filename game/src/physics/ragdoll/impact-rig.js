@@ -90,7 +90,11 @@ export function activeRagdoll(root,world,launch,hit){
   const floor=new Body({mass:0,shape:new Plane(),collisionFilterGroup:1,collisionFilterMask:2})
   floor.quaternion.setFromEuler(-Math.PI/2,0,0);sim.addBody(floor)
   const origin=root.position.clone(),yaw=root.quaternion.clone(),inverse=yaw.clone().invert()
-  const {nx,nz,horizontal,vertical,spin}=launch,offset=clamp(hit.offset||0,-1,1)
+  const {nx,nz,vertical,wrap}=launch,offset=clamp(hit.offset||0,-1,1)
+  const horizontal=launch.horizontal,vx=launch.vx??nx*horizontal,vz=launch.vz??nz*horizontal
+  // Struck at the shins, the body folds back over the bonnet. Any other
+  // contact is close to chest height and topples it away from the vehicle.
+  const spin=launch.spin*(wrap?-.62:1),spot={x:0,z:0}
   const parts=[],joints=[],p=new Vector3(),q=new Quaternion(),other=new Quaternion(),local=new Quaternion()
   const probe=new Capsule(new Vector3(),new Vector3(),.08)
   function part(name,mass,x,y,z,r,h,d){
@@ -98,7 +102,8 @@ export function activeRagdoll(root,world,launch,hit){
     const shape=h?new Box(v(r,h,d)):new Sphere(r)
     const b=new Body({mass,shape,position:v(p.x,p.y,p.z),linearDamping:.16,angularDamping:.51,collisionFilterGroup:2,collisionFilterMask:1})
     b.quaternion.copy(yaw);b.jointName=name;b.contactRadius=r
-    b.velocity.set(nx*horizontal,vertical,nz*horizontal)
+    const lead=wrap?1.24-.36*clamp(y,.2,1.6):1
+    b.velocity.set(vx*lead,vertical,vz*lead)
     b.angularVelocity.set(nz*spin,offset*spin*.73,-nx*spin)
     sim.addBody(b);parts.push(b);return b
   }
@@ -120,11 +125,31 @@ export function activeRagdoll(root,world,launch,hit){
     connect(hips,leg,s*.099,.903,0,1.08,.36);connect(leg,calf,s*.099,.487,0,2.1,0,-1)
   }
   // r x J turns an offset impact into yaw and a lateral hit into a roll.
-  const push=clamp(horizontal*5,3,33),height=clamp((hit.height??1.12)-1.21,-.24,.22)
+  const push=clamp(horizontal*5,3,33)*(wrap?-.5:1),height=clamp((hit.height??1.12)-1.21,-.24,.22)
   chest.applyImpulse(v(nx*push,0,nz*push),v(-nz*.18*offset,height,nx*.18*offset))
   hips.applyImpulse(v(-nx*push,0,-nz*push))
   let faceUp=false
-  function step(dt,groundY){
+  // The root owns the world position, so compare each part against the same
+  // vehicle after removing the drift between the root and the solver's hips.
+  function press(b,car,groundY){
+    car.toLocal(b.position.x-hips.position.x+root.position.x,b.position.z-hips.position.z+root.position.z,spot)
+    const r=b.contactRadius,px=car.w+r-Math.abs(spot.x),pz=car.l+r-Math.abs(spot.z)
+    if(px<=0||pz<=0)return
+    const rise=groundY+(car.deck?.(spot.z)??car.height)+r-b.position.y
+    if(rise<=0)return
+    if(rise<.42&&rise<px&&rise<pz){
+      b.position.y+=rise
+      b.velocity.y=Math.max(b.velocity.y,.35)
+      b.velocity.x+=(car.vx-b.velocity.x)*.05;b.velocity.z+=(car.vz-b.velocity.z)*.05
+      return
+    }
+    const c=Math.cos(car.yaw),s=Math.sin(car.yaw),side=px<pz
+    const lx=side?Math.sign(spot.x)||1:0,lz=side?0:Math.sign(spot.z)||-1,x=c*lx-s*lz,z=c*lz+s*lx
+    const depth=Math.min(side?px:pz,.12),gain=car.vx*x+car.vz*z-b.velocity.x*x-b.velocity.z*z
+    b.position.x+=x*depth;b.position.z+=z*depth
+    if(gain>0){b.velocity.x+=x*gain;b.velocity.z+=z*gain}
+  }
+  function step(dt,groundY,car){
     floor.position.y=groundY;floor.aabbNeedsUpdate=true
     sim.step(dt)
     for(const b of parts){
@@ -138,6 +163,7 @@ export function activeRagdoll(root,world,launch,hit){
         const vn=b.velocity.dot(n)
         if(vn<0){b.velocity.x-=vn*n.x;b.velocity.y-=vn*n.y;b.velocity.z-=vn*n.z}
       }
+      if(car&&b!==hips)press(b,car,groundY)
     }
     for(const {a,b,hinge,angle} of joints)if(hinge){
       local.copy(a.quaternion).invert().multiply(other.copy(b.quaternion))

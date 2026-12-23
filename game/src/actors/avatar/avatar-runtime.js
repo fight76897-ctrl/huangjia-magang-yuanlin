@@ -1,12 +1,13 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {footwork} from '../animation/avatar-gait.js'
+import {footwork,stepLength} from '../animation/avatar-gait.js'
 import {gripProp,reach} from '../animation/social-poses.js'
 import {actorTiming,clipPlayer} from '../animation/clip-player.js'
+import {measureStrides} from '../animation/stride-data.js'
 import {prepareFingers,fingerPose} from '../rig/fingers.js'
 import {matchSkinTone} from '../wardrobe/skin-tone.js'
-import {stepSurface,gaitBlend} from '../../physics/movement/motion.js'
+import {stepSurface,gaitBlend,speeds} from '../../physics/movement/motion.js'
 import {canSwim} from '../../physics/movement/lake-entry.js'
 import {actorBytes} from '../assets/actor-data.js'
 import {legPose,solveLeg} from '../../vehicles/bicycle/cycling.js'
@@ -61,7 +62,8 @@ export async function prepareAvatar(){
     })
     matchSkinTone(asset.scene)
     prepareFingers(asset.scene)
-    source={scene:asset.scene,animations:asset.animations}
+    asset.scene.updateMatrixWorld(true)
+    source={scene:asset.scene,animations:asset.animations,strides:measureStrides(asset.scene,asset.animations)}
     npcTemplate=template(true);playerTemplate=template(false)
     return asset.animations.map(c=>c.name)
   })()
@@ -177,7 +179,7 @@ export function crowdStudent(){
   const fingers=fingerPose(root)
   root.userData.correctClothing=()=>{wardrobe.correct();fingers()}
   const pelvis=at('Pelvis'),head=at('Skull'),arm=at('LArm'),elbow=at('LForearm'),right=at('RForearm')
-  const player=clipPlayer(root,source.animations.filter(c=>crowdClips.has(c.name)))
+  const player=clipPlayer(root,source.animations.filter(c=>crowdClips.has(c.name)),source.strides)
   const {mixer,sample}=player
   const legs=['L','R'].map((k,i)=>{
     const thigh=at(k+'Thigh'),shin=at(k+'Shin'),foot=at(k+'Ankle')
@@ -216,15 +218,14 @@ export function crowdStudent(){
       player.idle(t*timing.breath,still*(1-chat),timing.offset)
       if(still*chat>.00001)player.loop('Talk',t,still*chat,timing.offset)
       if(wave)sample('Wave',wave,p.wave)
-      sample('Slow Walk',slow,u);sample('Walk',walk-run-slow,u)
-      sample('Jog',run-fast,u);sample('Run',fast,u)
+      if(walk)player.travel([['Slow Walk',slow],['Walk',walk-run-slow],['Jog',run-fast],['Run',fast]],p.posePhase,2*stepLength(p.speed))
       if(p.seat&&!p.down){
         sample('Sit',.12*sitting,.52)
         player.loop('Seated Idle',t*timing.breath,.88*(1-chat)*sitting,timing.offset)
         player.loop('Seated Talk',t,.88*chat*sitting,timing.offset)
       }
       sample('Ride',p.riding&&!p.down?1:0,p.motor?0:u)
-      sample('Fall',activeFall&&fallen<1.2?1:0,Math.min(.999,fallen/.83))
+      sample('Fall',activeFall&&fallen<1.2?1:0,Math.min(.999,fallen/1.05))
       sample('Get Up',activeFall&&fallen>=1.2?1:0,Math.min(.999,(fallen-1.2)/1.52))
       mixer.update(0)
       for(const [b,,z] of bones)z.copy(b.quaternion)
@@ -467,7 +468,7 @@ export function animatedStudent(root,frame,rig,shirt){
     reset();driven=true;clock=t;pose=action;pace=speed;frame.visible=model.visible=true;sync()
     player.drive(action,findRide())
   }
-  const foot=footwork(root,at),player=clipPlayer(model,source.animations),{mixer,sample}=player
+  const player=clipPlayer(model,source.animations,source.strides),{mixer,sample}=player,foot=footwork(root,at,player)
   const color=new T.Color()
   const colors=rig.body.children.find(o=>o.isMesh).geometry.attributes.color
   let index=0
@@ -482,37 +483,37 @@ export function animatedStudent(root,frame,rig,shirt){
   const savedPosition=pelvis.position.clone()
   let last=null,speedBefore=0,yaw=0,turn=0,move=0,stepTime=0,direction=1,side=0
   let turnProgress=1,turnSign=0,sweep=0,turnQuiet=1,collect=0,stopPhase=0
-  let airTime=0,landTime=1,wasAir=false,drive=0,swimming=false,swimClock=0,treadTime=0,stroke=0
+  // Progress of the push into a run and of the lean against a sudden stop.
+  let burst=1,brake=1
+  const accents=()=>{
+    if(burst<1)player.overlay('Sprint Start',.16+.84*burst,.74*smoothstep(burst,0,.2)*(1-smoothstep(burst,.45,1)))
+    if(brake<1)player.overlay(hard?'Hard Stop':'Run Stop',brake,.84*smoothstep(brake,0,.16)*(1-smoothstep(brake,.52,1)))
+  }
+  let airTime=0,landTime=1,wasAir=false,drive=0,swimming=false,treadTime=0,stroke=0,crawl=0
+  let breastClock=0,crawlClock=0,breathSide=1
   let settling=null
-  const swimLimbs=restArm.map(({k,l,upper,lower,palm})=>({side:l.side,upper,lower,palm,
-    thigh:at(k+'Thigh'),shin:at(k+'Shin'),ankle:at(k+'Ankle'),previous:new T.Quaternion()}))
-  function waterPose(scale,dt,first){
-    const a=swimClock*Math.PI*2,roll=Math.cos(a-3.98),breath=smoothstep(roll,.31,.96)*stroke
-    // The two clips have different pelvis heights. Keep the mouth at the
-    // surface for sculling, then roll it clear during the right recovery.
-    model.position.y=swimRootDepth-(1.17-.32*stroke-.021*breath)*scale
-    model.position.z=-.037*(1-stroke)*scale
-    head.rotateX(.16-.81*stroke+.21*breath)
-    head.rotateY(-1.22*breath)
-    for(const {side,upper,lower,palm,thigh,shin,ankle,previous} of swimLimbs){
-      const recovery=smoothstep(side*roll,-.05,.89)*stroke
-      upper.rotateY(side*1.84*recovery)
-      // A full shoulder revolution crosses the mixer's shortest-arc boundary
-      // against Tread. Limit only the displayed joint, never the saved sample.
-      if(first)previous.copy(upper.quaternion)
-      else upper.quaternion.copy(previous.rotateTowards(upper.quaternion,13*dt))
-      lower.rotateX(1.52*recovery)
-      palm.rotateX(-.22*stroke+.18*recovery)
-      thigh.rotateX(-side*.078*Math.sin(2*a)*stroke)
-      shin.rotateX(side*.064*Math.cos(2*a)*stroke)
-      ankle.rotateX(-.6*stroke)
-    }
+  // Height of the lake surface on the model: at the collarbone while treading,
+  // under the chin in breaststroke and along the spine in the front crawl.
+  const kick=[at('LThigh'),at('RThigh')]
+  const waterline={tread:1.235,breast:.990,crawl:.845}
+  function waterPose(scale){
+    // Shoulders rise as the arms sweep in, then the glide settles lower.
+    const rise=.5-.5*Math.cos(2*Math.PI*(breastClock-.12)),bob=Math.sin(treadTime*2.35)
+    const swim=T.MathUtils.lerp(waterline.breast-.035*rise,waterline.crawl+.012*Math.sin(4*Math.PI*crawlClock),crawl)
+    model.position.y=swimRootDepth-T.MathUtils.lerp(waterline.tread-.014*bob,swim,stroke)*scale
+    // Look ahead between breaths, roll the face clear beside the lifted arm.
+    const breath=smoothstep(crawlClock,.20,.31)*(1-smoothstep(crawlClock,.42,.53))*breathSide*crawl*stroke
+    head.rotateX((.30*(1-breath)*crawl-.10*(1-crawl))*stroke)
+    head.rotateY(-.92*breath)
+    chest.rotateY(-.10*breath)
+    // Keep the flutter kick just under the surface.
+    for(const thigh of kick)thigh.rotateX(.29*crawl*stroke)
   }
   let waveStart=null
   const waveDuration=source.animations.find(c=>c.name==='Wave')?.duration
   function reset(){
     if(last===null)return
-    last=null;turnProgress=1;turnSign=0;turnQuiet=1;sweep=0;collect=0;foot.reset()
+    last=null;turnProgress=1;turnSign=0;turnQuiet=1;sweep=0;collect=0;burst=brake=1;foot.reset()
   }
   function update(t,phase,speed,lift,floor,options){
     // A bank can stop the controller in one step. Switch to Tread on that
@@ -546,9 +547,13 @@ export function animatedStudent(root,frame,rig,shirt){
       if(turnProgress===1&&turnQuiet<.055){turnProgress=0;sweep=0}
       move=damp(move,active,speed>.1?13:9,dt)
       if(active){side=damp(side,lateral/norm,13,dt);direction=damp(direction,forward/norm,13,dt)}
-      if(speedBefore<.12&&speed>=.12){stepTime=0;peak=0;hard=false;collect=0}
-      if(speedBefore>.25&&speed<=.25){stepTime=0;hard=peak>3.4&&drive<-.38;collect=peak;stopPhase=phase}
+      if(speedBefore<.12&&speed>=.12){stepTime=0;peak=0;collect=0}
+      if(speedBefore>.25&&speed<=.25){stepTime=0;collect=peak;stopPhase=phase}
       stepTime+=dt
+      const straight=direction>.6&&!lift&&!swim
+      if(straight&&speedBefore<=2.7&&speed>2.7&&accel>4)burst=0
+      if(straight&&brake===1&&speedBefore>2.7&&accel<-6){brake=0;hard=peak>5.6}
+      burst=Math.min(1,burst+dt*(accel<-2||lift?5:1.9));brake=Math.min(1,brake+dt*(accel>2||lift?5:1.16))
     }
     last=t;speedBefore=speed;yaw=root.rotation.y;swimming=!!swim
     peak=Math.max(peak,speed)
@@ -569,11 +574,16 @@ export function animatedStudent(root,frame,rig,shirt){
       const atBank=speed>.03&&canSwim(x,z)&&!canSwim(x-reach*Math.sin(yaw),z-reach*Math.cos(yaw))
       const effort=atBank?0:smoothstep(speed,.04,.81)
       stroke=first||speed<=.03?effort:damp(stroke,effort,7,dt)
+      // An easy breaststroke at cruising pace, front crawl once Shift is held.
+      const {cruise,max}=speeds.swim,fast=smoothstep(speed,cruise*1.06,cruise+(max-cruise)*.55)
+      crawl=first?fast:damp(crawl,fast,4.5,dt)
       treadTime+=dt
-      // Mixamo Tread plays in seconds. The local Swim take runs in reverse
-      // phase so the submerged hand pulls towards the hip, not the nose.
-      swimClock=euclideanModulo(swimClock-dt*(.45+.17*speed),1)
-      sample('Swim',stroke,swimClock);player.loop('Tread',treadTime,1-stroke)
+      breastClock=euclideanModulo(breastClock+dt*(.30+.21*speed),1)
+      const next=crawlClock+dt*(.33+.19*speed)
+      if(next>=1)breathSide=1-breathSide
+      crawlClock=euclideanModulo(next,1)
+      sample('Breaststroke',stroke*(1-crawl),breastClock)
+      sample('Swim',stroke*crawl,crawlClock);player.loop('Tread',treadTime,1-stroke)
     }else{
       model.position.y=0
       if(lift>0){airTime+=dt;landTime=1}
@@ -586,7 +596,7 @@ export function animatedStudent(root,frame,rig,shirt){
       const base=(1-air)*(1-land),gait=base*(1-start)*(1-bend)
       sample('Jump',air,clamp(airTime/.76,.17,.84))
       sample('Land',land,landTime/.4)
-      sample(collect?hard?'Hard Stop':collect>2.4?'Run Stop':'Walk Stop':'Walk Start',base*start,stepTime/.44)
+      sample(collect?'Walk Stop':'Walk Start',base*start,stepTime/.44)
       const around=smoothstep(sweep,1.57,2.01)
       sample(turnSign>0?'Turn Left':'Turn Right',base*(1-start)*bend*(1-around),turnProgress)
       sample(turnSign>0?'Turn Around L':'Turn Around R',base*(1-start)*bend*around,turnProgress)
@@ -605,20 +615,20 @@ export function animatedStudent(root,frame,rig,shirt){
         const running=smoothstep(speed,2.4,3.6)
         sample('Stairs Up',walk*(1-running),u);sample('Stairs Run',walk*running,u)
       }else if(stairs)sample('Stairs Down',walk,u)
-      else if(Math.abs(side)>.68)sample(side<0?'Strafe Left':'Strafe Right',walk,u)
-      else if(direction<-.35)sample('Backward',walk,u)
-      else{
-        const {slow,fast,jog,run,sprint}=gaitBlend(speed)
-        sample('Slow Walk',walk*slow,u);sample('Fast Walk',walk*(fast-jog),u)
-        sample('Walk',walk*(1-slow-fast),u);sample('Jog',walk*(jog-run),u)
-        sample('Run',walk*(run-sprint),u);sample('Sprint',walk*sprint,u)
+      else if(walk){
+        // Turn from one direction into the next through both takes.
+        const across=smoothstep(Math.abs(side),.5,.86),back=smoothstep(-direction,.12,.5)
+        const {slow,fast,jog,run,sprint}=gaitBlend(speed),ahead=walk*(1-across)*(1-back)
+        player.travel([[side<0?'Strafe Left':'Strafe Right',walk*across],['Backward',walk*(1-across)*back],
+          ['Slow Walk',ahead*slow],['Walk',ahead*(1-slow-fast)],['Fast Walk',ahead*(fast-jog)],
+          ['Jog',ahead*(jog-run)],['Run',ahead*(run-sprint)],['Sprint',ahead*sprint]],phase,2*stepLength(speed)/scale)
       }
     }
     mixer.update(0)
     for(const [bone,rotation] of saved)rotation.copy(bone.quaternion)
     savedPosition.copy(pelvis.position)
     if(swim){
-      waterPose(scale,dt,first)
+      waterPose(scale)
       if(settling){
         const weight=1-smoothstep(t-settling.start,0,.2)
         model.position.lerp(settling.offset,weight)
@@ -634,7 +644,7 @@ export function animatedStudent(root,frame,rig,shirt){
       }
       if(lift>0)pelvis.position.y-=.048*smoothstep(vertical,0,4)
       if(air===1||options.ik===false)foot.reset()
-      else foot.update(phase,speed,scale,move,floor,stairs,direction,side,dt,air,options.onStep,collect&&stepTime<.42?Math.sin(Math.PI*stepTime/.42)*Math.sign(Math.cos(stopPhase)):0)
+      else foot.update(phase,speed,scale,move,floor,stairs,direction,side,dt,air,options.onStep,collect&&stepTime<.42?Math.sin(Math.PI*stepTime/.42)*Math.sign(Math.cos(stopPhase)):0,accents)
     }
   }
   return {model,mixer,player,feet:foot.feet,update,reset,control,sync}

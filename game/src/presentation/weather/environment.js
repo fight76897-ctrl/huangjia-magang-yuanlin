@@ -317,6 +317,14 @@ export function soundscape(state={},createScore){
     }else if(name==='bikeBell'){
       const bell=spatial('motor',point,25)
       tone(bell,1580,.7,.052);tone(bell,2362,.42,.026);tone(bell,1580,.56,.038,1580,.17)
+    }else if(name==='thud'){
+      tone('effects',118,.2,.2,52);rustle('effects',420,.13,.17,0,.004,190)
+    }else if(name==='crash'){
+      tone('effects',86,.34,.24,41);rustle('effects',1900,.3,.15,0,.004,640);rustle('effects',3100,.2,.06,.07,.006,1500)
+    }else if(name==='scrape'){
+      rustle('effects',2300,.36,.1,0,.02,1500);tone('effects',94,.16,.08,60)
+    }else if(name==='horn'){
+      for(const hz of [392,494])tone('motor',hz,.34,.07,hz,0,.02)
     }else if(name==='purr'){
       for(let i=0;i<7;i++)tone('effects',76,.27,.034,59,i*.23,.07)
     }else if(name==='rattle'){

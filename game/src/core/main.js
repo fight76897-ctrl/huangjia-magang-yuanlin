@@ -8,7 +8,7 @@ import {settleEvent} from '../gameplay/social/student-union.js'
 import {characterShadows} from '../presentation/lighting/character-shadows.js'
 import {prepareCharacterLighting} from '../actors/avatar/avatar-runtime.js'
 import {sanitize} from '../actors/wardrobe/character-editor.js'
-import {fields} from '../actors/wardrobe/character-look.js'
+import {fields,lowerFor} from '../actors/wardrobe/character-look.js'
 import {cuts,migrateHair} from '../actors/wardrobe/hair-styles.js'
 import * as T from 'three'
 import { Capsule } from 'three/addons/math/Capsule.js'
@@ -22,6 +22,7 @@ import {canStep,canRow,mooring,gateway,hong,tower,towerBase,nearPath,flagBase,ch
 import {shopKeeper} from '../gameplay/shopping/convenience.js'
 import {setWishText,hillHeight} from '../world/vegetation/wish-tree.js'
 import {campusLife,impact,contactImpact,pathBikes} from '../physics/collision/life.js'
+import {vehicleHull,speedKept} from '../physics/collision/vehicle-hull.js'
 import {crowds} from '../actors/npc/crowds.js'
 import {overview} from '../presentation/camera/overview.js'
 import {commerceDoors} from '../gameplay/shopping/commerce.js'
@@ -159,7 +160,11 @@ async function boot(){
   migrateHair(memory)
   const clothes=wardrobe(hero.root,memory),meal=dining(hero)
   const lookData=hero.root.getObjectByName('Portrait').userData
-  function gender(female){memory.set('female',female);lookData.setGender(female)}
+  function gender(female){
+    memory.set('female',female);lookData.setGender(female)
+    const lower=lowerFor(lookData.lower,female)
+    if(lookData.lower!=null&&lower!==lookData.lower){lookData.lower=lower;memory.set('lower',lower)}
+  }
   gender(!!memory.get('female'))
   const look=()=>sanitize(lookData,!!memory.get('female'))
   const stored=Object.fromEntries(Object.keys(fields).map(k=>[k,memory.get(k)]))
@@ -176,6 +181,7 @@ async function boot(){
   }
   function dress(key,value){
     if(!['layer','lower'].includes(key)||!Number.isInteger(value)||value<0||value>(key==='layer'?7:4))return
+    if(key==='lower')value=lowerFor(value,!!memory.get('female'))
     hero.root.getObjectByName('Portrait').userData[key]=value;memory.set(key,value)
   }
   const guide=student(scene,0x74aaa6,0x335964),auntie=shopKeeper(scene)
@@ -187,6 +193,9 @@ async function boot(){
   const students=crowds(scene,world,k.benches),actors=[...students.people,...riders.people]
   const socialLife=campusSocial(scene,world,k.benches,{crowd,riders})
   world.impactObstacles=[...riders.people,...crowd.people.filter(p=>p.riding)]
+  // One footprint for contacts, thrown bodies and pedestrians getting out of
+  // the way. Thrown bodies read it through the world they collide with.
+  const hull=world.vehicle=vehicleHull()
   const track=fieldView('track')
   const volunteers=[['dragon',41.8,-469,'龙舟队在喊你'],['race',track.x+1,track.z,'短跑检录'],['student',-2,32,'学生队招新']].map(([id,x,z,label],i)=>{
     const npc=student(scene,[0xed7446,0x52a1c7,0xf2bc49][i],0x345976,false,i+2)
@@ -201,7 +210,7 @@ async function boot(){
       }}
   })
   const state={pos,memory,mode:'walk',bike:false,sideView:false,run:false,paused:false,yaw:0,lookout:false,
-    hour:10.5,weather:0,night:0,boat:false,swim:false,inside:null,near:null,first:false,aerial:false,fall:null,pet:null}
+    hour:10.5,weather:0,night:0,boat:false,swim:false,inside:null,near:null,first:false,aerial:false,fall:null,pet:null,hull}
   initEnvironment(state,small)
   const pursuit=createPursuit(scene,world),rules=campusRules(memory,pursuit,text=>{
     ui.notice(text)
@@ -221,7 +230,7 @@ async function boot(){
   let prev=performance.now(),drag,controlId,lastHud=-1,cycleDistance=0,pedalDistance=0,eyeFloor=0
   const previousPos=vec(0,0,0)
   const physicsStep=1/120,fromStep=vec(),simulation=vec()
-  let residue=0,stepSpeed=0,interpolate=false
+  let residue=0,stepSpeed=0,interpolate=false,lastHeading=0
   const walkPose={onStep:()=>state.footContact=true}
   let drawFloor=null,drawWalk=false
   const bumper=new Capsule(vec(),vec(),.91)
@@ -349,7 +358,22 @@ async function boot(){
     const point=kind==='exercise'?exercisePoint:state.inside?.locations.find(p=>p.kind===kind)
     start(kind,point)
   }
-  let invulnerableUntil=0,wallImpact=0
+  let invulnerableUntil=0,wallImpact=0,jolt=0,scraped=-Infinity,thudAt=-Infinity
+  const footprint=()=>state.mode==='walk'||state.fall?'walk':state.tank?'tank':state.mode
+  function trackHull(ahead=0){hull.set(footprint(),pos,heading,vel,garage.active,ahead)}
+  function shake(amount,sound){
+    jolt=Math.max(jolt,Math.min(1,amount))
+    if(t-thudAt<.09)return
+    thudAt=t;ui.audio.event(sound,pos)
+  }
+  // Every person costs the vehicle the momentum it gives them and no more. A
+  // car gives up a few percent, a tank none that a driver would notice.
+  function struck(hit){
+    if(!hull.active)return
+    motion.scale(speedKept(hull.mass,Math.max(0,hit.drive??hit.impactSpeed),hull.speed))
+    if(hit.impactSpeed>.8)shake(hit.impactSpeed/(hull.kind==='tank'?42:hull.kind==='car'?15:8),'thud')
+  }
+  state.onContact=struck
   function fallOver(hit){
     const {side,dx,dz,force}=hit,mode=hit.playerMode||state.mode
     const riding=state.mode!=='walk'
@@ -601,7 +625,8 @@ async function boot(){
   const lens=photography({renderer,camera,scene,state,hero,world,clear,poses,getPose:()=>state.pose,setPose:id=>state.pose=id,
     npcs:()=>[...named.people,students.group,...crowd.people,...volunteers,...security.guards,host,...residents.people,...riders.people,...(state.inside?.commercePeople||[])]})
   const named=namedCampus({scene,world,state,hero,camera,lens,clear,invitations,onLesson:()=>ui.lesson()})
-  actors.push(...named.people,...security.guards,...volunteers)
+  actors.push(...named.people,...security.guards,...volunteers,...pursuit.guards)
+  pursuit.onRecruit=guard=>actors.push(guard)
   const shadows=characterShadows({renderer,scene,state,hero,floorAt})
   for(const person of named.people)shadows.register(person)
   const aerial=overview({state,renderer,scene,camera,hero,world,clear,travel,sites,launch:lens.launch})
@@ -730,6 +755,35 @@ async function boot(){
     if(controlId!==e.pointerId)return
     controlId=null;joyX=joyZ=0;stick.firstElementChild.style.transform=''
   }
+  function struckFleet(mass,speed){
+    motion.scale(1-.9*mass/(hull.mass+mass))
+    shake(speed/(hull.kind==='tank'?30:14),'crash')
+  }
+  // Slide along whatever the bodywork touched. Only a square hit against
+  // something solid stops the vehicle, with a short recoil off the bumper.
+  function glance(dt){
+    const speed=vel.length(),travel=Math.atan2(vel.x,-vel.z)
+    if(speed<.02){motion.reset();return false}
+    for(let k=1;k<=6;k++)for(const side of [1,-1]){
+      const off=side*k*.2,v=speed*Math.cos(off)
+      const x=pos.x+Math.sin(travel+off)*v*dt,z=pos.z-Math.cos(travel+off)*v*dt
+      if(!fitsCar(x,z,heading))continue
+      pos.x=x;pos.z=z
+      if(t-scraped>.3){
+        motion.scale(1-.7*Math.sin(off)**2)
+        if(speed*Math.abs(Math.sin(off))>1.4)shake(speed*Math.abs(Math.sin(off))/9,'scrape')
+      }else motion.scale(Math.exp(-dt*(.5+2.1*Math.abs(Math.sin(off)))))
+      scraped=t
+      // Let the wall bring the nose round so holding the throttle frees it.
+      const align=clamp(off,-1.5*dt,1.5*dt)
+      if(fitsCar(x,z,heading+align)){heading+=align;if(!state.tank)state.yaw+=align}
+      return true
+    }
+    if(speed>2.2)shake(speed/9,'crash')
+    motion.rebound(speed>2.2?.15:0)
+    scraped=t
+    return false
+  }
   function walk(dt,draw=true){
     if(dive)return advanceDive(dt,draw)
     if(state.rest){
@@ -760,7 +814,13 @@ async function boot(){
     const {speed:signed,rotation,steering,braking}=motion.advance({mode:state.swim?'swim':state.boat?'boat':state.tank?'tank':state.mode,
       x:xInput,z:zInput,yaw:state.yaw,heading,boost,brisk:key('KeyC'),strafe,brake:state.brake||key('Space'),
       wet:isRaining(state),surface:state.surface,air:lift>0},dt)
-    const canTurn=!driving||!rotation||fitsCar(pos.x,pos.z,heading+rotation)
+    let canTurn=!driving||!rotation||fitsCar(pos.x,pos.z,heading+rotation)
+    // Beside a wall the tail needs a few centimetres before the car can turn.
+    if(!canTurn)for(const side of [1,-1,2,-2]){
+      const x=pos.x+side*.035*Math.cos(heading),z=pos.z+side*.035*Math.sin(heading)
+      if(!fitsCar(x,z,heading+rotation))continue
+      pos.x=x;pos.z=z;canTurn=true;break
+    }
     if(canTurn)heading+=rotation
     if(motor){
       if(canTurn)state.yaw+=rotation
@@ -793,8 +853,9 @@ async function boot(){
     for(let i=0;i<n;i++){
       const x=pos.x+vel.x*dt/n,z=pos.z+vel.z*dt/n
       if(driving){
+        garage.shove?.(x,z,heading,vel,footprint(),struckFleet)
         if(fitsCar(x,z,heading)){pos.x=x;pos.z=z}
-        else {motion.reset();break}
+        else if(!glance(dt/n))break
         continue
       }else if(state.deck?.roof){
         const r=state.deck.roof
@@ -973,6 +1034,9 @@ async function boot(){
     camera.position.y=Math.max((state.boat||state.swim?waterLevel:floorAt(camera.position.x,camera.position.z))+.32,camera.position.y)
     if(!state.inside&&!state.boat&&hillHeight(pos.x,pos.z)>0){
       camera.position.y=Math.max(camera.position.y,hillHeight(camera.position.x,camera.position.z)+1.06)
+    }
+    if(jolt&&state.cameraMotion!==false){
+      camera.position.y+=.055*jolt*Math.sin(t*61);camera.rotateZ(.011*jolt*Math.sin(t*47))
     }
     if(state.swim&&hero.root.visible&&orbitRange<1.75){
       // When backing into the bank, keep the swimmer in frame from above.
@@ -1194,6 +1258,8 @@ async function boot(){
       dusk=clamp((8-solar)/1.55,0,1);state.night=clamp((6.1-solar)/1.3,0,1)
       students.update(t,dt,state);socialLife.update(t,dt,state);sky(t,camera.position,dusk,state,heading);aerial.render(dt);return
     }
+    // People react to where the vehicle will be drawn this frame, one step on.
+    trackHull(state.inside||detention||session?0:dt)
     students.update(t,dt,state)
     if(!state.inside)riders.update(t,dt,state)
     if(detention){
@@ -1216,6 +1282,9 @@ async function boot(){
     previousPos.copy(pos)
     state.footContact??=false
     const speed=state.speed=advance(dt)
+    trackHull();hull.lastYaw=lastHeading;lastHeading=heading
+    garage.settle?.(dt)
+    jolt=jolt<.004?0:jolt*Math.exp(-7.5*dt)
     clothes.update()
     if(drawWalk&&state.mode==='walk'&&!state.fall&&!state.boat&&!state.swim){
       simulation.copy(pos)
@@ -1235,16 +1304,17 @@ async function boot(){
         if(remark)ui.notice(remark)
       }
       let hit=crowd.update(t,state,contact?previousPos:null,dt)
-      if(contact&&!hit)for(const actor of actors){
-        const strike=contactImpact(actor,previousPos,pos,dt,state.mode,state.onStudentHit)
+      // A vehicle keeps rolling, so it can reach several people in one frame.
+      if(contact&&(!hit||hull.active))for(const actor of actors){
+        // On foot, an officer who reaches you makes the arrest instead.
+        if(actor.pursuer&&!hull.active)continue
+        const strike=contactImpact(actor,previousPos,pos,dt,state.mode,state.onStudentHit,hull)
         if(!strike)continue
+        struck(strike)
         if(strike.other&&actor.knockDown(t,-strike.side,strike)&&strike.impactSpeed>=3.5)state.memory.set('incident')
-        if(strike.player||state.mode==='car'&&strike.impactSpeed>=3.5){hit=strike;break}
+        if(strike.player){hit??=strike;if(!hull.active)break}
       }
-      if(contact&&(wallImpact||hit)){
-        if(state.mode==='car'){clear();invulnerableUntil=t+1.5}
-        else fallOver(wallImpact||hit)
-      }
+      if(contact&&state.mode!=='car'&&(wallImpact||hit?.player))fallOver(wallImpact||hit)
       for(const npc of volunteers){
         const p=npc.root.position
         npc.previous.copy(p)

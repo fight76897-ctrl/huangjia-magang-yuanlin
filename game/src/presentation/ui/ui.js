@@ -16,7 +16,7 @@ import {crops} from '../../gameplay/interaction/kitchen-garden.js'
 import './campus-life.css'
 import {outfits} from '../../gameplay/dormitory/dorm.js'
 import {editAppearance} from '../../actors/wardrobe/character-editor.js'
-import {cuts as styles,layerNames,lowerNames} from '../../actors/wardrobe/character-look.js'
+import {cuts as styles,layerNames,lowerNames,lowerChoices} from '../../actors/wardrobe/character-look.js'
 import {openAlbum} from '../../gameplay/photography/album.js'
 import {createCommerce} from '../../gameplay/shopping/commerce.js'
 import {hud} from './hud.js'
@@ -141,6 +141,9 @@ export function interfaceFor(trees,state,api){
       const cuts=styles[Number(!!state.memory.get('female'))]
       hair.replaceChildren(...cuts.map((name,i)=>new Option(name,String(i))))
       hair.value=String(state.memory.get('hair')??0)
+      const lower=$('#style-lower')
+      lower.replaceChildren(...lowerChoices(!!state.memory.get('female')).map(i=>new Option(lowerNames[i],String(i))))
+      lower.value=String(state.memory.get('lower')??0)
       for(const [prefix,count,value] of [['school',colleges.length,state.memory.get('school')],['gender',2,Number(!!state.memory.get('female'))]]){
         for(let i=0;i<count;i++){
           const b=$('#'+prefix+i);b.classList.toggle('primary',value===i);b.setAttribute('aria-pressed',value===i)

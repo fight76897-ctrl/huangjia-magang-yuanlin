@@ -144,7 +144,7 @@ function rider(scene,i){
   let riderSkin,hands,reseat=false
   const actor={id:i,style:i,look:0,carry:-1,riding:true,motor,speed:0,
     appearance:{female:!!(i%2),hair:i>>1,layer:motor?3:4,lower:1,bag:0x244357,
-      skin:[0xe9b993,0xd8a682,0xf1c5ab][i%3],face:i,age:20+i%4,build:1,accessories:motor?['helmet']:[]}}
+      skin:[0xf2cdb5,0xe4b799,0xf8dbca][i%3],face:i,age:20+i%4,build:1,accessories:motor?['helmet']:[]}}
   function pose(distance,t,range){
     if(range<19&&!riderSkin){riderSkin=npcStudent();if(riderSkin)frame.add(riderSkin.root)}
     if(riderSkin){
@@ -249,7 +249,7 @@ export function traffic(scene,world,owned=id=>false){
     const {rideId}=roadVehicles[i]
     if(owned(rideId))continue
     const path=circuit(route),distance=route[5]*path.total,model=rider(scene,i)
-    const s={...model,path,rideId,index:i,distance,speed:0,check:0,stop:Infinity}
+    const s={...model,path,rideId,index:i,distance,speed:0,check:0,stop:Infinity,drift:new T.Vector3()}
     path.sample(distance,s);s.root.position.set(s.x,ground(s.x,s.z),s.z)
     riders.push(s)
   }
@@ -275,7 +275,7 @@ export function traffic(scene,world,owned=id=>false){
       },
       knockDown(t,side=1,hit){
         if(!root.visible||this.down||t<protectedUntil)return false
-        this.flight=npcFlight(root,world,hit)
+        this.flight=npcFlight(root,world,{...hit,anchor:this.riding?undefined:this.flight?.anchor})
         if(this.flight&&this.riding){
           s.parked=root.position.clone();s.inverse=root.quaternion.clone().invert()
           s.pose(s.distance,t,0)
@@ -285,6 +285,20 @@ export function traffic(scene,world,owned=id=>false){
       }}
     return person
   })
+  // The machine left behind is solid too. Shift it out of the vehicle's way
+  // and send its rider back to wherever it came to rest.
+  const spot={x:0,z:0}
+  function shovePast(s,person,dt){
+    const car=world?.vehicle
+    if(!car?.active||car.kind!=='car'&&car.kind!=='tank'||Math.abs(car.y-s.parked.y)>1)return
+    car.toLocal(s.parked.x,s.parked.z,spot)
+    const px=car.w+.45-Math.abs(spot.x),pz=car.l+.75-Math.abs(spot.z)
+    if(px<=0||pz<=0)return
+    const side=(Math.sign(spot.x)||s.side)*Math.min(px,(1.2+.55*car.speed)*dt),push=spot.z<0?Math.min(pz,car.speed*dt):0
+    const c=Math.cos(car.yaw),n=Math.sin(car.yaw),x=s.parked.x+c*side+n*push,z=s.parked.z+n*side-c*push
+    if(!canStep(s.parked.x,s.parked.z,x,z))return
+    s.parked.set(x,ground(x,z),z);person.flight.anchor.copy(s.parked)
+  }
   const actors=[],probe={},capsule=new Capsule(new T.Vector3(),new T.Vector3(),.45)
   const pedestrian=new Capsule(new T.Vector3(),new T.Vector3(),.32)
   let nextScan=0,childCount=0
@@ -384,6 +398,7 @@ export function traffic(scene,world,owned=id=>false){
           // space, then walk the same clear segment back to the fallen bike.
           const returning=person.flight.elapsed>=person.flight.duration
           if(!returning)person.flight.update(dt)
+          shovePast(s,person,dt)
           const arrived=returning&&person.flight.returnToStart(dt)
           const tilt=T.MathUtils.smoothstep(elapsed,0,.38)*T.MathUtils.smoothstep(s.parked.distanceTo(root.position),0,.8)
           s.frame.position.subVectors(s.parked,root.position).applyQuaternion(s.inverse)
@@ -396,6 +411,7 @@ export function traffic(scene,world,owned=id=>false){
           root.visible=near
           if(!arrived)continue
           s.remount();person.flight=null;person.down=false
+          s.path.sample(s.distance,s);s.drift.set(root.position.x-s.x,0,root.position.z-s.z)
           s.pose(s.distance,t,Math.sqrt(dist2));continue
         }
         const tilt=T.MathUtils.smoothstep(elapsed,0,.42)*(1-T.MathUtils.smoothstep(elapsed,1.5,2.55))
@@ -417,7 +433,11 @@ export function traffic(scene,world,owned=id=>false){
       const entered=near&&!root.visible
       root.visible=near
       if(!near)continue
-      root.position.set(s.x,ground(s.x,s.z),s.z);root.rotation.y=s.yaw
+      // Merge back into the lane from the place where the bike was picked up.
+      if(entered)s.drift.set(0,0,0)
+      else if(s.drift.lengthSq()>1e-6)s.drift.multiplyScalar(Math.max(0,1-travel*.55))
+      const lx=s.x+s.drift.x,lz=s.z+s.drift.z
+      root.position.set(lx,ground(lx,lz),lz);root.rotation.y=s.yaw
       if(entered)person.previous.copy(root.position)
       s.frame.rotation.z=T.MathUtils.damp(s.frame.rotation.z,s.toBend===0?.095*s.speed:0,7,dt)
       s.pose(s.distance,t,Math.sqrt(dist2))

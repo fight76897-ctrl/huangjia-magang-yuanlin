@@ -4,7 +4,7 @@ import {student,gaitPhase} from '../player/people.js'
 import {crankAngle} from '../../vehicles/bicycle/cycling.js'
 import {closetKey as slots} from './hair-styles.js'
 import {gaitSpeeds,speeds} from '../../physics/movement/motion.js'
-import {cuts,fields,layerNames,lowerNames,shoes,jackets,backNames,colors,hairColors} from './character-look.js'
+import {cuts,fields,layerNames,lowerNames,lowerFor,lowerChoices,shoes,jackets,backNames,colors,hairColors} from './character-look.js'
 import './character-editor.css'
 
 const labels=['眼镜','手表','耳机','帽子','口罩','校园卡','胸牌','听诊器','医学教材']
@@ -26,6 +26,7 @@ export function sanitize(input,female){
     const count=key==='hair'?cuts[+female].length:key==='access'?512:key==='helmet'?2:key==='hairTint'?3:options[key][1].length
     if(value<count)next[key]=value
   }
+  next.lower=lowerFor(next.lower,female)
   return next
 }
 let studio
@@ -54,7 +55,8 @@ function fittingRoom(){
 export function editAppearance({panel,close,api,state,back}){
   const female=!!state.memory.get('female'),hair=cuts[+female],{renderer,camera,scene,hero,face,floor,key}=fittingRoom()
   hero.root.position.setScalar(0);hero.avatar.reset()
-  const canvas=renderer.domElement,select=(id,title,list)=>`<label>${title}<select id="fit-${id}">${list.map((s,i)=>`<option value="${i}">${s}</option>`).join('')}</select></label>`
+  const canvas=renderer.domElement,lowers=lowerChoices(female)
+  const select=(id,title,list)=>`<label>${title}<select id="fit-${id}">${list.map((s,i)=>id==='lower'&&!lowers.includes(i)?'':`<option value="${i}">${s}</option>`).join('')}</select></label>`
   let draft=sanitize(api.look(),female),saved=[]
   try{const items=JSON.parse(localStorage.getItem(slots));if(Array.isArray(items))saved=items.slice(0,3)}catch{}
   const toolbar=(id,label)=>`<button id="fit-${id}" title="${label}" aria-label="${label}"></button>`
@@ -88,7 +90,7 @@ export function editAppearance({panel,close,api,state,back}){
   node('reset').onclick=()=>{draft={...fields};refresh(0)}
   node('shuffle').onclick=()=>{
     const rand=n=>Math.floor(Math.random()*n)
-    draft={...fields,hair:rand(hair.length),hairTint:rand(3),layer:rand(8),lower:rand(5),bag:rand(5),shoe:rand(4),access:rand(8),tint:colors[rand(colors.length)]};refresh()
+    draft={...fields,hair:rand(hair.length),hairTint:rand(3),layer:rand(8),lower:lowers[rand(lowers.length)],bag:rand(5),shoe:rand(4),access:rand(8),tint:colors[rand(colors.length)]};refresh()
   }
   node('store').onclick=()=>{
     saved[+node('slot').value]={...draft}

@@ -75,7 +75,7 @@ for(const id of ['A','B']){
     tick(1.2,{vertical:4.85-13.55*u},Math.max(0,u*(4.85-6.775*u)))
   }
   scenario='water'
-  for(let i=0;i<135;i++)tick(i<65?1.3:0,{swim:true})
+  for(let i=0;i<200;i++)tick(i<65?1.3:i<130?2.4:0,{swim:true})
   scenario='run upstairs'
   const steps=(x,z)=>.144*Math.floor(.5-z/.38)
   root.rotation.y=0
@@ -113,7 +113,7 @@ const unused=names.filter(n=>!Object.keys(coverage[n]).length)
 mkdirSync(out,{recursive:true})
 writeFileSync(out+'/clips.json',JSON.stringify({sha256,coverage,poses,unused},null,2))
 console.log({sha256,total:names.length,unused,poses:poses.length})
-assert.equal(names.length,43);assert.deepEqual(unused,[])
+assert.equal(names.length,45);assert.deepEqual(unused,[])
 assert(coverage.Wave.wave>0&&coverage.Tread.water>0)
 assert(coverage.Talk.chat>0&&coverage.Talk['standing chat']>0&&coverage['Seated Talk']['seated chat']>0)
 assert(coverage['Stairs Run']['run upstairs']>0&&coverage['Seated Idle']['crowd seat']>0)

@@ -22,7 +22,7 @@ export const gaitSpeeds=Object.freeze({walk:speeds.walk.cruise,brisk:speeds.walk
 export function gaitBlend(speed){
   const {walk,brisk,jog,run,sprint}=gaitSpeeds
   return {slow:1-smoothstep(speed,pace,1.55*pace),fast:smoothstep(speed,walk,brisk),
-    jog:smoothstep(speed,brisk,jog),run:smoothstep(speed,jog,run),sprint:smoothstep(speed,run,sprint)}
+    jog:smoothstep(speed,brisk,2.95),run:smoothstep(speed,2.75,jog+.75),sprint:smoothstep(speed,run,sprint)}
 }
 const approach=(a,b,rate)=>a+clamp(b-a,-rate,rate)
 const delta=a=>Math.atan2(Math.sin(a),Math.cos(a))
@@ -30,6 +30,9 @@ export function controller(velocity){
   const goal=new Vector3()
   let speed=0,turn=0,sprint=0
   function reset(){speed=turn=sprint=0;velocity.setScalar(0)}
+  // Contacts take speed away without touching the throttle or the steering.
+  function scale(kept){speed*=kept;velocity.multiplyScalar(kept)}
+  function rebound(kept){speed*=-kept;velocity.multiplyScalar(-kept)}
   function advance({mode,x,z,yaw,heading,boost,brake,wet,surface,air,brisk=false,strafe=false},dt){
     const foot=mode==='walk',water=mode==='boat'||mode==='swim',motor=mode==='car'||mode==='scooter'||mode==='tank'
     const running=foot&&boost&&z<-.05
@@ -59,11 +62,15 @@ export function controller(velocity){
       const target=motor?-clamp(z,-1,1)*(reverse?p.reverse:top):top*input
       const opposing=motor?speed*target<0:input>.05&&Math.abs(angle)>2.45&&speed>1.1
       braking=braking||opposing||Math.abs(target)>0&&Math.abs(speed)>Math.abs(target)+.15
-      const rate=braking?p.brake:!target?p.coast:p.accel
+      // Motors pull hardest from a standstill and run out of breath at the top.
+      const pull=motor?1.2-.55*Math.min(1,Math.abs(speed)/p.max)**2:1
+      const rate=braking?p.brake:!target?p.coast:p.accel*pull
       speed=approach(speed,brake||opposing?0:target,rate*grip*dt)
       if(motor){
         turn=damp(turn,clamp(x,-1,1),9*grip,dt)
-        rotation=turn*(mode==='tank'?p.turn:clamp(speed/p.radius,-p.turn,p.turn))*grip*dt
+        // The turning circle opens up once the tyres reach their limit.
+        const bend=Math.min(p.turn,Math.abs(speed)/p.radius,(mode==='car'?12.8:11.4)/Math.max(1,Math.abs(speed)))
+        rotation=turn*(mode==='tank'?p.turn:Math.sign(speed)*bend)*grip*dt
       }else{
         const limit=(speed<1.2?(water?1.1:3.9):Math.min(p.turn,speed/p.radius))*grip
         rotation=input?clamp(angle,-limit*dt,limit*dt):0
@@ -74,7 +81,7 @@ export function controller(velocity){
     }
     return {speed,rotation,steering:-turn,braking,running}
   }
-  return {reset,advance}
+  return {reset,advance,scale,rebound}
 }
 
 // Only discontinuities in local height shorten a step. Smooth slopes and landings keep the regular gait.

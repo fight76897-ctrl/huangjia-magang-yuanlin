@@ -1,9 +1,10 @@
 import * as T from 'three'
 import {ambientPerson} from './named-actors.js'
 import {gaitPhase} from '../animation/avatar-gait.js'
-import {ground} from '../../world/map/layout.js'
+import {ground,canStep} from '../../world/map/layout.js'
 import {footprint} from '../../shared/utils/placement.js'
 import {enableImpact,advanceImpact} from '../../physics/impact/resident-impact.js'
+import {vehicleThreat,dash,alertness} from './evade.js'
 
 // Fictional posts and foot patrols for the game, independent of map survey data.
 export const posts=[{x:12.6,z:17.1,name:'北门值勤岗',route:[[8.9,19],[8.9,38]]},
@@ -48,7 +49,7 @@ export function patrol(scene,world){
     band.position.y=.18;band.name='PatrolBand'
     const cone=new T.Mesh(new T.CircleGeometry(1,32),new T.MeshBasicMaterial({color:0xfff2ba,transparent:true,opacity:.43,depthWrite:false}))
     cone.name='PatrolBeam';cone.rotation.x=-Math.PI/2;cone.position.set(-.3,.055,-1.74);cone.scale.set(.52,1.12,1);guard.root.add(cone)
-    return Object.assign(guard,{a,b,len:Math.hypot(b[0]-a[0],b[1]-a[1]),cone,band,delay:0})
+    return Object.assign(guard,{a,b,len:Math.hypot(b[0]-a[0],b[1]-a[1]),cone,band,delay:0,run:{x:0,z:0},alarm:0})
   })
   function update(t,state){
     const night=state.hour>=19||state.hour<6
@@ -59,10 +60,18 @@ export function patrol(scene,world){
       const reacting=advanceImpact(g,dt)
       // Pause patrol time through the slide, get-up and walk back. The next
       // normal step then starts at the impact point even on a moving route.
-      if(reacting||g.rejoining)g.delay+=elapsed
+      const threat=reacting?null:vehicleThreat(pos,state.hull,alertness(i*29+61,.55)),rush=reacting?0:dash(g.run,threat,dt)
+      g.alarm=threat?.side?Math.min(1,g.alarm+dt*7):Math.max(0,g.alarm-dt*1.1)
+      if(reacting||g.rejoining||rush>.3)g.delay+=elapsed
       const phase=((t-g.delay)*1.21/len+i*.53)%2,u=phase<1?phase:2-phase
       if(!reacting&&!night&&!posts[i]){root.visible=false;g.rejoining=false;continue}
-      if(!reacting){
+      if(rush>.3&&wasVisible){
+        const x=pos.x+g.run.x*dt,z=pos.z+g.run.z*dt
+        if(canStep(pos.x,pos.z,x,z))pos.set(x,ground(x,z),z)
+        const turn=Math.atan2(-g.run.x,-g.run.z)-root.rotation.y
+        root.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,dt*12)
+        g.speed=rush;g.rejoining=true;g.phase+=gaitPhase(pos.distanceTo(g.previous),rush)
+      }else if(!reacting){
         const x=night?a[0]+u*(b[0]-a[0]):posts[i].x,z=night?a[1]+u*(b[1]-a[1]):posts[i].z+1.83
         const gap=Math.hypot(x-pos.x,z-pos.z)
         let yaw=night?Math.atan2(a[0]-b[0],a[1]-b[1])+(phase>1?Math.PI:0):Math.PI

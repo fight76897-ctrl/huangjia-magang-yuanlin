@@ -51,10 +51,13 @@ def arm_clearance(rig, name, degrees):
     action['arm_clearance_deg'] = degrees
 
 
-def key_arms(rig):
+def key_arms(rig, skip=()):
     for name, degrees in CLEARANCE.items():
-        arm_clearance(rig, name, degrees)
+        if name not in skip:
+            arm_clearance(rig, name, degrees)
     for name, keys in KEYS.items():
+        if name in skip:
+            continue
         action = bpy.data.actions[name]
         rig.animation_data.action = action
         channels = action.layers[0].strips[0].channelbags[0].fcurves

@@ -1,10 +1,12 @@
-import {Color} from 'three'
+import {Color,Float32BufferAttribute} from 'three'
 
-// sRGB references measured on the student GLB. Face includes the portrait
-// atlas, neck and ear are the medians of the two painted Neckline regions.
+// target: the complexion everything is matched to, light with a little warmth.
+// The other sRGB references describe how each part was authored. Heads from
+// portrait.py carry the median of their own atlas, so a repainted face needs
+// no new number here.
 const tones={
-  M:{target:0xe5ac89,face:0xf5b18c,lid:0xf6b58d,neck:0xeead87,ear:0xe09d7a,arm:0xe6ae8d,leg:0xe5af92},
-  F:{target:0xecb794,face:0xfbba99,lid:0xffc299,neck:0xf7bd97,ear:0xe9ac89,arm:0xf1bfa4,leg:0xefbd9f}
+  M:{target:0xf4d2bd,face:0xf5b18c,lid:0xf6b58d,neck:0xeead87,ear:0xe09d7a,arm:0xe6ae8d,leg:0xe5af92},
+  F:{target:0xfaddcf,face:0xfbba99,lid:0xffc299,neck:0xf7bd97,ear:0xe9ac89,arm:0xf1bfa4,leg:0xefbd9f}
 }
 export const skinBase=(sex,lids=false)=>lids?tones[sex].lid:tones[sex].target
 const calibrated=new WeakSet()
@@ -12,7 +14,7 @@ const calibrated=new WeakSet()
 // The runtime binds skin-base and fabric-base after loading. Account for
 // their mean albedos in linear space without reading pixels back from the GPU.
 function compensate(target,hex){
-  const map=new Color(hex)
+  const map=hex.isColor?hex:new Color(hex)
   return new Color(target.r/map.r,target.g/map.g,target.b/map.b)
 }
 
@@ -29,16 +31,26 @@ export function matchSkinTone(scene){
     if(!mesh.isSkinnedMesh)return
     const part=/^(Face|Profile|Neckline|Hands|Arms|Shorts|Pleats|CampusLOD[01])([MF])$/.exec(mesh.name)
     if(!part)return
-    const {color,position,skinIndex}=mesh.geometry.attributes
+    let {color}=mesh.geometry.attributes
+    const {position,skinIndex}=mesh.geometry.attributes
     if(!color||calibrated.has(color))return
     const [,name,sex]=part,tone=tones[sex]
-    const portrait=name==='Face'||name==='Profile',legs=name==='Shorts'||name==='Pleats'
+    // A throat that shares the portrait atlas is treated like the face.
+    const portrait=name==='Face'||name==='Profile'||mesh.material.name==='Portrait'+sex,legs=name==='Shorts'||name==='Pleats'
     const crowd=name.startsWith('CampusLOD')
     const material=portrait?'Portrait'+sex:legs||crowd?'Pique':'Skin'
     if(mesh.material.name!==material)return
-    const target=new Color(tone.target),face=compensate(target,tone.face)
+    const measured=mesh.userData.tone
+    const target=new Color(tone.target),face=compensate(target,measured?new Color().setRGB(...measured.map(v=>v/255),'srgb'):tone.face)
     // The merged crowd mesh is drawn with an untextured vertex-colour material.
     const body=crowd?target:compensate(target,legs?0xeeedea:0xeeecea)
+    // A fair complexion over a slightly grey textile needs factors above one,
+    // which the packed colours of the file cannot hold.
+    if(color.normalized&&(portrait?[face]:[body]).some(c=>Math.max(c.r,c.g,c.b)>1)){
+      const wide=new Float32BufferAttribute(new Float32Array(color.count*color.itemSize),color.itemSize)
+      for(let i=0;i<color.count;i++)for(let k=0;k<color.itemSize;k++)wide.setComponent(i,k,color.getComponent(i,k))
+      mesh.geometry.setAttribute('color',color=wide)
+    }
     const neck=new Color(tone.neck),ear=new Color(tone.ear)
     const skull=mesh.skeleton.bones.findIndex(b=>b.name==='Skull')
     for(let i=0;i<color.count;i++){

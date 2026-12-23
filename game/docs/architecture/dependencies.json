@@ -27,6 +27,7 @@
   ],
   "src/actors/animation/avatar-gait.js": [
     "src/actors/animation/avatar-poses.js",
+    "src/actors/animation/stride-data.js",
     "src/physics/movement/motion.js",
     "src/vehicles/bicycle/cycling.js"
   ],
@@ -39,14 +40,15 @@
   "src/actors/animation/avatar-poses.js": [
     "src/actors/avatar/avatar-mesh.js"
   ],
-  "src/actors/animation/clip-player.js": [],
+  "src/actors/animation/clip-player.js": [
+    "src/actors/animation/stride-data.js"
+  ],
   "src/actors/animation/detention.js": [
     "src/actors/animation/social-poses.js"
   ],
   "src/actors/animation/npc-motion.js": [
     "src/actors/animation/avatar-gait.js",
-    "src/actors/avatar/avatar-runtime.js",
-    "src/vehicles/bicycle/cycling.js"
+    "src/actors/avatar/avatar-runtime.js"
   ],
   "src/actors/animation/pet-contact.js": [
     "src/actors/animation/social-poses.js",
@@ -54,6 +56,9 @@
   ],
   "src/actors/animation/social-poses.js": [
     "src/actors/avatar/avatar-mesh.js"
+  ],
+  "src/actors/animation/stride-data.js": [
+    "src/vehicles/bicycle/cycling.js"
   ],
   "src/actors/assets/actor-data.js": [],
   "src/actors/avatar/avatar-mesh.js": [],
@@ -64,6 +69,7 @@
     "src/actors/animation/avatar-gait.js",
     "src/actors/animation/clip-player.js",
     "src/actors/animation/social-poses.js",
+    "src/actors/animation/stride-data.js",
     "src/actors/assets/actor-data.js",
     "src/actors/assets/hero-toon.glb",
     "src/actors/assets/textiles/denim-base.webp",
@@ -126,6 +132,7 @@
     "src/actors/animation/clip-player.js",
     "src/actors/npc/crowds-model.js",
     "src/actors/npc/crowds-routes.js",
+    "src/actors/npc/evade.js",
     "src/physics/impact/npc-flight.js",
     "src/world/map/layout.js"
   ],
@@ -134,6 +141,7 @@
     "src/actors/animation/social-poses.js",
     "src/actors/avatar/avatar-mesh.js"
   ],
+  "src/actors/npc/evade.js": [],
   "src/actors/npc/indoor-life.js": [
     "src/actors/animation/social-poses.js",
     "src/actors/npc/dining-line.js",
@@ -159,6 +167,7 @@
   "src/actors/npc/named-campus.js": [
     "src/actors/animation/avatar-gait.js",
     "src/actors/animation/clip-player.js",
+    "src/actors/npc/evade.js",
     "src/actors/npc/named-actors.js",
     "src/gameplay/social/named-social.js",
     "src/narrative/characters/named-profiles.js",
@@ -167,6 +176,7 @@
   ],
   "src/actors/npc/patrol.js": [
     "src/actors/animation/avatar-gait.js",
+    "src/actors/npc/evade.js",
     "src/actors/npc/named-actors.js",
     "src/physics/impact/resident-impact.js",
     "src/shared/utils/placement.js",
@@ -174,8 +184,11 @@
   ],
   "src/actors/npc/pursuit.js": [
     "src/actors/animation/avatar-gait.js",
+    "src/actors/animation/detention.js",
     "src/actors/avatar/avatar-mesh.js",
+    "src/actors/npc/evade.js",
     "src/actors/npc/named-actors.js",
+    "src/physics/impact/resident-impact.js",
     "src/physics/movement/motion.js",
     "src/world/map/layout.js"
   ],
@@ -276,6 +289,7 @@
     "src/narrative/characters/named-profiles.js",
     "src/narrative/memories/encounters.js",
     "src/physics/collision/life.js",
+    "src/physics/collision/vehicle-hull.js",
     "src/physics/impact/knockdown.js",
     "src/physics/movement/lake-entry.js",
     "src/physics/movement/motion.js",
@@ -487,16 +501,21 @@
     "src/world/map/layout.js"
   ],
   "src/physics/collision/life.js": [
+    "src/actors/animation/avatar-gait.js",
+    "src/actors/npc/evade.js",
     "src/actors/player/people.js",
+    "src/physics/collision/vehicle-hull.js",
     "src/physics/impact/knockdown.js",
     "src/vehicles/bicycle/cycling.js",
     "src/vehicles/traffic/vehicle-transit.js",
     "src/world/map/layout.js"
   ],
+  "src/physics/collision/vehicle-hull.js": [],
   "src/physics/impact/knockdown.js": [
     "src/physics/impact/npc-flight.js"
   ],
   "src/physics/impact/npc-flight.js": [
+    "src/physics/collision/vehicle-hull.js",
     "src/physics/ragdoll/impact-rig.js",
     "src/world/map/layout.js"
   ],
@@ -646,6 +665,7 @@
   ],
   "src/vehicles/traffic/rides.js": [
     "src/physics/collision/fleet-contacts.js",
+    "src/physics/collision/vehicle-hull.js",
     "src/vehicles/car/campus-tank.js",
     "src/vehicles/traffic/fleet-models.js",
     "src/vehicles/traffic/vehicle-transit.js",

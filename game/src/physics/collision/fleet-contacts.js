@@ -39,7 +39,7 @@ function contact(v,{start:a,end:b,radius:r}){
 }
 
 export function fleetContacts(world){
-  const bins=new Map(),probe=new Capsule(new T.Vector3(),new T.Vector3(),.335)
+  const bins=new Map(),probe=new Capsule(new T.Vector3(),new T.Vector3(),.335),found=[]
   function place(v){
     v.c=Math.cos(v.yaw);v.s=Math.sin(v.yaw)
     const id=key(Math.floor(v.x/10),Math.floor(v.z/10))
@@ -100,6 +100,24 @@ export function fleetContacts(world){
   }
   if(staticHit){world.capsuleIntersect=combined;owners.set(world,dispose)}
 
+  // Smallest push that separates a moving footprint from each parked vehicle
+  // it overlaps, by the separating axes of the two rectangles.
+  function overlapping(x,z,yaw,w,l,ignore,fn){
+    const c=Math.cos(yaw),s=Math.sin(yaw)
+    nearby(x,z,3+l,v=>{
+      if(v===ignore||Math.abs(v.y-ground(x,z))>1)return
+      const dx=v.x-x,dz=v.z-z,w2=v.width/2,l2=v.length/2
+      const cc=Math.abs(c*v.c+s*v.s),cs=Math.abs(c*v.s-s*v.c)
+      let depth=Infinity,nx=0,nz=0
+      for(const [ax,az,reach] of [[c,s,w+w2*cc+l2*cs],[-s,c,l+l2*cc+w2*cs],[v.c,v.s,w2+w*cc+l*cs],[-v.s,v.c,l2+l*cc+w*cs]]){
+        const d=dx*ax+dz*az,gap=reach-Math.abs(d)
+        if(gap<=0)return
+        if(gap<depth){depth=gap;nx=ax*(d<0?-1:1);nz=az*(d<0?-1:1)}
+      }
+      found.push([v,nx,nz,depth])
+    })
+    for(const hit of found.splice(0))fn(...hit)
+  }
   function freeAt(x,z,yaw,v,ignore){
     const c=Math.cos(yaw),s=Math.sin(yaw),y=ground(x,z)
     probe.radius=v.width*.5
@@ -128,5 +146,5 @@ export function fleetContacts(world){
     }
     return null
   }
-  return {place,remove,blocked,nearest,exit,freeAt,intersect,dispose}
+  return {place,remove,blocked,nearest,exit,freeAt,intersect,overlapping,dispose}
 }

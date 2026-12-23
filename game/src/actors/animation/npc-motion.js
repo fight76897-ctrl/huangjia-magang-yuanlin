@@ -1,32 +1,11 @@
-import {MathUtils,Quaternion,Vector3} from 'three'
+import {MathUtils} from 'three'
 import {crowdStudent} from '../avatar/avatar-runtime.js'
 import {footwork} from './avatar-gait.js'
-import {thigh,shin,soleOffset} from '../../vehicles/bicycle/cycling.js'
 
 const {smoothstep}=MathUtils
-const xAxis=new Vector3(1,0,0),q=new Quaternion(),offset=new Vector3(),offsetRotation=new Quaternion()
 
-// The fall clips animate the pelvis and trunk, but their original ankle
-// targets are below the pavement. Roll onto the toes as the torso drops.
-function brace(pelvis,limbs,skirt){
-  const prone=1-smoothstep(pelvis.position.y,.22,.905)
-  const height=pelvis.position.y
-  pelvis.position.y=Math.max(.271,height)+(skirt?.21:0)*(1-smoothstep(height,.38,.67))
-  for(const f of limbs){
-    offset.copy(f.leg.position).applyQuaternion(pelvis.quaternion)
-    const tilt=1.31*prone,ankle=soleOffset*Math.cos(tilt)+.197*Math.sin(tilt)
-    const height=pelvis.position.y+offset.y-ankle
-    const bend=.19-.15*prone
-    const angle=-Math.acos(MathUtils.clamp(height/Math.hypot(thigh+shin*Math.cos(bend),shin*Math.sin(bend)),-1,1))
-      +Math.atan2(shin*Math.sin(bend),thigh+shin*Math.cos(bend))
-    q.setFromAxisAngle(xAxis,angle)
-    f.leg.quaternion.copy(pelvis.quaternion).invert().multiply(q).multiply(f.restHip)
-    f.knee.quaternion.setFromAxisAngle(xAxis,-bend)
-    q.multiply(f.restHip).multiply(f.knee.quaternion).invert()
-    f.ankle.quaternion.copy(q).multiply(offsetRotation.setFromAxisAngle(xAxis,-tilt)).multiply(f.restFoot)
-    f.toe.quaternion.copy(f.restToe)
-  }
-}
+// A person on the ground rests on the back or on the pack, not inside the paving.
+const restHeight=.128,packHeight=.292
 
 export function expression(face,name,value){
   const i=face?.morphTargetDictionary?.[name]
@@ -39,9 +18,9 @@ export function npcStudent(){
   const skin=crowdStudent()
   if(!skin)return null
   const {root}=skin,at=name=>root.getObjectByName(name)
-  const frame={getObjectByName:at},feet=footwork(frame,at),head=at('Skull'),chest=at('Chest')
+  const frame={getObjectByName:at},feet=footwork(frame,at,skin.player),head=at('Skull'),chest=at('Chest')
   const faces=[at('FaceM'),at('FaceF')]
-  const pelvis=at('Pelvis'),forearms=[at('LForearm'),at('RForearm')]
+  const pelvis=at('Pelvis'),arms=['L','R'].map((k,i)=>({s:i?1:-1,upper:at(k+'Arm'),lower:at(k+'Forearm')}))
   let last=-Infinity,owner,previousYaw=0,turn=0,seed=0
   function update(p,t,tint,detail,anchor=root,floor){
     const dt=t-last,fresh=owner!==p.id||dt<0||dt>.25
@@ -62,10 +41,14 @@ export function npcStudent(){
       if(!detail)root.userData.correctClothing?.()
       return
     }
-    if(p.down){
-      const catchWeight=1-smoothstep(pelvis.position.y,.39,.56)
-      brace(pelvis,feet.feet,p.appearance?.lower===3)
-      for(const forearm of forearms)forearm.rotation.x=MathUtils.lerp(forearm.rotation.x,-1.04,catchWeight)
+    if(p.down)pelvis.position.y=Math.max(p.appearance?.bag?packHeight:restHeight,pelvis.position.y)
+    // A near miss: hands fly up and the shoulders turn while the legs get clear.
+    const fright=p.down||p.riding||p.seat?0:smoothstep(p.alarm??0,.05,.8)
+    if(fright){
+      for(const {s,upper,lower} of arms){
+        upper.rotateX(fright*(.62+.10*s));upper.rotateZ(fright*s*.30);lower.rotateX(fright*(.88-.12*s))
+      }
+      chest.rotateX(-.10*fright)
     }
     if(detail){feet.reset();return}
     const face=faces[Number(p.appearance?.female??!!(p.style%2))]
@@ -73,7 +56,7 @@ export function npcStudent(){
     const idle=1-smoothstep(p.speed,.04,1.1),beat=Math.sin(k*1.31)
     expression(face,'Brow',.07+.05*beat+(p.chat?.22:0))
     expression(face,'Pant',smoothstep(p.speed,2.3,4.2)*(.35+.14*beat))
-    expression(face,'Startle',p.down?1-smoothstep(t-p.fell,.1,.68):0)
+    expression(face,'Startle',p.down?1-smoothstep(t-p.fell,.1,.68):.9*fright)
     head.rotateY(.055*turn+.082*idle*Math.sin(k*.81))
     chest.rotateZ(.018*turn+.012*idle*beat)
     if(!p.seat&&!p.riding&&!p.down){

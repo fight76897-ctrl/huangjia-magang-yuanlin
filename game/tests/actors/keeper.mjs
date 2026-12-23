@@ -16,8 +16,9 @@ export async function check(capture){
       if(pathname==='/')return route.fulfill({contentType:'text/html',body:`<style>body{margin:0}</style><script type="importmap">{"imports":{
         "three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>`})
       if(pathname==='/favicon.ico')return route.fulfill({status:204})
-      if(!pathname.startsWith('/node_modules/three/')&&!/^\/src\/(?:[a-z-]+\/)*([\w-]+\.js|hero-toon\.glb|textiles\/[\w-]+\.webp)$/.test(pathname))return route.abort()
-      const contentType=pathname.endsWith('.js')?'text/javascript':pathname.endsWith('.webp')?'image/webp':'model/gltf-binary'
+      if(!pathname.startsWith('/node_modules/three/')&&!/^\/src\/(?:[a-z-]+\/)*([\w-]+\.js(on)?|hero-toon\.glb|textiles\/[\w-]+\.(webp|png))$/.test(pathname))return route.abort()
+      const contentType={js:'text/javascript',json:'application/json',webp:'image/webp',png:'image/png',
+        glb:'model/gltf-binary'}[pathname.split('.').pop()]
       return route.fulfill({path:fileURLToPath(new URL('../..'+pathname,import.meta.url)),contentType})
     })
     await page.goto('https://keeper.test/')

@@ -74,7 +74,7 @@ bone('Hair', 'Skull', (0,1.662,.079), (0,1.49,.106))
 if toon:
     bone('JawControl','Skull',(0,1.602,-.012),(0,1.526,-.09))
     for side,label in [(-1,'L'),(1,'R')]:
-        bone('Eye'+label,'Skull',(side*.025,1.624,-.07),(side*.025,1.65,-.07))
+        bone('Eye'+label,'Skull',(side*.0317,1.6233,-.0752),(side*.0317,1.649,-.0752))
 bone('Pack', 'Chest', (0,1.335,.142), (0,1.049,.166))
 bone('Hem', 'Spine', (0,1.046,0), (0,.929,0))
 SIDES = ((-1,'L'), (1,'R'))
@@ -290,6 +290,12 @@ if toon:
 lengths = {'Idle':180,'Walk':30,'Jog':24,'Run':21,'Sprint':19,'Walk Start':15,'Walk Stop':17,
            'Turn':23,'Backward':34,'Strafe Left':30,'Strafe Right':30,'Jump':23,'Land':12,
            'Stairs Up':32,'Stairs Down':34,'Fall':26,'Get Up':38,'Ride':27,'Drive':90,'Swim':43,'Sit':48}
+if toon:
+    # Recorded takes replace the drawn poses of the same name below.
+    sys.path.insert(0,str(ROOT/'tools/animation'))
+    import motion_library
+    motion=motion_library.load()
+else:motion={}
 lengths.update({'Slow Walk':39,'Fast Walk':28,'Hard Stop':18,'Turn Left':17,'Turn Right':17,'Turn Around L':26,'Turn Around R':26,
                 'Crouch':32,'Lie':58,'Tread':44,'Run Stop':15,'Mount':32,'Dismount':32})
 
@@ -385,13 +391,20 @@ def pose(name, u):
 
 
 rig.animation_data_create()
+lengths.update({name:clip['frames'] for name,clip in motion.items()})
+def turned(q):return Quaternion((q[3],q[0],-q[2],q[1]))
 for name,length in lengths.items():
     action=bpy.data.actions.new(name)
     action.use_fake_user=True
     rig.animation_data.action=action
     prev={}
-    for frame in sorted(set(range(0,length,3 if length>60 else 2))|{length}):
-        translation,angles=pose(name,frame/length)
+    clip=motion.get(name)
+    for frame in range(length+1) if clip else sorted(set(range(0,length,3 if length>60 else 2))|{length}):
+        if clip:
+            translation=xyz(*clip['hip'][frame])
+            angles={n:turned(q[frame]) for n,q in clip['q'].items()}
+            for n in ('Pack','Hair','Hem'):angles[n]=Quaternion()
+        else:translation,angles=pose(name,frame/length)
         root=rig.pose.bones['Pelvis']
         root.location=rest['Pelvis'].inverted() @ translation
         root.keyframe_insert('location',frame=frame)
@@ -409,7 +422,7 @@ if toon:
     from waist_fix import PARTS, apply_blender
     for part in PARTS:
         apply_blender(bpy.data.objects[part])
-    runpy.run_path(str(ROOT/'tools/animation/student-actions.py'))['key_arms'](rig)
+    runpy.run_path(str(ROOT/'tools/animation/student-actions.py'))['key_arms'](rig,skip=motion)
 
 rig.animation_data.action=bpy.data.actions['Walk']
 scene.frame_start,scene.frame_end=0,30
@@ -418,7 +431,10 @@ bpy.ops.export_scene.gltf(filepath=str(ROOT/('src/actors/assets/hero-toon.glb' i
     export_animation_mode='ACTIONS',export_frame_range=False,export_frame_step=1,
     export_optimize_animation_size=True,export_optimize_animation_keep_anim_armature=False,
     export_morph_normal=False,export_morph_animation=False,export_vertex_color='ACTIVE',
-    export_skins=True,export_yup=True,export_texcoords=True,export_try_sparse_sk=True)
+    export_skins=True,export_extras=True,export_yup=True,export_texcoords=True,export_try_sparse_sk=True)
+if toon:
+    from trim_glb import trim
+    trim(ROOT/'src/actors/assets/hero-toon.glb')
 # Attach the same textile maps to the editable project. The runtime shares the WebPs separately.
 for name,kind in [('Skin','skin'),('HairFiber','hair'),('Denim','denim'),('Pique','fabric'),('SportMesh','fabric'),('Canvas','fabric')]:
     mat=bpy.data.materials[name]

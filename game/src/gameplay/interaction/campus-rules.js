@@ -51,13 +51,14 @@ export function campusRules(memory,pursuit,notice){
       return {label:ban?`暂时禁驾 · ${Math.ceil(ban)} 秒`:''}
     }
     const officers=staffing(count)
-    const {caught,distance,officer}=pursuit.update(t,dt,state,officers)
+    const {caught,distance,officer,grabbing=0}=pursuit.update(t,dt,state,officers)
     if(caught&&!state.air&&!state.fall){
       const result={caught:true,officer,count,officers,label:''}
       settle(true);return result
     }
     far=Number.isFinite(distance)&&distance>28?far+dt:0
     if(far>=8){settle(false);return {label:''}}
+    if(grabbing>.1)return {label:`${officers} 名保安追捕 · 已到车旁，即将拦下`,warning:true}
     const detail=far?`脱离还需 ${Math.ceil(8-far)} 秒`:Number.isFinite(distance)?`最近 ${Math.ceil(distance)} 米`:'正在搜寻'
     return {label:`${officers} 名保安追捕 · ${detail}`}
   }

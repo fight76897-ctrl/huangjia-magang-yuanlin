@@ -68,6 +68,7 @@ export function modelFor(person){
     if(actor.down){wet=false;activity='impact';greeting=talking=-10}
     if(person.greet){greeting=t;person.greet=false}
     if(person.talking){talking=t;person.talking=false}
+    actor.alarm=person.alarm??0
     actor.speed=speed;actor.range=range;actor.posePhase=person.phase;actor.seat=!!person.seated
     actor.sitting=person.sitting
     actor.umbrella=wet;actor.chat=t-talking<2&&!wet&&activity!=='portrait'&&t-greeting>=1.6
@@ -174,7 +175,7 @@ export function ambientPerson(scene,name,index,tint,guard=false){
   const root=new Group(),face=index+23
   root.name=name;scene.add(root)
   const appearance={female:guard?index===1:!!(index%2),hair:(index*5+1)%6,face,
-    age:guard?39+index*5:19+index%6,skin:[0xe8b391,0xdca586,0xf2c4a4,0xce9173][index%4],
+    age:guard?39+index*5:19+index%6,skin:[0xf3d0ba,0xebc2a6,0xf8dac9,0xe0b08f][index%4],
     layer:guard?2:[1,2,6,3][index%4],lower:index%2,bag:null,
     accessories:guard?['cap','badge']:index%3?['watch']:['glasses']}
   const person={root,profile:{id:name+index,tint,appearance},phase:index,seed:face*.819,speed:0,range:0}
@@ -207,7 +208,7 @@ export function updateHost(host,state,t){
   if(!data||data.site!==h.site.id||data.room!==h.room){
     const [role,female,age,tint,layer,action]=assignment(h)
     if(!data||data.role!==role){
-      const appearance={female,hair:age%6,layer,lower:1,bag:null,skin:0xe4b394,face:age%16,age,build:age>38?1.06:1,accessories:age>25?['badge']:[]}
+      const appearance={female,hair:age%6,layer,lower:1,bag:null,skin:0xf0cab2,face:age%16,age,build:age>38?1.06:1,accessories:age>25?['badge']:[]}
       if(!data)data={original:root.children.slice(),roles:new Map()}
       if(!data.roles.has(role)){
         const actor={root,profile:{appearance,id:'host-'+role,tint},phase:0,seed:age,speed:0}

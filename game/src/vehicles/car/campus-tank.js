@@ -121,14 +121,47 @@ export function campusTank(scene){
   const lamps=part(root,'tank:lamps',({block})=>{
     for(const s of sides)block(0xfff3b7,s*.8,.79,-2.13,.27,.12,.045,.016)
   })
+  const placed={y:0,yaw:0,distance:0}
   function place(p,yaw,distance=0,aim=0,lights=false,elevation=0){
     root.position.set(p.x,p.y,p.z);root.rotation.y=-yaw
+    placed.y=p.y;placed.yaw=yaw;placed.distance=distance
     for(const wheel of wheels)wheel.rotation.x=-distance/.35
     turret.rotation.y=-aim
     cannon.rotation.x=elevation
     lamps.visible=lights
   }
   const effect=partySalute(scene,muzzle,barrel)
-  return {root,place,muzzle,animate:effect.animate,stop:effect.stop,ready:effect.ready,salute:effect.salute,
+  // Twenty-six tonnes on torsion bars: the bow lifts on the throttle, dives on
+  // the brakes, rocks after a shot and chatters over the paving.
+  const sway={last:null,distance:0,yaw:0,speed:0,pitch:0,rate:0,roll:0}
+  root.rotation.order='YXZ'
+  function animate(t){
+    effect.animate(t)
+    const dt=sway.last===null?0:t-sway.last,travel=placed.distance-sway.distance
+    const turned=Math.atan2(Math.sin(placed.yaw-sway.yaw),Math.cos(placed.yaw-sway.yaw))
+    Object.assign(sway,{last:t,distance:placed.distance,yaw:placed.yaw})
+    if(!(dt>0)||dt>.25||Math.abs(travel)>3){if(dt)rest();return}
+    for(let left=dt;left>1e-6;){
+      const h=Math.min(left,1/120);left-=h
+      const speed=T.MathUtils.damp(sway.speed,travel/dt,9,h),pull=T.MathUtils.clamp((speed-sway.speed)/h,-11,11)
+      sway.speed=speed
+      sway.rate+=((.0062*pull-sway.pitch)*88-sway.rate*8.6)*h
+      sway.pitch+=sway.rate*h
+      sway.roll=T.MathUtils.damp(sway.roll,T.MathUtils.clamp(turned/dt*speed*.0046,-.04,.04),6,h)
+    }
+    const shiver=Math.min(1,Math.abs(sway.speed)/5)
+    root.rotation.x=sway.pitch+.0022*shiver*Math.sin(placed.distance*28.8)
+    root.rotation.z=sway.roll+.0016*shiver*Math.sin(placed.distance*21.3+1)
+    root.position.y=placed.y+.007*shiver*Math.sin(placed.distance*14.4)
+  }
+  function rest(){
+    sway.speed=sway.pitch=sway.rate=sway.roll=0;root.rotation.x=root.rotation.z=0
+  }
+  function salute(t){
+    const fired=effect.salute(t)
+    if(fired)sway.rate+=.34*Math.cos(turret.rotation.y)
+    return fired
+  }
+  return {root,place,muzzle,animate,stop(){effect.stop();sway.last=null;rest()},ready:effect.ready,salute,
     dispose(){root.removeFromParent();effect.dispose()}}
 }

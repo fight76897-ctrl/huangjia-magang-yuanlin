@@ -23,7 +23,7 @@ export function roadsideFarmer(parent){
   const [a,b]=roads.find(r=>r.id==='athletics-link').points
   const length=hypot(b[0]-a[0],b[1]-a[1]),dx=(b[0]-a[0])/length,dz=(b[1]-a[1])/length
   const actor={id:821,style:18,look:0,carry:-1,posePhase:0,speed:.66,
-    appearance:{female:false,hair:2,face:13,layer:2,lower:1,bag:null,skin:0xb97950,age:56,build:1.08,accessories:[]}}
+    appearance:{female:false,hair:2,face:13,layer:2,lower:1,bag:null,skin:0xcf9a74,age:56,build:1.08,accessories:[]}}
   let farmer,palm
   function init(){
     const pair=ledCattle(group)

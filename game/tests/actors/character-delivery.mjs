@@ -19,7 +19,7 @@ if(process.argv.includes('--published')){
 const buf=readFileSync('src/actors/assets/hero-toon.glb'),loader=new GLTFLoader()
 loader.register(()=>({name:'GeometryOnly',loadTexture:()=>Promise.resolve(new T.Texture())}))
 const {scene,animations}=await loader.parseAsync(buf.buffer.slice(buf.byteOffset,buf.byteOffset+buf.length),'')
-assert.equal(new Set(animations.map(c=>c.name)).size,43)
+assert.equal(new Set(animations.map(c=>c.name)).size,45)
 const semester=JSON.parse(readFileSync('tools/animation/semester-takes.json','utf8'))
 for(const name of ['Wave','Tread','Swim',...Object.keys(semester)])assert.equal(animations.filter(c=>c.name===name).length,1)
 const part=name=>scene.getObjectByName(name),skeleton=part('FaceF').skeleton

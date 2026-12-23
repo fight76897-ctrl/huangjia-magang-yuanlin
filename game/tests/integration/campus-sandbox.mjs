@@ -130,7 +130,8 @@ try{
         state.onStudentHit=(p,hit)=>{game.launches.push(crowd.people.indexOf(p));record(p,hit)}
         for(const [i,id] of ids.entries()){
           const p=crowd.people[id],z=-112-i*13
-          Object.assign(p,{speed:0,total:1,sections:[{a:[27.5,z],b:[27.5,z-1],start:0,end:1,length:1}],nextCheck:0})
+          // People run from a car now. These three are looking the other way.
+          Object.assign(p,{speed:0,total:1,alert:0,sections:[{a:[27.5,z],b:[27.5,z-1],start:0,end:1,length:1}],nextCheck:0})
         }
         return changeMode('car')
       },ids))

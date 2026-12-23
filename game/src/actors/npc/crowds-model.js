@@ -6,7 +6,7 @@ import {elbowFor,gripProp} from '../animation/social-poses.js'
 import {ground} from '../../world/map/layout.js'
 
 const white=0xffffff,ink=0x202934,hair=[0x251e27,0x362b29,0x161a25,0x4d302b]
-const skin=[0xf1bb90,0xd69364,0xffd2ad,0xe1a47a]
+const skin=[0xf4d0b8,0xe6b797,0xfbdfd0,0xedc4a8]
 const tops=[0xd96149,0x44808b,0xe8eada,0xf7be54,0x759de2,0x425270,0xb66d83,0x8fa779,0xfaf5ee,0xa2d5c6,0xc04347,0xd7c3ae]
 const trousers=[0x263346,0x49668a,0x2b3331,0xb3a78e,0x546679,0x42404c]
 const bags=[0x335860,0x873939,0xedc18b,0x263452,0x5c4556,0x68754d]
@@ -216,7 +216,7 @@ export function crowdModel(group){
     const active=Math.min(1,speed/.85),run=Math.max(0,Math.min(1,(speed-1.8)/1.15))
     const swing=Math.sin(phase)*active,clock=p.poseTime+id*5.1
     const pants=trousers[style%trousers.length],tone=skin[style%4],lab=kind==='lab'&&id%3!==0
-    const tint=lab?white:tops[(style>>3)%tops.length],dress=!lab&&kind!=='sport'&&style%9===1
+    const tint=lab?white:tops[(style>>3)%tops.length],dress=!lab&&kind!=='sport'&&cut%2===1&&style%9<2
     const pack=kind!=='sport'&&style%5?bags[(style>>4)%bags.length]:null
     base.copy(transform(null,x,y+.17*Math.abs(lean),z,0,root.rotation.y,lean,width,scale,width))
     if(p.skinned){

@@ -15,9 +15,34 @@ function rig(model){
       const arm=at(key+'Arm'),fore=at(key+'Forearm'),palm=at(key+'Palm')
       return {model,arm,fore,palm,side,digits:palm.children.filter(b=>b.isBone)}
     }
-    rigs.set(model,{model,hands:[limb('L',-1),limb('R',1)],head:at('Skull'),female:at('FaceF')})
+    const shirts=[]
+    model.traverse(o=>{if(o.isSkinnedMesh&&/^(Student|Layer)/.test(o.name))shirts.push(o)})
+    rigs.set(model,{model,hands:[limb('L',-1),limb('R',1)],head:at('Skull'),slim:at('HandsF'),shirts})
   }
   return rigs.get(model)
+}
+
+// How far the cloth stands off the back of the right upper arm. A summer
+// shirt and a winter coat differ by centimetres, so measure each one once.
+const sleeves=new WeakMap()
+function sleeve({shirts}){
+  const shirt=shirts.find(o=>o.visible)
+  if(!shirt)return -.06
+  if(!sleeves.has(shirt)){
+    const {position,skinIndex,skinWeight}=shirt.geometry.attributes,{bones,boneInverses}=shirt.skeleton
+    const arm=bones.findIndex(b=>b.name==='RArm'),frame=basis.multiplyMatrices(boneInverses[arm],shirt.bindMatrix)
+    const back=[]
+    for(let i=0;i<position.count;i++){
+      let held=0
+      for(let j=0;j<4;j++)if(skinIndex.getComponent(i,j)===arm)held+=skinWeight.getComponent(i,j)
+      if(held<.6)continue
+      point.fromBufferAttribute(position,i).applyMatrix4(frame)
+      if(Math.abs(point.y-.115)<.06&&Math.abs(point.x)<.04&&point.z<-.02)back.push(point.z)
+    }
+    // Folds stand proud of the surface that a palm settles on.
+    back.sort((a,b)=>a-b);sleeves.set(shirt,back[Math.floor(back.length*.12)]??-.06)
+  }
+  return sleeves.get(shirt)
 }
 
 // In the Student bind frame +Y points to the fingertips. The palm pad is
@@ -70,6 +95,14 @@ function syncDriver(hero,body,arms){
   at('Head').quaternion.copy(body.head.parent.quaternion).multiply(body.head.quaternion)
 }
 
+// One raised palm: pull over. Also used on the road during a chase.
+export function haltSignal(officer,weight){
+  const guard=rig(officer.model?.skin)
+  if(!guard||!weight)return
+  open(guard.hands[1],weight,.263,1.545,-.526,.03)
+  guard.model.userData.correctClothing?.()
+}
+
 export function detentionPose(hero,officer,{stop=0,hands=0,hold=0,release=0,time=0}){
   if(!stop&&!hands&&!hold&&!release)return
   const body=rig(hero.avatar?.model),guard=rig(officer.model?.skin)
@@ -91,12 +124,12 @@ export function detentionPose(hero,officer,{stop=0,hands=0,hold=0,release=0,time
     if(stop)open(right,stop,.263,1.545,-.526,.03)
     if(hold&&body){
       // Keep the pad and both hand axes in the moving right sleeve's frame.
-      const sleeve=body.hands[1].arm
-      sleeve.updateWorldMatrix(true,false)
+      const depth=sleeve(body),arm=body.hands[1].arm
+      arm.updateWorldMatrix(true,false)
       guard.model.updateWorldMatrix(true,false)
-      basis.copy(guard.model.matrixWorld).invert().multiply(sleeve.matrixWorld)
-      point.set(.043,.105,body.female.visible?-.109:-.111).applyMatrix4(basis)
-      x.set(.3,-.3,1).transformDirection(basis);y.set(-.72,-.68,.1).transformDirection(basis)
+      basis.copy(guard.model.matrixWorld).invert().multiply(arm.matrixWorld)
+      point.set(.055,.15,depth-(guard.slim?.visible?.0318:.0358)).applyMatrix4(basis)
+      x.set(.3,-.3,1).transformDirection(basis);y.set(-.6,-.8,.05).transformDirection(basis)
       gesture(left,hold,.09,0,-.5)
     }
     if(release){
