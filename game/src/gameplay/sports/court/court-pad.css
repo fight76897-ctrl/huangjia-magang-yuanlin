@@ -1,0 +1,44 @@
+#courtPad{position:fixed;inset:0;z-index:8;pointer-events:none;user-select:none;color:#fff;font-variant-numeric:tabular-nums}
+#courtPad [hidden],#courtPad[hidden]{display:none}
+.cp-board{position:absolute;left:50%;top:max(12px,env(safe-area-inset-top));translate:-50%;display:flex;align-items:center;gap:14px;padding:5px 18px;border-radius:16px;background:#0b2529d6;border:1px solid #ffffff42;box-shadow:0 5px 18px #03171c55}
+.cp-board>b{font:800 32px/1.1 system-ui,sans-serif;min-width:42px;text-align:center;color:#ffdf83}
+.cp-board>b:last-child{color:#fff}
+.cp-board div{display:flex;align-items:center;gap:8px;font-size:13.5px;white-space:nowrap}
+.cp-board i{font-style:normal;font-weight:700;color:#8fe3c4}
+.cp-board i:empty{display:none}
+.cp-info{position:absolute;left:50%;top:calc(max(12px,env(safe-area-inset-top)) + 56px);translate:-50%;margin:0;font-size:13.5px;font-weight:600;text-shadow:0 1px 5px #03171c;white-space:nowrap}
+.cp-say{position:absolute;right:max(20px,env(safe-area-inset-right));top:calc(max(12px,env(safe-area-inset-top)) + 62px);margin:0;max-width:min(270px,60vw);padding:8px 14px;border-radius:16px 16px 4px 16px;background:#fffdf4f2;color:#17302f;font-size:14.5px;font-weight:650;line-height:1.45;box-shadow:0 5px 16px #03171c5c;opacity:0;translate:0 -8px;transition:opacity .2s,translate .2s}
+.cp-say b{display:block;font-size:12px;color:#b4552e}
+.cp-say.on{opacity:1;translate:0 0}
+.cp-shout{position:absolute;left:50%;top:27%;translate:-50% -50%;text-align:center;opacity:0;text-shadow:0 3px 12px #03171ccc,0 0 3px #03171c;transition:opacity .25s}
+.cp-shout b{display:block;font:900 clamp(30px,6vw,60px)/1.1 system-ui,sans-serif}
+.cp-shout span{font-size:clamp(14px,2vw,19px);font-weight:650}
+.cp-shout[data-tone=good] b{color:#ffdf6e}.cp-shout[data-tone=bad] b{color:#ffb09b}
+.cp-shout[data-tone=small]{top:21%}.cp-shout[data-tone=small] b{font-size:21px;font-weight:800;color:#ffe9a6}
+.cp-shout.pop{opacity:1}
+@media(prefers-reduced-motion:no-preference){.cp-shout.pop b{animation:cp-pop .34s cubic-bezier(.2,1.5,.4,1)}}
+@keyframes cp-pop{from{scale:1.6;opacity:0}}
+.cp-hint{white-space:pre-line;position:absolute;left:max(20px,env(safe-area-inset-left));bottom:max(22px,env(safe-area-inset-bottom));margin:0;padding:6px 14px;border-radius:11px;background:#0b2529c4;font-size:13.5px;max-width:min(400px,46vw);line-height:1.65}
+.cp-stick{display:none;pointer-events:auto;touch-action:none;position:absolute;left:max(20px,env(safe-area-inset-left));bottom:max(24px,env(safe-area-inset-bottom));width:124px;height:124px;border-radius:50%;border:1.5px solid #ffffff6b;background:#0b252973}
+.cp-stick i{position:absolute;inset:32%;border-radius:50%;background:#ffffffc9}
+.cp-meter{position:absolute;width:13px;height:104px;margin:-104px 0 0;border-radius:8px;overflow:hidden;background:#0b2529d9;border:1.5px solid #ffffffb8;box-shadow:0 2px 9px #03171c66}
+.cp-meter i{position:absolute;left:0;right:0;background:#4fd08d}
+.cp-meter b{position:absolute;left:3px;right:3px;bottom:0;border-radius:4px;background:#ffd257}
+.cp-meter.good b{background:#fff}
+.cp-actions{position:absolute;right:max(20px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));display:flex;align-items:flex-end;gap:12px}
+#courtPad button{pointer-events:auto;touch-action:none;position:relative;width:74px;height:74px;border-radius:50%;border:1.5px solid #ffffff80;background:#0f4a49d9;color:#fff;font-weight:750;font-size:15px;display:grid;place-content:center;gap:1px;box-shadow:0 4px 14px #03171c55}
+#courtPad button.main{width:88px;height:88px;background:#fbf3d9f2;color:#113936;font-size:17px}
+#courtPad button.lit{background:#ffd257;color:#2c2208;border-color:#fff}
+#courtPad button:active{scale:.94}
+#courtPad kbd{font:600 11px system-ui,sans-serif;opacity:.75}
+@media(pointer:coarse){#courtPad kbd{display:none}.cp-stick{display:block}.cp-hint{bottom:auto;left:50%;translate:-50%;text-align:center;max-width:92vw;top:calc(max(12px,env(safe-area-inset-top)) + 80px)}}
+.hud-touch .cp-stick{display:block}
+.hud-touch #courtPad kbd{display:none}
+@media(max-width:560px){.cp-board{top:calc(max(12px,env(safe-area-inset-top)) + 50px);padding:4px 13px;gap:10px}.cp-board>b{font-size:25px;min-width:32px}.cp-info{top:calc(max(12px,env(safe-area-inset-top)) + 98px)}.cp-hint{top:calc(max(12px,env(safe-area-inset-top)) + 122px)!important;bottom:auto}
+  .cp-say{top:calc(max(12px,env(safe-area-inset-top)) + 178px)}
+  #courtPad button{width:64px;height:64px;font-size:14px}#courtPad button.main{width:78px;height:78px}.cp-actions{gap:8px;right:12px}}
+/* the club panel steps back while the match runs */
+#clubGame[data-free] .cg-deck,#clubGame[data-free] .cg-score,#clubGame[data-free] header>div{display:none}
+#clubGame[data-free]{background:linear-gradient(#05252d73,transparent 20%);pointer-events:none}
+#clubGame[data-free] header{justify-content:flex-end}
+#clubGame[data-free] .cg-exit{pointer-events:auto}

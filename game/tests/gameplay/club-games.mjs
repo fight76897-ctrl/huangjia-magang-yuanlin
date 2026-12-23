@@ -24,8 +24,9 @@ const [{output}]=await build({configFile:false,publicDir:false,logLevel:'error',
     import {waterLevel,canRow} from '/src/world/map/layout.js'
     import {accessible} from '/src/world/map/routes.js'
     import {clubActivities,isClubGame,createClubGames} from '/src/gameplay/sports/club-games.js'
+    import {tennisCourt} from '/src/gameplay/sports/court/racket-match.js'
     import '/src/presentation/ui/style.css'
-    window.club={T,student,prepareAvatar,sites,interior,memories,waterLevel,canRow,accessible,clubActivities,isClubGame,createClubGames,
+    window.club={T,student,prepareAvatar,sites,interior,memories,waterLevel,canRow,accessible,clubActivities,isClubGame,createClubGames,tennisCourt,
       profiles,async campus(scene){const k=kit(scene);await architecture(k);garden(k);streets(k);return k.finish()}}
   `:null
 }],build:{write:false,lib:{entry,formats:['es'],fileName:'club-test'}}})
@@ -57,12 +58,14 @@ async function run(touch){
     // the course while preserving real shore, track and building geometry.
     const lake=new T.Mesh(new T.PlaneGeometry(95,65).rotateX(-Math.PI/2),new T.MeshLambertMaterial({color:0x2f849e}))
     lake.position.set(100,waterLevel,-451);outside.add(lake)
-    const expected={clubDance:'许欣怡',clubBattle:'许欣怡',clubBasket:'陈宇航',clubBadminton:'梁嘉文',clubTable:'周予安',clubTrail:'黄子轩',clubDragon:'阿泽',clubSwim:'阿泽'}
+    const expected={clubDance:'许欣怡',clubBattle:'许欣怡',clubBasket:'陈宇航',clubBadminton:'梁嘉文',clubTable:'周予安',clubTennis:'程亦凡',clubTrail:'黄子轩',clubDragon:'阿泽',clubSwim:'阿泽'}
     for(const a of clubActivities){
       const npc=club.profiles.find(p=>p.id===a.npcId)
-      if(!a.npcId||expected[a.kind]!==a.npcName||(!npc&&a.npcName!=='阿泽')||npc&&npc.name!==a.npcName||!a.invite?.trim())throw Error('Invitation mismatch '+a.kind)
+      if(!a.npcId||expected[a.kind]!==a.npcName||(!npc&&!['阿泽','程亦凡'].includes(a.npcName))||npc&&npc.name!==a.npcName||!a.invite?.trim())throw Error('Invitation mismatch '+a.kind)
     }
-    if(new Set(clubActivities.map(a=>a.invite)).size!==8)throw Error('Missing individual invitation')
+    if(new Set(clubActivities.map(a=>a.invite)).size!==9)throw Error('Missing individual invitation')
+    // Orienteering runs on the open campus and is a mission, see missions-rules.
+    if(isClubGame('clubTrail'))throw Error('Orienteering is not a panel game')
     let game,scene,kind,count,time=0,exits,results,initial,prior
     const snapshot=()=>({pose:[hero.root,host.root,camera].map(o=>[...o.position.toArray(),...o.quaternion.toArray(),o.visible]),
       fov:camera.fov,bag:hero.root.getObjectByName('Portrait').userData.bag,room:state.inside?.room})
@@ -82,7 +85,7 @@ async function run(touch){
       state.inside=activity.room?interior(sites[activity.site],activity.room):null
       scene=state.inside?.scene||outside
       const [x,z]=({clubDance:[2.15,2.5],clubBattle:[2.6,-4],clubBasket:[4.9,13.2],clubBadminton:[0,4.2],
-        clubTable:[2.17,2.5],clubTrail:[505,-211],clubSwim:[41,-468],clubDragon:[42,-469]})[kind]
+        clubTable:[2.17,2.5],clubTennis:[club.tennisCourt.x,club.tennisCourt.z+15],clubSwim:[41,-468],clubDragon:[42,-469]})[kind]
       scene.add(hero.root,host.root);host.root.visible=!prior
       hero.root.position.set(x,0,z);hero.root.rotation.set(0,prior?Math.PI-.25*prior:.73,0)
       host.root.position.set(x-.76,0,z-.8);host.root.rotation.y=2.25
@@ -92,7 +95,7 @@ async function run(touch){
       count=scene.children.length;initial=snapshot()
       game=createClubGames({kind,state,scene:outside,camera,hero,host,finish,onResult:r=>results.push(r)})
       const story=panel().querySelector('.cg-story')
-      if(game.mode!=='ready'||story.dataset.line!==(prior?'rematch':'intro')||story.firstChild.textContent!==activity.npcName)throw Error('Wrong greeting '+id)
+      if(game.mode!=='ready'||story.dataset.line!==(prior?'rematch':'intro')||story.firstChild.textContent!==(activity.foe?.name??activity.npcName))throw Error('Wrong greeting '+id)
       return {name:activity.npcName,invite:activity.invite,position:[x,z],line:story.lastChild.textContent}
     }
     window.drawClub=()=>{
@@ -102,7 +105,9 @@ async function run(touch){
       const c=document.createElement('canvas').getContext('2d');c.drawImage(renderer.domElement,0,0,220,120)
       const pixels=new Uint32Array(c.getImageData(0,0,220,120).data.buffer)
       if(new Set(pixels).size<75)throw Error(kind+' blank scene')
-      const hit=hero.root.position.clone().add(new T.Vector3(0,kind==='clubSwim'?1.18:.91,0)).project(camera)
+      // Whoever won has the picture to themselves after a live match.
+      const star=game.mode==='done'&&game.inner.free&&!results.at(-1).won?scene.getObjectByName('ClubRival')??scene.getObjectByName('ClubDefender'):hero.root
+      const hit=star.position.clone().add(new T.Vector3(0,kind==='clubSwim'?1.18:.91,0)).project(camera)
       if(Math.abs(hit.x)>1||Math.abs(hit.y)>1||!Number.isFinite(hit.x))throw Error(kind+' hero out of view '+hit.toArray())
       for(const node of panel().querySelectorAll('header,.cg-score,.cg-story,.cg-brief,.cg-cue,.cg-deck,.cg-actions,.cg-aside')){
         if(!node.getClientRects().length)continue
@@ -117,7 +122,53 @@ async function run(touch){
       }
       return pixels.reduce((s,x)=>Math.imul(s^x,16777619),0)
     }
+    // The ball games run in real time: move, aim and press through the keys.
+    const down=(code,on)=>window.dispatchEvent(new KeyboardEvent(on?'keydown':'keyup',{code,cancelable:true})),tap=code=>{down(code,true);down(code,false)}
+    function rackets(win){
+      const v=game.inner.view,{phase,me,flight,board,hitter}=v
+      if(phase==='serve'&&!board.server){if(++rackets.wait>24){tap('KeyJ');rackets.wait=0}}
+      else if(phase==='toss'&&!board.server){if(++rackets.wait===(kind==='clubTennis'?26:12)){tap('KeyJ');rackets.wait=0}}
+      else if(win&&phase==='rally'&&hitter===1&&!me.kind&&me.plan&&me.plan.t-flight.t<.42)tap(rackets.turn++%3?'KeyJ':'KeyK')
+      if(me.meet&&!rackets.aim)down(rackets.aim=me.u>0?'KeyD':'KeyA',true);else if(!me.meet&&rackets.aim){down(rackets.aim,false);rackets.aim=null}
+    }
+    Object.assign(rackets,{wait:0,turn:0,aim:null})
+    const pressed={}
+    function hoops(win){
+      const {phase,me,it,owner,clear,ball}=game.inner.view,rim=12.425,hold=(c,on)=>{if(!!pressed[c]!==!!on){pressed[c]=on;down(c,on)}}
+      for(const c of ['KeyW','KeyA','KeyS','KeyD'])hold(c,false)
+      if(!win){hold('KeyJ',false);return}
+      if(phase==='live'&&owner===0){
+        hold('KeyL',false)
+        if(me.act)hold('KeyJ',me.held<.43)
+        else if(!clear)hold('KeyS',true)
+        else{
+          const d=Math.hypot(rim-me.x,me.z),space=Math.hypot(me.x-it.x,me.z-it.z)
+          if(space>1.7||d<5)hold('KeyJ',true);else{hold('KeyW',true);if(space<1.5&&me.cool<=0)tap('KeyL')}
+        }
+      }else{hold('KeyJ',false);hold('KeyL',phase==='live');if(phase==='live'&&it.act&&it.at>.24&&it.at<.28)tap('KeyJ')
+        if(phase==='loose'){const b=ball.position;hold(b.x>me.x?'KeyW':'KeyS',Math.abs(b.x-me.x)>.2);hold(b.z>me.z?'KeyD':'KeyA',Math.abs(b.z-me.z)>.2)}}
+    }
+    function playFree(win,dt){
+      const v=()=>game.inner.view,foe=scene.getObjectByName(kind==='clubBasket'?'ClubDefender':'ClubRival'),from=foe.position.clone(),seen=new Set()
+      state.paused=true;const still=JSON.stringify(v().board??v().points);step(1);state.paused=false
+      if(still!==JSON.stringify(v().board??v().points))throw Error('Pause changed match')
+      let moved=0,rally=0
+      for(let i=0;i<900/dt&&game.mode==='play';i++){
+        (kind==='clubBasket'?hoops:rackets)(win);step(dt);seen.add(v().phase);rally=Math.max(rally,v().rally??0);moved=Math.max(moved,from.distanceTo(foe.position))
+        const p=v().b;if(p&&![p.x,p.y,p.z].every(Number.isFinite))throw Error(kind+' lost the ball')
+      }
+      if(game.mode!=='done')throw Error(kind+' did not finish')
+      for(const c in pressed)if(pressed[c]){pressed[c]=false;down(c,false)}
+      if(moved<(kind==='clubTable'?.25:.4))throw Error(kind+' inactive opponent '+moved)
+      if(win&&kind!=='clubBasket'&&rally<3)throw Error(kind+' no rally')
+      const line=panel().querySelector('.cg-story'),result=results.at(-1),record=memories()
+      step(1);step(1)
+      if(record.get(kind)!==result.score||record.get(kind+'Best')!==result.best||record.get(kind+'Plays')!==results.length)throw Error('Score not saved exactly once')
+      if(line.hidden||line.dataset.line!==(result.won?'first':'loss'))throw Error(kind+' wrong result story')
+      return {...result,phases:[...seen],wins:record.get(kind+'Wins')??0,story:line.lastChild.textContent}
+    }
     window.playClub=(win,dt)=>{
+      if(game.inner.free)return playFree(win,dt)
       const hud=panel(),label=s=>hud.querySelector(s).textContent
       const before=hud.innerText
       state.paused=true;game.press();step(1);state.paused=false
@@ -205,7 +256,7 @@ async function run(touch){
       outside.add(hero.root,host.root);state.inside?.dispose()
     }
     window.advanceClub=()=>{for(let i=0;i<13;i++)step()}
-    return clubActivities.map(a=>a.kind)
+    return clubActivities.filter(a=>!a.mission).map(a=>a.kind)
   })
   assert.equal(new Set(kinds).size,8)
   const tap=selector=>touch?page.tap(selector):page.click(selector)
@@ -230,13 +281,16 @@ async function run(touch){
       await page.setViewportSize(viewport);await page.evaluate(()=>drawClub())
     }
     const win=await page.evaluate(dt=>playClub(true,dt),touch?1/30:1/60)
-    assert(win.won&&win.score>0&&win.wins===1,JSON.stringify(win))
+    // A medium opponent can win against this simple player. Both ends must be right.
+    const free=['clubBasket','clubBadminton','clubTable','clubTennis'].includes(kind)
+    assert((win.won||free)&&win.score>0&&win.wins===Number(win.won),JSON.stringify(win))
     await snap('first-win')
     if(touch)await tap('#clubGame [data-dir="0"]');else await page.keyboard.press('Space')
-    assert(await page.locator('#clubGame .cg-aside').isVisible())
+    if(!free)assert(await page.locator('#clubGame .cg-aside').isVisible())
     const loss=await page.evaluate(()=>playClub(false,1/30))
-    assert(!loss.won&&loss.best===win.best&&loss.wins===1,JSON.stringify(loss))
-    await tap('#clubGame [data-dir="0"]');await tap('#clubGame [data-dir="-1"]')
+    assert(!loss.won&&loss.best===Math.max(win.best,loss.score)&&(loss.wins??0)===win.wins,JSON.stringify(loss))
+    assert(loss.story&&loss.story!==win.story,'Losing brings a remark of its own')
+    await tap('#clubGame [data-dir="0"]');if(!free)await tap('#clubGame [data-dir="-1"]')
     if(i%2&&!touch)await page.keyboard.press('Escape');else await tap('.cg-exit')
     await page.evaluate(()=>cleanClub())
     const revisit=await page.evaluate(id=>startClub(id),kind)
@@ -249,6 +303,8 @@ async function run(touch){
   await page.close()
 }
 try{
-  await run(false);await run(true)
+  // --touch repeats only the phone half while working on the layout.
+  if(!process.argv.includes('--touch'))await run(false)
+  await run(true)
   if(capture)writeFileSync(`${folder}/report.json`,JSON.stringify({command:'node tests/gameplay/club-games.mjs --capture',browser:browser.version(),report},null,2)+'\n')
 }finally{await browser.close()}
