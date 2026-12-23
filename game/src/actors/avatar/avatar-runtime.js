@@ -282,7 +282,7 @@ export function animatedStudent(root,frame,rig,shirt){
   const faces=['M','F'].map(s=>at('Face'+s))
   const sleeves=['ArmsM','ArmsF','HandsM','HandsF'].map(at)
   const wardrobe=outfit(model)
-  const fingers=fingerPose(model)
+  const fingers=fingerPose(model),shoulders=['LArm','RArm'].map(at)
   model.userData.correctClothing=()=>{wardrobe.correct();fingers()}
   let pose='',clock=0,pace=0,driven=false,hard=false,peak=0,expressionTime=-1
   function appearance(){
@@ -304,6 +304,8 @@ export function animatedStudent(root,frame,rig,shirt){
     w[d.Yawn]=yawn;w[d.Startle]=startle
     w[d.Pant]=smoothstep(pace,2.6,6)*(.43+.45*breath)
     model.scale.setScalar(bodyScale(rig.female))
+    // One skeleton serves both. Her shoulders are a little narrower.
+    for(const b of shoulders)b.position.y=rig.female?.176:.1875
   }
   // External driving, prop IK and ragdoll constraints can modify joints after animate().
   // Convert their local deltas through bind axes just before the scene matrix pass.
@@ -546,6 +548,9 @@ export function animatedStudent(root,frame,rig,shirt){
       turnProgress=Math.min(1,turnProgress+dt*(turnQuiet>.055?3.9:1.48))
       if(turnProgress===1&&turnQuiet<.055){turnProgress=0;sweep=0}
       move=damp(move,active,speed>.1?13:9,dt)
+      // Left to decay, this weight becomes so small after a minute and a half of
+      // standing that the blend divides by zero and the legs disappear.
+      if(!active&&move<1e-4)move=0
       if(active){side=damp(side,lateral/norm,13,dt);direction=damp(direction,forward/norm,13,dt)}
       if(speedBefore<.12&&speed>=.12){stepTime=0;peak=0;collect=0}
       if(speedBefore>.25&&speed<=.25){stepTime=0;collect=peak;stopPhase=phase}

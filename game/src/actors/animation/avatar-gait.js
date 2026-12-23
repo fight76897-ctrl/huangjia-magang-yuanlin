@@ -14,8 +14,10 @@ const tau=2*PI
 // Longer flight supplies most of the extra distance at the top of the range.
 export function stepLength(speed,stairs=false){
   const {walk,brisk,jog,run,sprint}=gaitSpeeds
-  const cadence=94+38*smoothstep(speed,.7,walk)+6*smoothstep(speed,walk,brisk)
-    +16*smoothstep(speed,brisk,jog)+20*smoothstep(speed,jog,run)+20*smoothstep(speed,run,sprint)
+  // The campus pace is quicker than a stroll. Reaching it with longer steps
+  // looks like lunging, so the feet move faster instead: 77 cm at 158 a minute.
+  const cadence=96+62*smoothstep(speed,.5,walk)+8*smoothstep(speed,walk,brisk)
+    +2*smoothstep(speed,brisk,jog)+10*smoothstep(speed,jog,run)+16*smoothstep(speed,run,sprint)
   return Math.max(.29,60*speed/(cadence+(stairs?14:0)))
 }
 
@@ -213,7 +215,7 @@ export function footwork(root,at,player){
     let load=0,wanted=0
     for(const f of feet){
       // At rest the knees lock almost straight instead of holding a ready stance.
-      if(!recorded||weight<1)f.span=lerp(f.span,(reach*.988)**2,.72*(1-weight)*(pivoting?.5:1))
+      if(!recorded||weight<1)f.span=lerp(f.span,(reach*.9955)**2,(pivoting?.36:.92)*(1-weight))
       offset.copy(f.leg.position).applyQuaternion(pelvis.quaternion).add(pelvis.position)
       f.away=(f.goal.x-offset.x)**2+(f.goal.z-offset.z)**2
       load+=f.load;wanted+=f.load*(f.goal.y+Math.sqrt(Math.max(.09,f.span-f.away))-f.hipY)

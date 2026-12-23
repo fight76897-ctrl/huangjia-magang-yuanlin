@@ -32,7 +32,9 @@ const {walk,brisk,jog,run,sprint}=gaitSpeeds
 for(const speed of [1.955,2.3,5.175,7.13,walk,brisk,run,sprint]){
   const cadence=60*gaitPhase(speed,speed)/Math.PI
   rates[speed]=+cadence.toFixed(2)
-  assert.ok(speed<=brisk?cadence>=105&&cadence<=140:speed<6?cadence>=155&&cadence<=180:cadence<195)
+  // The campus is walked at 2 m/s. Short legs need quicker steps for that, not
+  // longer ones: over 80 cm the pace looked like a lunge.
+  assert.ok(speed<=brisk?cadence>=105&&cadence<=172:speed<6?cadence>=155&&cadence<=180:cadence<195)
   for(const fps of [30,60,120]){
     fresh();contacts.clear()
     let n=0,flight=0
