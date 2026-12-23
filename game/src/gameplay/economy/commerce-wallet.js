@@ -1,6 +1,7 @@
 import {goods,items,market,seven,available} from '../shopping/commerce-catalog.js'
 
 export const saveKey='smu:commerce:v1'
+export const allowance=500
 export const methods={cash:'现金',card:'校园卡',bank:'电子支付'}
 const valid=n=>Number.isSafeInteger(n)&&n>=0
 const list=counts=>goods.filter(p=>counts[p.id]>0)
@@ -8,7 +9,8 @@ const stores=[market,seven]
 const transfer={withdraw:['bank','cash','取款'],deposit:['cash','bank','存款'],card:['bank','card','校园卡充值']}
 
 function read(){
-  const data={bank:100000,cash:1000,card:0,bag:{},carts:{},history:[]}
+  // A student's budget. Everything else has to be earned.
+  const data={bank:2000,cash:200,card:0,bag:{},carts:{},history:[]}
   let saved
   try{saved=JSON.parse(localStorage.getItem(saveKey))}catch{return data}
   if(!saved||!['bank','cash','card'].every(key=>valid(saved[key])))return data
@@ -27,9 +29,9 @@ function read(){
 export function wallet(){
   const data=read()
   let persisted=true
-  function save(label,amount){
+  function save(label,amount,income=false){
     if(label){
-      data.history.unshift({time:Date.now(),label,amount})
+      data.history.unshift({time:Date.now(),label,amount,...(income&&{in:true})})
       data.history.length=Math.min(50,data.history.length)
     }
     try{localStorage.setItem(saveKey,JSON.stringify(data));persisted=true}catch{persisted=false}
@@ -37,9 +39,10 @@ export function wallet(){
   }
   function move(action,n){
     if(action==='refill'){
-      if(!valid(data.bank+10000))return '余额已达上限'
-      data.bank+=10000
-      return save('自由补充',10000)
+      // Pocket money only helps out when the wallet is almost empty.
+      if(total()>=allowance)return `余额不到 ¥${allowance} 才能领生活费`
+      data.bank+=allowance
+      return save('领取生活费',allowance,true)
     }
     if(!Object.hasOwn(transfer,action)||!valid(n)||!n)return '请输入正整数金额'
     const [from,to,label]=transfer[action]
@@ -47,6 +50,19 @@ export function wallet(){
     if(!valid(data[to]+n))return '金额过大'
     data[from]-=n;data[to]+=n
     return save(label,n)
+  }
+  const total=()=>data.bank+data.cash+data.card
+  function earn(label,n){
+    if(!valid(n)||!n||!valid(data.bank+n))return false
+    data.bank+=n;save(label,n,true);return true
+  }
+  // Phone payments use the bank first, then the campus card and the cash.
+  function spend(label,n){
+    if(!valid(n)||total()<n)return false
+    if(!n)return true
+    let left=n
+    for(const from of ['bank','card','cash']){const part=Math.min(left,data[from]);data[from]-=part;left-=part}
+    save(label,n);return true
   }
   function basket(store,take){
     if(!stores.includes(store))return '请选择商店'
@@ -88,7 +104,7 @@ export function wallet(){
   }
   function sellHarvest({name,value}){
     if(!valid(value)||!valid(data.cash+value))return false
-    data.cash+=value;save('食堂收菜 · '+name,value);return true
+    data.cash+=value;save('食堂收菜 · '+name,value,true);return true
   }
-  return {data,summary,move,basket,change,pay,consume,sellHarvest,get persisted(){return persisted}}
+  return {data,summary,move,total,earn,spend,basket,change,pay,consume,sellHarvest,get persisted(){return persisted}}
 }

@@ -1,5 +1,5 @@
 import './commerce.css'
-import {wallet,methods} from '../economy/commerce-wallet.js'
+import {wallet,methods,allowance} from '../economy/commerce-wallet.js'
 import {available,sections,items,bank,market,seven} from './commerce-catalog.js'
 import {commerceProps} from './commerce-props.js'
 export {commerceDoors} from '../../world/map/places.js'
@@ -32,16 +32,16 @@ export function createCommerce({state,panel,cmd,close,api,audio}){
       <div class="cm-quick">${[100,200,500,1000].map(n=>`<button type="button" data-amount="${n}">${money(n)}</button>`).join('')}</div>
       <div class="foot">${cmd('cm-submit','Check','确认'+tabs[tab],true)}</div></form>`
     show('中国银行 · 校园自助服务',`<div class="cm-bank">${balances()}<div class="cm-tabs">${Object.entries(tabs).map(([key,name])=>`<button aria-pressed="${key===tab}" data-tab="${key}">${name}</button>`).join('')}</div>${body}
-      <div class="cm-row"><small>游戏虚拟货币 · 本地钱包</small>${cmd('cm-refill','Plus','自由补充 ¥10,000')}</div></div>`,null,'Building2')
+      <div class="cm-row"><small>游戏虚拟货币 · 本地钱包</small>${cmd('cm-refill','Plus','领取生活费 '+money(allowance))}</div></div>`,null,'Building2')
     error(message)
-    $('cm-refill').onclick=()=>atm(p,tab,account.move('refill')||'银行余额已补充 ¥10,000')
+    $('cm-refill').onclick=()=>atm(p,tab,account.move('refill')||'生活费已到账 '+money(allowance))
     document.querySelectorAll('.cm [data-tab]').forEach(b=>b.onclick=()=>{tone();atm(p,b.dataset.tab)})
     if(history){
       const log=$('cm-log')
       if(!data.history.length)log.textContent='暂无交易记录'
       for(const row of data.history){
         const line=document.createElement('div');line.className='cm-row'
-        for(const text of [new Date(row.time).toLocaleString('zh-CN'),row.label,money(row.amount)]){
+        for(const text of [new Date(row.time).toLocaleString('zh-CN'),row.label,(row.in?'+':'')+money(row.amount)]){
           const span=document.createElement('span');span.textContent=text;line.append(span)
         }
         log.append(line)
@@ -155,5 +155,5 @@ export function createCommerce({state,panel,cmd,close,api,audio}){
       }
     })
   }
-  return {bag,use,tick:props.tick,sellHarvest:account.sellHarvest}
+  return {account,bag,use,tick:props.tick,sellHarvest:account.sellHarvest}
 }
