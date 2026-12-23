@@ -76,12 +76,31 @@ try{
     await page.evaluate(()=>medVisit.approach());await page.waitForFunction(()=>medVisit.state.near?.label.includes('毕老师'))
     await press('#interact');await press('#named-lesson');await shot('lesson')
     await press('#med-bank');await press('#med-anatomy')
+    const missed=[]
     for(let i=0;i<6;i++){
-      await answer(i>=2);assert.equal(await read('med:anatomy-pass'),undefined);await press('#med-next')
+      const card=await answer(i>=2)
+      if(i<2)missed.push(card)
+      assert.equal(await read('med:anatomy-pass'),undefined);await press('#med-next')
     }
     await shot('score');assert.equal(await read('med:anatomy-pass'),true);assert.equal(await read('med:rounds'),2)
+    await press('#med-review');await shot('review')
+    const rows=await page.locator('.med-review article').allTextContents()
+    assert.equal(rows.length,2)
+    for(const [i,card] of missed.entries()){
+      for(const text of [card.prompt,card.choices[1],card.answer,card.why])assert(rows[i].includes(text))
+      assert.equal(await read('med:'+card.id),-1)
+    }
+    await press('#med-score');assert.equal(await read('med:rounds'),2)
+    await press('#med-review');await press('#med-redo')
+    const retried=[]
+    for(const card of missed){
+      retried.push((await answer(true)).id);await press('#med-next')
+    }
+    assert.deepEqual(retried.sort(),missed.map(card=>card.id).sort())
+    assert.equal(await page.locator('#med-review').count(),0)
+    assert.equal(await read('med:rounds'),3)
     await close();await page.reload();await ready()
-    assert.equal(await read('med:anatomy-pass'),true);assert.equal(await read('med:rounds'),2)
+    assert.equal(await read('med:anatomy-pass'),true);assert.equal(await read('med:rounds'),3)
     for(const [key,value] of [['exam',1],['exam:failures',2],['exam:retaken',false],['teaching',true]])assert.equal(await read(key),mobile?value:undefined)
     await page.evaluate(()=>medVisit.ui.lesson());await page.waitForSelector('.med-deck');await press('#back')
     assert.match(await page.innerText('#modal'),/毕老师的粉笔/)

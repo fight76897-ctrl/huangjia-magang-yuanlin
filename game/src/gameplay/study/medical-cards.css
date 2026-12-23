@@ -21,6 +21,9 @@
 .med-deck .foot{margin-top:0}
 .med-deck .foot .cmd{background:transparent;padding-inline:4px;color:#246453}
 .med-question{overflow-wrap:anywhere}
+.med-review article{border-top:1px solid #d4e3dd;margin-top:14px;padding-top:14px;user-select:text}
+.med-review article p{margin:4px 0;white-space:pre-wrap}
+.med-review .med-chosen{color:#882b23}
 .med-question .speech{margin-bottom:14px;white-space:pre-wrap}
 .med-question .medAnswers .cmd{white-space:pre-wrap;min-width:0}
 .med-question .medAnswers .cmd:disabled{transition:none;cursor:default}

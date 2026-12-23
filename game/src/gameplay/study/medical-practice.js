@@ -81,18 +81,36 @@ export function practiceView({panel,cmd,memory,close,visit},original,bank,course
     const mode=course==='wrong'?'wrong':course==='all'?'mixed':'single'
     play({mode,subject:courses[course]||'',count:6},back)
   }
-  function play(options,back){
-    const round=startRound(options.lesson?original:bank,memory,options)
+  function play(options,back,items=options.lesson?original:bank){
+    const round=startRound(items,memory,options),mistakes=[]
     if(!round.total)return back()
+    function review(){
+      const rows=mistakes.map(({number,card,selected,answer})=>`<article>
+        <p class="speech">第${number}题 · ${escape(card.prompt)}</p>
+        <p class="med-chosen">你的答案　${escape(selected)}</p>
+        <p><b>正确答案</b>　${escape(answer)}</p>
+        <p class="note">${escape(card.explanation||'原文未附解析')}</p>
+      </article>`).join('')
+      panel('medical','BookOpen',`本轮错题 · ${mistakes.length} 题`,`<section class="med-question med-review">
+        <div class="foot">${cmd('med-score','ChevronLeft','返回成绩')}${cmd('med-redo','RotateCcw','重做本轮错题',true)}</div>
+        ${rows}</section>`,render)
+      $('score').onclick=render
+      // A retry is ordinary practice, even when the original round was a lesson.
+      $('redo').onclick=()=>play({mode:'mixed',count:roundSizes.at(-1)},back,mistakes.map(m=>m.card))
+    }
     function render(){
       const card=round.card
       if(!card){
         const line=!options.lesson?`本轮答错 ${round.total-round.hits} 题 · 题库待复习 ${progress(memory,bank).wrong} 题`:
           round.hits===round.total?'毕老师把粉笔递给你。“下一轮，换你来当小老师。”':round.hits>=4?'毕老师点点头。“把讲得通的那几题，讲给同桌听听。”':'毕老师翻到错题那一页。“我们换个角度再看。”'
-        const again=eligibleCards(bank,memory,options).length>0
-        panel('medical','Check',`本轮答对 ${round.hits} / ${round.total}`,`<p class="speech">${line}</p><div class="foot">${cmd('med-done','BookOpen','回题库')}${again?cmd('med-again','RotateCcw','再来一轮',true):''}</div>`,back)
+        const again=eligibleCards(items,memory,options).length>0
+        panel('medical','Check',`本轮答对 ${round.hits} / ${round.total}`,`<p class="speech">${line}</p><div class="foot">
+          ${cmd('med-done','BookOpen','回题库')}
+          ${mistakes.length?cmd('med-review','NotebookPen','本轮错题'):''}
+          ${again?cmd('med-again','RotateCcw','再来一轮',true):''}</div>`,back)
         $('done').onclick=back
-        if(again)$('again').onclick=()=>play(options,back)
+        if(mistakes.length)$('review').onclick=review
+        if(again)$('again').onclick=()=>play(options,back,items)
         return
       }
       const picks=answerOptions(card),last=round.index+1===round.total
@@ -125,6 +143,7 @@ export function practiceView({panel,cmd,memory,close,visit},original,bank,course
         buttons.forEach((b,k)=>{b.disabled=true;b.classList.toggle('primary',picks[k].id===card.correctId)})
         if(!right)button.classList.add('med-error')
         const answer=picks.find(v=>v.id===card.correctId).text
+        if(!right)mistakes.push({number:round.index+1,card,selected:picks[i].text,answer})
         $('feedback').textContent=`${right?'答对了。':'答错了。'}正确答案是${answer}。${card.explanation||'原文未附解析'}`
         source.disabled=next.disabled=false
         $('feedback').scrollIntoView({block:'nearest'})
