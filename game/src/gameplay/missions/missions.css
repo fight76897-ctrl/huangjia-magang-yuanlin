@@ -1,0 +1,43 @@
+.mi-icon{display:grid;place-items:center}
+.mi-stars{font-size:26px;line-height:1.3;letter-spacing:3px;color:#d98a1f}
+.mi-stars i{font-style:normal;color:#cdd5cd}
+.mi-bill{width:100%;border-collapse:collapse;margin:6px 0 10px;font-variant-numeric:tabular-nums}
+.mi-bill td,.mi-bill th{padding:5px 2px;text-align:left;border-bottom:1px solid #1c403921}
+.mi-bill :is(td,th):last-child{text-align:right}
+.mi-bill .me td{font-weight:700;color:#137562}
+.mi-bill th{border-bottom:0;font-size:17px}
+.mi-slip{padding:9px 12px;border:1px dashed #cda85a;border-radius:10px;background:#fbf3dc}
+.mi-choices{display:grid;gap:8px;margin-top:12px}
+.mi-choices .cmd{justify-content:flex-start;text-align:left;white-space:normal;height:auto;min-height:46px;padding:9px 14px}
+#mission [hidden]{display:none}
+/* first person */
+#fpsLayer{position:absolute;inset:0;z-index:2;pointer-events:none;color:#fff;user-select:none}
+.fps #stick,.fps #hudBar,.fps #mission{z-index:5}
+.fps :is(#hudSky,#phone,#snap,#hudMenu){display:none!important}
+.fps :is(#actions #transport,#interact,#hudContext,#identity,#osm,#gadgets){display:none!important}
+.fp-wet{position:absolute;inset:0;opacity:0;transition:opacity .25s;background:
+  radial-gradient(9% 7% at 12% 18%,#d9f2ff8c 40%,transparent 72%),radial-gradient(6% 9% at 86% 24%,#d9f2ff80 40%,transparent 72%),radial-gradient(7% 5% at 78% 82%,#d9f2ff8c 40%,transparent 72%),radial-gradient(5% 8% at 20% 76%,#d9f2ff80 40%,transparent 72%),radial-gradient(75% 75% at 50% 50%,transparent 42%,#4bb2ea9c)}
+.fp-mark{position:absolute;left:50%;top:50%;width:34px;height:34px;translate:-50% -50%}
+.fp-mark i{position:absolute;left:50%;top:50%;width:2.5px;height:9px;margin:-4.5px -1.25px;border-radius:2px;background:#fff;box-shadow:0 0 3px #03202c}
+.fp-mark i:nth-child(1){transform:translateY(-11px)}.fp-mark i:nth-child(2){transform:translateY(11px)}
+.fp-mark i:nth-child(3){transform:rotate(90deg) translateY(-11px)}.fp-mark i:nth-child(4){transform:rotate(90deg) translateY(11px)}
+.fp-mark b{position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:#ffdf7a}
+.fp-mark.hit i{animation:fp-hit .22s}
+@keyframes fp-hit{0%{background:#ff8b5e;height:15px;margin-top:-7.5px}}
+.fp-score{position:absolute;left:50%;top:max(12px,env(safe-area-inset-top));translate:-50%;display:flex;align-items:center;gap:14px;padding:6px 18px;border-radius:15px;background:#0c2126c7;border:1px solid #ffffff38;font-size:13px;white-space:nowrap}
+.fp-score b{font:800 27px/1.1 system-ui,sans-serif;font-variant-numeric:tabular-nums;min-width:30px;text-align:center}
+.fp-tank{position:absolute;left:50%;bottom:max(26px,env(safe-area-inset-bottom));translate:-50%;display:flex;align-items:center;gap:10px;width:min(300px,46vw);font-size:13px;text-shadow:0 1px 4px #03202c}
+.fp-tank i{flex:1;height:11px;border-radius:7px;background:#0c2126a8;border:1px solid #ffffff5c;overflow:hidden}
+.fp-tank i:before{content:'';display:block;width:var(--v);height:100%;background:linear-gradient(90deg,#4db8ee,#c4efff)}
+.dry .fp-tank i{border-color:#ff9c84;animation:fp-dry .7s infinite alternate}
+@keyframes fp-dry{to{background:#a5341fb0}}
+.fp-hint{position:absolute;left:50%;top:62%;translate:-50%;width:min(440px,88vw);text-align:center;font-size:15px;font-weight:650;text-shadow:0 1px 6px #03202c}
+#fpsLayer button{pointer-events:auto;touch-action:none;position:absolute;border-radius:50%;border:1.5px solid #ffffff80;color:#fff;background:#1f6f9ec9;font-weight:700}
+#fpsLayer .fp-fire{display:none;right:max(26px,env(safe-area-inset-right));bottom:calc(max(26px,env(safe-area-inset-bottom)) + 84px);width:88px;height:88px;font-size:17px}
+#fpsLayer .fp-fire:active{background:#3aa7e2}
+#fpsLayer .fp-ball{right:calc(max(26px,env(safe-area-inset-right)) + 100px);bottom:calc(max(26px,env(safe-area-inset-bottom)) + 104px);width:60px;height:60px;font-size:12.5px;background:#c4436cc9}
+#fpsLayer .fp-ball em{display:block;font-style:normal}
+.hud-touch #fpsLayer .fp-fire{display:block}
+@media(max-width:760px){.fp-score{top:calc(max(12px,env(safe-area-inset-top)) + 50px)}.fps #mission{top:calc(var(--hud-top) + 96px)}}
+.mi-tease{margin:8px 0 10px;padding:9px 14px;border-radius:4px 16px 16px 16px;background:#fff4dc;color:#3b2a1c;font-weight:600;line-height:1.5}
+.mi-tease b{display:block;font-size:12.5px;color:#b4552e}

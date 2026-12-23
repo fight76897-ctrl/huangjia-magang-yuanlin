@@ -84,7 +84,7 @@ try{
   await page.evaluate(()=>term.advance(145));await page.waitForSelector('#clubGame[data-mode="done"]');await shot('competition')
   assert.equal(await page.evaluate(()=>term.state.memory.get('union:events')),1)
   await click('.cg-exit');await tick()
-  const visits=[['clubDance','xu-xinyi','studio',16],['clubBattle','xu-xinyi','studio',19],['clubBasket','chen-yuhang','arena',15],['clubBadminton','liang-jiawen','badminton',19],['clubTable','zhou-yuan','club',17],['clubTrail','huang-zixuan','field',15.5],['clubDragon','a-ze','dragon',10],['clubSwim','a-ze','dragon',10]]
+  const visits=[['clubDance','xu-xinyi','studio',16],['clubBattle','xu-xinyi','studio',19],['clubBasket','chen-yuhang','arena',15],['clubBadminton','liang-jiawen','badminton',19],['clubTable','zhou-yuan','club',17],['clubDragon','a-ze','dragon',10],['clubSwim','a-ze','dragon',10]]
   for(const [i,[kind,id,stop,hour]] of visits.entries()){
     if(i===4)await page.setViewportSize({width:390,height:844})
     await visit(id,stop,hour);await click((id==='a-ze'?'#ms-':'#named-')+kind)
@@ -105,6 +105,10 @@ try{
     assert(await page.evaluate(()=>term.alignment()>.99999),kind+' reversed after stepping forward')
     console.log('Local conversation, play, return',kind)
   }
+  // Orienteering starts from the same conversation but runs on the open campus.
+  await visit('huang-zixuan','field',15.5);await click('#named-clubTrail');await click('#accept');await tick()
+  assert.equal(await page.evaluate(()=>term.state.activity),null);assert(await page.locator('#mission').isVisible())
+  for(let i=0;i<2;i++)await click('#mission header button');await tick();assert(!await page.locator('#mission').isVisible())
   await go('anatomy');await page.evaluate(()=>{
     const p=term.named.people.find(p=>p.id==='prof-bi');term.near({...p.root.position,z:p.root.position.z+.81})
   });await tick();await click('#interact');await click('#named-lesson');await shot('anatomy')
@@ -153,7 +157,9 @@ try{
   await click('#ms-leave');await tick()
   await visit('chen-yuhang','arena',15);await click('#named-clubBasket');await click('#accept');await tick()
   for(let n=1;n<=2;n++){
-    await page.keyboard.press('Space');await page.evaluate(()=>term.advance(700))
+    await page.keyboard.press('Space')
+    // Nobody defends. The match is played to eleven, however long that takes.
+    for(let i=0;i<20&&!await page.locator('#clubGame[data-mode="done"]').count();i++)await page.evaluate(()=>term.advance(300))
     await page.waitForSelector('#clubGame[data-mode="done"]')
     assert.equal(await read('dinner:losses'),n);assert.equal(await page.locator('.cg-dinner').count(),n===2?1:0)
   }

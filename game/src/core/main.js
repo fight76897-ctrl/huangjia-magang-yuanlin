@@ -1,9 +1,11 @@
+import '../shared/utils/chinese-canvas.js'
 import '../presentation/ui/style.css'
 import {namedCampus} from '../actors/npc/named-campus.js'
 import {stops} from '../narrative/characters/named-profiles.js'
 import {lakeJump,lakeWade,lakeExit,lakeReturn,canSwim} from '../physics/movement/lake-entry.js'
 import {campusSocial} from '../actors/npc/campus-social.js'
 import {clubActivities,createClubGames,isClubGame} from '../gameplay/sports/club-games.js'
+import {tennisCourt} from '../gameplay/sports/court/racket-match.js'
 import {settleEvent} from '../gameplay/social/student-union.js'
 import {characterShadows} from '../presentation/lighting/character-shadows.js'
 import {prepareCharacterLighting} from '../actors/avatar/avatar-runtime.js'
@@ -44,7 +46,6 @@ import '../gameplay/photography/poses.css'
 import {photography} from '../gameplay/photography/photography.js'
 import {initEnvironment,advanceTime,isRaining} from '../presentation/weather/environment.js'
 import {classroomActions} from '../gameplay/study/classroom.js'
-import {badmintonSession} from '../gameplay/sports/badminton.js'
 import {indoorLife,indoorContacts} from '../actors/npc/indoor-life.js'
 import {traffic,roadVehicles} from '../vehicles/traffic/traffic.js'
 import {stairwell} from '../world/interiors/stairwell.js'
@@ -74,6 +75,7 @@ import {createPursuit} from '../actors/npc/pursuit.js'
 import {detentionScene} from '../presentation/camera/detention-scene.js'
 import {campusRules,secretSequence} from '../gameplay/interaction/campus-rules.js'
 import {kitchenGarden} from '../gameplay/interaction/kitchen-garden.js'
+import {missions} from '../gameplay/missions/missions.js'
 
 const canvas=document.querySelector('#scene'),load=document.querySelector('#load')
 const small=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>1
@@ -212,6 +214,11 @@ async function boot(){
   const state={pos,memory,mode:'walk',bike:false,sideView:false,run:false,paused:false,yaw:0,lookout:false,
     hour:10.5,weather:0,night:0,boat:false,swim:false,inside:null,near:null,first:false,aerial:false,fall:null,pet:null,hull}
   initEnvironment(state,small)
+  socialLife.remark=text=>ui.notice(text)
+  state.onTorch=guard=>{
+    const lines=['同学，几点了？又是刚从图书馆出来的吧，早点回宿舍。','别躲了，手电照到你了。明早还有早八呢。','你们学医的怎么一个个半夜在外面晃，肝不要啦？','身份证后四位……算了，回去睡觉。','这么晚还背书？背到我这儿来了。']
+    ui.notice('保安：“'+lines[Math.floor(Math.random()*lines.length)]+'”');guard.talking=true
+  }
   const pursuit=createPursuit(scene,world),rules=campusRules(memory,pursuit,text=>{
     ui.notice(text)
     if(rules.count>=10)ui.audio.event(rules.wanted?'radio':'whistle')
@@ -246,6 +253,7 @@ async function boot(){
     bumper.start.set(x-.88*dx,y+.91,z-.88*dz);bumper.end.set(x+.88*dx,y+.91,z+.88*dz)
     return !world.capsuleIntersect(bumper)
   }
+  let quests
   function changeMode(mode,id,forced=false,summon=false,rider=null){
     if(mode!=='walk'&&rules.banned){ui.notice(`禁驾还剩 ${rules.banned} 秒`);return false}
     if(mode!=='walk'&&(state.inside||state.boat||state.swim||dive||state.lookout||state.deck||state.fall||session||lift>0))return false
@@ -284,6 +292,7 @@ async function boot(){
   function fire(){
     if(!state.tank||state.paused||state.aerial||state.wheelOpen||lens.active||session)return
     if(garage.tank?.salute(t)){
+      quests.salute(t)
       ui.chime(160,.14,.12,65)
       ui.chime(690,.31,.045,1240)
     }
@@ -291,7 +300,8 @@ async function boot(){
   function finish(){
     if(!session)return
     session.dispose();session=null;state.pet=null;state.activity=null
-    if(restore.inviter)restore.inviter.root.visible=true
+    // A friend whose shift ended during the match has gone home meanwhile.
+    if(restore.inviter&&restore.inviter.stop!==null)restore.inviter.root.visible=true
     ui.clearNotice()
     document.body.classList.remove('playing');clear()
     pos.copy(restore.pos);state.yaw=restore.yaw;heading=restore.heading;pitch=restore.pitch;camDist=restore.camDist
@@ -302,6 +312,7 @@ async function boot(){
     state.near=null
   }
   function atVenue(activity,p){
+    if(activity.open)return !state.inside&&!state.deck&&state.mode==='walk'
     if(!p||state.air||state.seat||state.rest||state.swim||state.boat||state.fall||state.mode!=='walk')return false
     if(activity.npcId==='a-ze')return p===volunteers[0]&&!state.inside&&!state.deck&&!state.lookout&&!p.down&&p.root.visible&&
       !state.quiet&&state.crowdDensity>0&&ui.story.eligible('dragon')&&p.root.position.distanceToSquared(pos)<3.5**2
@@ -314,10 +325,13 @@ async function boot(){
     if(p.id==='xu-xinyi'&&p.stop===stops.club&&named.atPost(p))options.push(['union','学生会策划',()=>{
       if(p.stop===stops.club&&named.atPost(p))ui.life.union()
     }])
-    return options
+    return options.filter(([kind])=>kind!=='clubTennis')
   }
   function start(kind,object){
     if(session||state.fall||state.seat||dive)return
+    if(kind==='clubTrail'){
+      quests.orient.begin(quests.orient.courses[0],{onEnd:({won})=>{const message=settleEvent(memory,kind,won);if(message)ui.notice(message)}});return
+    }
     if(isClubGame(kind)&&!atVenue(clubActivities.find(a=>a.kind===kind),object))return
     ui.clearNotice()
     getUp();state.pose=null;changeMode('walk');clear();vertical=lift=0
@@ -326,8 +340,9 @@ async function boot(){
     state.activity=kind;state.near=null
     document.body.classList.add('playing')
     if(isClubGame(kind)){
-      restore.inviter=object;object.root.visible=false
-      session=createClubGames({...context,onDinner:()=>{finish();ui.dinner.overview()},onResult:({kind,won})=>{
+      if(kind==='clubTennis'&&Math.hypot(pos.x-tennisCourt.x,pos.z-tennisCourt.z)>22){travel(tennisCourt);restore.pos.copy(pos);restore.yaw=state.yaw;restore.heading=heading}
+      restore.inviter=object?.root?object:null;if(object?.root)object.root.visible=false
+      session=createClubGames({...context,rival:object?.profile?object:null,onDinner:()=>{finish();ui.dinner.overview()},onResult:({kind,won})=>{
         const message=settleEvent(memory,kind,won)
         if(message)ui.notice(message)
         if(kind==='clubBasket')return ui.dinner.book.basket(won)
@@ -340,13 +355,13 @@ async function boot(){
     else if(kind==='bench'){
       const previous=socialLife.seated.phase,seat=socialLife.onSit(object,t)
       if(previous==='seated'&&socialLife.seated.phase==='glance'){
-        memory.set('pavilion:awkward');ui.notice('“……好吧，位置留给你。”')
+        memory.set('pavilion:awkward');ui.notice(socialLife.seated.remark())
       }
       session=benchSession(context,seat)
     }
     else if(kind==='dance')session=danceSession(context)
     else if(kind==='gym')session=fitnessSession(context)
-    else if(kind==='badminton')session=badmintonSession(context,object)
+    else if(kind==='badminton')session=createClubGames({...context,kind:'badmintonRally',court:object})
     else if(kind==='exercise')session=exerciseSession(context,object)
     else if(kind==='basket'||kind==='cup')session=basketballSession(context)
     else session=sportSession(context)
@@ -371,12 +386,14 @@ async function boot(){
   function struck(hit){
     if(!hull.active)return
     motion.scale(speedKept(hull.mass,Math.max(0,hit.drive??hit.impactSpeed),hull.speed))
+    quests.damage('person',hit.impactSpeed)
     if(hit.impactSpeed>.8)shake(hit.impactSpeed/(hull.kind==='tank'?42:hull.kind==='car'?15:8),'thud')
   }
   state.onContact=struck
   function fallOver(hit){
     const {side,dx,dz,force}=hit,mode=hit.playerMode||state.mode
     const riding=state.mode!=='walk'
+    quests.damage('fall',force)
     if(riding)changeMode('walk',null,true)
     const direction=hit.normal?{x:-dx,z:-dz}:{x:dx,z:dz}
     const reaction=knockdown(hero,world,direction,force,side,{...hit,mode})
@@ -577,8 +594,9 @@ async function boot(){
     lecture:[17,'4102 教室',1],computer:[3,'2F 计算机实验室',2],anatomy:[20,'2F 局解实验室',2],lab:[4,'1F 物理实验室',1],dance:[3,danceRoom,1]}
   resize()
   function jump(){
-    if(state.paused||state.fall||state.rest||state.seat||session||lift>0||dive||state.mode!=='walk'||state.boat||state.swim||state.lookout||state.deck)return
-    state.pose=null;vertical=4.85
+    if(state.hold||state.paused||state.fall||state.rest||state.seat||session||lift>0||dive||state.mode!=='walk'||state.boat||state.swim||state.lookout||state.deck)return
+    state.pose=null;vertical=state.spring?7.2:4.85
+    if(state.spring)ui.chime(260,.24,.07,620)
     if(state.inside)return
     const x=+keys.has('KeyD')-keys.has('KeyA')+joyX,z=+keys.has('KeyS')-keys.has('KeyW')+joyZ
     const yaw=state.yaw+(Math.hypot(x,z)>.1?Math.atan2(x,-z):0)
@@ -624,7 +642,7 @@ async function boot(){
   }
   const lens=photography({renderer,camera,scene,state,hero,world,clear,poses,getPose:()=>state.pose,setPose:id=>state.pose=id,
     npcs:()=>[...named.people,students.group,...crowd.people,...volunteers,...security.guards,host,...residents.people,...riders.people,...(state.inside?.commercePeople||[])]})
-  const named=namedCampus({scene,world,state,hero,camera,lens,clear,invitations,onLesson:()=>ui.lesson()})
+  const named=namedCampus({scene,world,state,hero,camera,lens,clear,invitations,onLesson:()=>ui.lesson(),earn:(what,sum)=>ui.commerce.account.earn(what,sum),spend:(what,sum)=>ui.commerce.account.spend(what,sum)})
   actors.push(...named.people,...security.guards,...volunteers,...pursuit.guards)
   pursuit.onRecruit=guard=>actors.push(guard)
   const shadows=characterShadows({renderer,scene,state,hero,floorAt})
@@ -643,6 +661,15 @@ async function boot(){
       if(!seat)return
       pos.set(seat.exitX??seat.x,0,seat.exitZ??seat.z+(room==='单人学习舱'?1.62:.83));sit(seat)
     }})
+  // Moves the player and whatever he rides, without the reset of a map journey.
+  function place(x,z,yaw){
+    clear();pos.set(x,ground(x,z),z);state.yaw=heading=yaw;pitch=Math.min(pitch,.2)
+    eyeFloor=pos.y;hero.root.rotation.y=-heading;lastHud=-1
+  }
+  quests=missions({scene,world,state,hero,camera,named,actors,ui,garage,rules,place,api:{clear,changeMode,travel,enter,openStop,
+    turn(x,y){if(state.paused)return;state.yaw+=x;pitch=clamp(pitch+y,-.8,.94)},
+    bump(kept){motion.scale(kept);shake(.35,'thud')},
+    free:(x,z)=>state.mode==='car'?fitsCar(x,z,heading):canStep(pos.x,pos.z,x,z)}})
   function openStop(key){
     if(detention)return
     finish()
@@ -699,7 +726,9 @@ async function boot(){
     }
     if(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement||e.target instanceof HTMLTextAreaElement)return
     if(e.altKey||e.ctrlKey||e.metaKey||e.isComposing)return
+    if(!state.paused&&!e.repeat&&quests.current?.fps&&quests.key(e.code)){e.preventDefault();return}
     if(!state.paused&&!e.repeat&&!lens.active&&sequence.press(e.code)){e.preventDefault();return}
+    if(!state.paused&&!e.repeat&&!lens.active&&quests.key(e.code)){e.preventDefault();return}
     if(!e.repeat&&state.tank&&e.code==='KeyX'){fire();return}
     if(!state.paused&&!e.repeat&&['car','scooter'].includes(state.mode)){
       if(e.code==='KeyL'){state.headlights=!(state.headlights??state.night>.3);return}
@@ -733,7 +762,7 @@ async function boot(){
     if(drag?.id!==e.pointerId)return
     const sensitivity=e.pointerType==='touch'?.0072:.0051
     if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>1)drag.moved=true
-    state.yaw+=(e.clientX-drag.x)*sensitivity;pitch=clamp(pitch+(e.clientY-drag.y)*sensitivity*.75,-.36,.94)
+    state.yaw+=(e.clientX-drag.x)*sensitivity;pitch=clamp(pitch+(e.clientY-drag.y)*sensitivity*.75,quests.current?.fps?-.8:-.36,.94)
     drag.x=e.clientX;drag.y=e.clientY
   }
   canvas.onpointerup=e=>{
@@ -757,7 +786,7 @@ async function boot(){
   }
   function struckFleet(mass,speed){
     motion.scale(1-.9*mass/(hull.mass+mass))
-    shake(speed/(hull.kind==='tank'?30:14),'crash')
+    shake(speed/(hull.kind==='tank'?30:14),'crash');quests.damage('wall',speed*.5)
   }
   // Slide along whatever the bodywork touched. Only a square hit against
   // something solid stops the vehicle, with a short recoil off the bumper.
@@ -771,7 +800,7 @@ async function boot(){
       pos.x=x;pos.z=z
       if(t-scraped>.3){
         motion.scale(1-.7*Math.sin(off)**2)
-        if(speed*Math.abs(Math.sin(off))>1.4)shake(speed*Math.abs(Math.sin(off))/9,'scrape')
+        if(speed*Math.abs(Math.sin(off))>1.4)quests.damage('scrape',speed),shake(speed*Math.abs(Math.sin(off))/9,'scrape')
       }else motion.scale(Math.exp(-dt*(.5+2.1*Math.abs(Math.sin(off)))))
       scraped=t
       // Let the wall bring the nose round so holding the throttle frees it.
@@ -779,7 +808,7 @@ async function boot(){
       if(fitsCar(x,z,heading+align)){heading+=align;if(!state.tank)state.yaw+=align}
       return true
     }
-    if(speed>2.2)shake(speed/9,'crash')
+    if(speed>2.2)shake(speed/9,'crash'),quests.damage('wall',speed)
     motion.rebound(speed>2.2?.15:0)
     scraped=t
     return false
@@ -795,9 +824,9 @@ async function boot(){
       state.fall=null;lastHud=-1
     }
     if(state.seat){desk.tick();hero.animate(t,0,0,false,0,false,false,true);return 0}
-    const key=k=>+keys.has(k)
+    const key=k=>+keys.has(k),lowest=quests.current?.fps?-.8:-.36
     state.yaw+=(key('ArrowRight')-key('ArrowLeft'))*dt*2.19
-    pitch=clamp(pitch+(key('ArrowDown')-key('ArrowUp'))*dt*1.24,-.36,.94)
+    pitch=clamp(pitch+(key('ArrowDown')-key('ArrowUp'))*dt*1.24,lowest,.94)
     if(state.lookout){
       state.yaw+=(key('KeyD')-key('KeyA'))*dt*1.2
       pitch=clamp(pitch+(key('KeyS')-key('KeyW'))*dt,-.16,1.1)
@@ -806,14 +835,14 @@ async function boot(){
     const boarding=garage.busy(t)
     const boost=!boarding&&(state.run||key('ShiftLeft')||key('ShiftRight'))
     const driving=state.mode==='car',motor=driving||state.mode==='scooter',board=state.mode==='board'
-    const xInput=boarding?0:key('KeyD')-key('KeyA')+joyX,zInput=boarding?0:key('KeyS')-key('KeyW')+joyZ
+    const held=boarding||state.hold,xInput=held?0:key('KeyD')-key('KeyA')+joyX,zInput=held?0:key('KeyS')-key('KeyW')+joyZ
     const throttle=Math.min(1,motor?Math.abs(zInput):Math.hypot(xInput,zInput))
     if(xInput||zInput)state.pose=null
     state.surface=state.swim?'water':surfaceAt(state,sites)
     const strafe=state.first||state.shoulder||(!boost&&zInput>=0&&!!(xInput||zInput))
     const {speed:signed,rotation,steering,braking}=motion.advance({mode:state.swim?'swim':state.boat?'boat':state.tank?'tank':state.mode,
       x:xInput,z:zInput,yaw:state.yaw,heading,boost,brisk:key('KeyC'),strafe,brake:state.brake||key('Space'),
-      wet:isRaining(state),surface:state.surface,air:lift>0},dt)
+      wet:isRaining(state),surface:state.surface,air:lift>0,tune:state.tune},dt)
     let canTurn=!driving||!rotation||fitsCar(pos.x,pos.z,heading+rotation)
     // Beside a wall the tail needs a few centimetres before the car can turn.
     if(!canTurn)for(const side of [1,-1,2,-2]){
@@ -1178,6 +1207,7 @@ async function boot(){
       }
       const seat=benchNear(k.benches,pos)
       if(seat&&state.mode==='walk')offer(seat,1.66,'坐下休息',()=>start('bench',seat))
+      if(state.mode==='walk'&&tennisCourt)offer(tennisCourt,13.5,'网球 · 和程亦凡打一盘',()=>ui.invite(clubActivities.find(a=>a.kind==='clubTennis'),()=>start('clubTennis',tennisCourt)))
       if(state.mode==='walk')for(const cat of cats.cats){
         const stage=memory.get('care'+cat.id)
         const pet=()=>start('pet',cat)
@@ -1216,6 +1246,7 @@ async function boot(){
     sampleTime=frames=0
   }
   function beginDetention(officer){
+    quests.caught()
     ui.hudControls.close();ui.clearNotice();ui.hideWind();wheel.close();lens.close();sequence.reset()
     clear();clearMeal();getUp();standUp()
     state.activity='detention';state.near=state.pose=null;state.first=state.sideView=false
@@ -1230,7 +1261,7 @@ async function boot(){
     travel(postView(0));state.first=false;hero.root.visible=true
     hero.animate(t,0,0,false,0,false,false,false,ground,{forward:0,lateral:0})
     state.securityLabel=`暂时禁驾 · ${rules.banned} 秒`
-    ui.notice('已在北门值勤岗登记，暂停使用车辆 30 秒。')
+    ui.notice(`已在北门值勤岗登记，暂停使用车辆 ${rules.banned} 秒。`)
   }
   function frame(now){
     if(!load.hidden&&load.classList.contains('ready')){prev=now;return}
@@ -1290,6 +1321,7 @@ async function boot(){
       simulation.copy(pos)
       if(interpolate)pos.lerpVectors(fromStep,simulation,residue/physicsStep)
       hero.animate(t,phase,speed,false,lift,false,!state.inside&&!state.deck?.gallery&&state.raining,false,drawFloor,walkPose)
+      quests.hand.pose(dt)
       pos.copy(simulation)
     }
     ui.commerce.tick(t,dt,hero)
@@ -1300,7 +1332,7 @@ async function boot(){
       if(state.arrival&&Math.hypot(pos.x-state.arrival.x,pos.z-state.arrival.z)>10)state.arrival=null
       const contact=!dive&&!state.wheelOpen&&!lens.active&&!state.deck&&!state.boat&&!state.swim&&!state.lookout&&!state.fall&&t>=invulnerableUntil&&lift<.48
       if(contact&&socialLife.group.visible&&!state.quiet&&state.crowdDensity!==0){
-        const remark=socialLife.walking.bump(t,previousPos,pos,dt,state.mode)
+        const remark=socialLife.bump(t,previousPos,pos,dt,state.mode)
         if(remark)ui.notice(remark)
       }
       let hit=crowd.update(t,state,contact?previousPos:null,dt)
@@ -1326,6 +1358,7 @@ async function boot(){
         if(npc.root.visible){npc.root.rotation.y=Math.atan2(p.x-pos.x,p.z-pos.z);npc.animate(t,0,0,false,0);npc.detail(t,p.distanceTo(pos))}
       }
     }
+    quests.update(t,dt,speed)
     const enforcement=rules.update(t,dt,state)
     state.securityLabel=enforcement.label
     state.securityWarning=enforcement.warning
@@ -1361,9 +1394,15 @@ async function boot(){
     if(lens.active){ui.audio.step(t,0);lens.render(dt);return}
     const blend=interpolate&&!state.fall&&fromStep.distanceToSquared(pos)<.09
     if(blend){simulation.copy(pos);pos.lerpVectors(fromStep,simulation,residue/physicsStep)}
-    follow(dt)
+    follow(dt);quests.hand.frame()
     state.saluteReady=garage.tank?.ready(t)
-    if(t-lastHud>.047){proximity();ui.update(t,speed);lastHud=t}
+    if(t-lastHud>.047){
+      proximity()
+      const task=!dive&&!state.fall&&quests.prompt()
+      if(task)state.near=task
+      ui.update(t,speed);lastHud=t
+    }
+    if(t>4&&load.hidden)quests.welcome()
     renderer.render(state.inside?.scene||scene,camera)
     if(blend)pos.copy(simulation)
     if(!load.hidden){
