@@ -25,6 +25,20 @@ const props={
     line(0x172229,[.045,.095,.006],[.045,.169,.006],.041,.039,16)
     line(0x4f7883,[.045,.169,.006],[.045,.171,.006],.033,.033,16)
   },
+  chips({egg,block,line}){
+    // A bag of crisps with the top torn open
+    egg(0xe8452f,.052,.066,.0,.031,.098,.066);block(0xffd257,.079,.07,0,.006,.062,.075,.003);block(0xb52d1f,.052,-.026,0,.014,.016,.12,.003)
+    for(const [y,z] of [[.150,-.032],[.158,.004],[.149,.034],[.140,.014]])egg(0xf6cf73,.052,y,z,.012,.017,.02)
+    line(0xb52d1f,[.052,.145,-.058],[.052,.150,.058],.012,.012,8)
+  },
+  sausage({line,egg}){
+    line(0xd9b98a,[.05,-.045,0],[.05,.10,0],.0035,.0035,8);line(0xb4502f,[.05,.055,0],[.05,.195,0],.021,.021,14)
+    egg(0xb4502f,.05,.195,0,.021,.021,.021);for(let i=0;i<4;i++)line(0x6e2b1c,[.066,.08+i*.03,-.014],[.066,.092+i*.03,.014],.003,.003,6)
+  },
+  bun({egg,block}){
+    egg(0xfff6e6,.058,.085,0,.05,.045,.05);for(let i=0;i<8;i++){const a=i*PI/4;egg(0xf0e2ca,.058+.02*cos(a),.118,.02*sin(a),.011,.012,.011)}
+    block(0xf3efe2,.058,.045,0,.09,.03,.09,.01)
+  },
   dribble({egg,add}){
     egg(0xd77535,0,0,0,.115,.115,.115)
     for(const rot of [[0,0,0],[PI/2,0,0],[0,PI/2,0]])add(0x563222,new TorusGeometry(.115,.003,5,32),new Vector3(),rot)
@@ -35,6 +49,8 @@ const props={
     for(const s of [-1,1])block(0x9eaaaf,s*.027,.09,-.175,.015,.02,.041,.005)
   }
 }
+// What Xiao Qiu is eating changes with the minute. It is never nothing.
+const snacks=['chips','sausage','tea','bun']
 const held={notes:'notes',read:'notes',brief:'notes',check:'notes',tea:'tea',camera:'camera',repair:'repair',dribble:'dribble'}
 
 // Socket offsets in LPalm space. +X is the gripping side, +Y points to the fingers.
@@ -43,6 +59,8 @@ function grip(item,prop,female){
     item.position.set(.061,.049,-.055);item.rotation.x=.35
   }else if(prop==='tea'){
     item.position.set(.087,.025,-.011);item.rotation.set(.13,PI,0)
+  }else if(prop==='chips'||prop==='sausage'||prop==='bun'){
+    item.position.set(prop==='chips'?.012:.022,.045,-.028);item.rotation.set(-1.15,0,0)
   }else if(prop==='camera'){
     item.position.set(.149,-.002,female?.033:.036);item.rotation.set(-.58,PI,0)
   }else if(prop==='repair'){
@@ -75,7 +93,7 @@ export function modelFor(person){
     const elapsed=t-greeting<1.6?t-greeting:activity==='welcome'?k%8:Infinity
     actor.wave=!wet&&!actor.down&&!actor.seat&&activity!=='portrait'&&elapsed>=0&&elapsed<1.6?elapsed/1.6:null
     actor.look=activity==='portrait'?0:range<2.75?.035*pulse:(activity==='guard'||activity==='patrol'?.39:.17)*sin(k*.91)
-    const prop=actor.seat?null:held[activity]
+    const prop=actor.seat?null:activity==='snack'?snacks[Math.floor(k/47)%snacks.length]:held[activity]
     actor.carry=prop&&prop!=='dribble'?1:-1
     detail=range<(detail===0?9:8)?0:1
     const close=!detail
@@ -121,7 +139,7 @@ export function modelFor(person){
     if(prop==='notes'){
       const raise=activity==='read'?.116:activity==='brief'?0:.06
       reach(skin.root,-1,x-.191,y-.025+raise+.012*pulse,z-.36,0,.58,-1,1,-.64)
-    }else if(prop==='tea'){
+    }else if(prop==='tea'||activity==='snack'){
       reach(skin.root,-1,x-.21+.14*lift,y+.01+.215*lift,z-.36+.095*lift,0,-.13+.85*lift,-1,1,-.85)
       curl=detail?.23:.45;thumb=.77
     }else if(prop==='camera'){

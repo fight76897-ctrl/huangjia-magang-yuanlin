@@ -1,3 +1,4 @@
+import {benchCouple,castOf,seatRemarks,stareRemarks} from '../../src/actors/npc/campus-couples.js'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {Capsule} from 'three/addons/math/Capsule.js'
@@ -21,6 +22,9 @@ const ctx=new Proxy({createImageData:(w,h)=>({data:new Uint8Array(w*h*4)}),
 globalThis.document={createElement:()=>({getContext:()=>ctx})}
 try{pavilions(k,new T.MeshBasicMaterial())}finally{delete globalThis.document}
 courtFencing(k)
+// Couples are drawn at random. The first draw of every list gives a man and a
+// woman in short sleeves, whose hands this test can follow.
+Math.random=()=>0
 const world=k.finish(),social=campusSocial(scene,world,k.benches)
 const {walking,seated,farmer}=social,state={hour:12,pos:new T.Vector3(91,0,-346)}
 const bodies=new Capsule(new T.Vector3(),new T.Vector3(),.335)
@@ -44,6 +48,8 @@ for(let i=0;i<1800;i++){
   if(i)state.crowdFocus=walking.people[0].root.position.clone()
   social.update(i*.05,.05,state)
   assert(walking.group.visible)
+  // They let go of each other's hand to stop for a hug or a kiss.
+  if(walking.phase!=='walk')continue
   const [a,b]=walking.people,p=a.root.position
   minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x)
   const left=a.palm.localToWorld(new T.Vector3(0,.079,0)),right=b.palm.localToWorld(new T.Vector3(0,.079,0))
@@ -56,7 +62,7 @@ for(let i=0;i<1800;i++){
     maxSkin=Math.max(maxSkin,Math.sqrt(gap))
   }
 }
-assert(maxX-minX>38&&maxHand<.037&&maxSkin<.005)
+assert(maxX-minX>38&&maxHand<.037&&maxSkin<.005,JSON.stringify({maxX,minX,maxHand,maxSkin}))
 // A player crossing between the partners interrupts the grip once. Stay apart
 // while the player is in the gap, then meet again before resuming the route.
 for(const mode of ['walk','bike','scooter','car']){
@@ -132,3 +138,24 @@ for(const [key,value] of [['raining',true],['hour',23],['quiet',true],['inside',
 state.pos.set(pavilion[0],0,pavilion[1]);social.update(287,.05,state)
 assert(seated.group.visible&&!seated.bubble.visible&&seated.people[0].root.position.distanceTo(initial)<.001)
 console.log('Couples and roadside herd verified',{maxHand,maxSkin,maxStep,phases:[...phases]})
+// Eight couples in ten are a man and a woman, 15% two women, 5% two men.
+{
+  const count={mixed:0,women:0,men:0},n=2000
+  for(let i=0;i<n;i++){const [a,b]=castOf((i+.5)/n);count[a!==b?'mixed':a?'women':'men']++}
+  assert.deepEqual(count,{mixed:1600,women:300,men:100})
+  assert.equal(new Set([...seatRemarks,...stareRemarks]).size,seatRemarks.length+stareRemarks.length)
+}
+// A third person on the bench: one remark, then they get up and walk off.
+{
+  const said=[],group=new T.Group(),bench={x:91,y:.48,z:-346,length:2.6,yaw:0},couple=benchCouple(group,[bench],null,{say:text=>said.push(text),make:(parent,id,female)=>{
+    const root=new T.Group();parent.add(root);const bone=()=>new T.Object3D();const parts=Object.fromEntries(['LArm','RArm','LForearm','RForearm','LPalm','RPalm'].map(name=>[name,Object.assign(bone(),{name})]))
+    for(const s of 'LR'){root.add(parts[s+'Arm']);parts[s+'Arm'].position.set(s==='L'?-.18:.18,1.4,0);parts[s+'Arm'].add(parts[s+'Forearm']);parts[s+'Forearm'].position.y=.3;parts[s+'Forearm'].add(parts[s+'Palm']);parts[s+'Palm'].position.y=.27}
+    return {root,pose(){},female,head:bone(),chest:bone(),spine:bone(),face:{morphTargetDictionary:{},morphTargetInfluences:[]}}
+  }})
+  const player={x:91,z:-342};couple.place(bench)
+  for(let i=0;i<40;i++)couple.update(i*.05,.05,player,player,{hour:12,weather:0})
+  assert.equal(couple.phase,'seated');assert(couple.group.visible)
+  const seat=couple.onSit({x:91.4,z:-346,yaw:0},2);assert.equal(couple.phase,'glance');assert.equal(said.length,1);assert(seat.x>91.5)
+  for(let i=0;i<400&&couple.phase!=='gone';i++)couple.update(2+i*.05,.05,player,player,{hour:12,weather:0,seat})
+  assert.notEqual(couple.phase,'seated');assert.equal(said.length,1)
+}
