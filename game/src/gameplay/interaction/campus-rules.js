@@ -6,6 +6,7 @@ const staffing=count=>count<pursuitAt?0:Math.min(maxOfficers,1+Math.floor((count
 export function campusRules(memory,pursuit,notice){
   const incidents=new Map()
   let wanted=!!memory.get('security:wanted'),far=0,ban=memory.get('security:ban')||0
+  let nearest=Infinity
   let count=wanted?Math.max(pursuitAt,memory.get('security:count')||0):0
   function expire(t){
     if(wanted)return
@@ -34,7 +35,8 @@ export function campusRules(memory,pursuit,notice){
     if(caught){
       // Save the penalty immediately. The cutscene owns the actors and pauses
       // the simulation clock for the ban until control returns at the post.
-      ban=30;memory.set('security:ban',ban)
+      // Uncle Wang signs a friend out in half the time.
+      ban=memory.get('unsigned:favor')?15:30;memory.set('security:ban',ban)
       memory.set('security:caught',(memory.get('security:caught')||0)+1)
     }else{
       pursuit.reset();notice('已脱离追捕。经过人群时请慢行。')
@@ -52,6 +54,7 @@ export function campusRules(memory,pursuit,notice){
     }
     const officers=staffing(count)
     const {caught,distance,officer,grabbing=0}=pursuit.update(t,dt,state,officers)
+    nearest=distance
     if(caught&&!state.air&&!state.fall){
       const result={caught:true,officer,count,officers,label:''}
       settle(true);return result
@@ -62,7 +65,13 @@ export function campusRules(memory,pursuit,notice){
     const detail=far?`脱离还需 ${Math.ceil(8-far)} 秒`:Number.isFinite(distance)?`最近 ${Math.ceil(distance)} 米`:'正在搜寻'
     return {label:`${officers} 名保安追捕 · ${detail}`}
   }
-  return {report,update,get banned(){return Math.ceil(ban)},get wanted(){return wanted},get count(){return count},get officers(){return staffing(count)}}
+  // A disguise only works when nobody stands close enough to look under it.
+  function slip(){
+    if(!wanted)return 'none'
+    if(nearest<10)return 'near'
+    settle(false);return 'gone'
+  }
+  return {report,update,slip,get banned(){return Math.ceil(ban)},get wanted(){return wanted},get count(){return count},get officers(){return staffing(count)}}
 }
 
 // P doubles as the camera key. Hold that shortcut briefly until a second letter disambiguates it.

@@ -7,6 +7,7 @@ import {gaitPhase} from '../animation/avatar-gait.js'
 import {part} from '../avatar/avatar-mesh.js'
 import {ambientPerson} from './named-actors.js'
 import {vehicleThreat,dash,alertness} from './evade.js'
+import {torch} from './torch.js'
 import {haltSignal} from '../animation/detention.js'
 import {enableImpact,advanceImpact,clearImpact} from '../../physics/impact/resident-impact.js'
 
@@ -71,6 +72,7 @@ export function createPursuit(scene,world){
     const guard=ambientPerson(scene,'NightPatrolPursuit'+(index||''),index,0x214d73,true)
     guard.profile.appearance.lower=1
     guard.floor=ground;enableImpact(guard,world)
+    guard.light=torch(scene,'PursuitTorch'+index);guard.light.hide()
     Object.assign(guard,{pursuer:true,run:{x:0,z:0},alarm:0,alert:alertness(index*23+7,.55)})
     guard.nav={sector:sectors[index],goal:new Vector3(),aim:new Vector3(),path:[],equipped:false,hold:0,signal:0,look:0,sight:false}
     hide(guard)
@@ -79,7 +81,7 @@ export function createPursuit(scene,world){
   }
   function hide(guard){
     if(guard.flight)clearImpact(guard)
-    guard.root.visible=false;guard.speed=guard.phase=guard.alarm=guard.run.x=guard.run.z=0
+    guard.light?.hide();guard.root.visible=false;guard.speed=guard.phase=guard.alarm=guard.run.x=guard.run.z=0
     guard.nav.path.length=0;guard.nav.cellSize=.8;guard.nav.retry=guard.nav.hold=guard.nav.signal=guard.nav.look=0
   }
   function reset(){for(const guard of guards)hide(guard)}
@@ -277,5 +279,14 @@ export function createPursuit(scene,world){
     if(officer)for(const guard of guards)guard.nav.hold=0
     return {caught:!!officer,distance,officer,...hull&&{grabbing}}
   }
-  return Object.assign(team,{root:guards[0].root,guards,update,reset})
+  // After dark the chase is lit by torches, all of them on you.
+  function shine(t,dt,state){
+    const dark=state.hour>=18.7||state.hour<6
+    for(const guard of guards){
+      if(dark&&guard.root.visible&&!guard.down&&guard.nav.signal<=0)guard.light.update(t,dt,guard,ground,state.pos)
+      else guard.light.hide()
+    }
+  }
+  function patrolling(t,dt,state,count){const result=update(t,dt,state,count);shine(t,dt,state);return result}
+  return Object.assign(team,{root:guards[0].root,guards,update:patrolling,reset})
 }
