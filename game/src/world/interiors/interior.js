@@ -13,6 +13,8 @@ import {arenaInterior} from '../props/sports.js'
 import {shell,switchable} from './room-shell.js'
 import {diningRoom,publicRoom,foyerDetails,sportRoom,qiushiTowerRoom} from './room-public.js'
 import {readingRoom,bookcase} from './room-reading.js'
+import {decorate} from './room-decor.js'
+import {themeOf,tinted} from './room-themes.js'
 import {roomShadows} from '../../presentation/lighting/character-shadows.js'
 
 const wood=0xa56b44,oak=0xe3b582,steel=0x40545b,light=0xfff7e9,teal=0x276561
@@ -29,7 +31,7 @@ export function interior(site,room='',floor=1){
   // Stale links to the old duplicate studios return to the requested lobby.
   if(room===danceRoom&&(site.id!==3||floor!==1))room=''
   if(qiushi&&room)floor=teachingFloor(room)??floor
-  const scene=new T.Scene(),k=kit(scene),{box,cyl,orb,sign}=k
+  const scene=new T.Scene(),k=kit(scene)
   const doors=[],windows=[],seats=[],controls=[],updates=[],interactions=[],locations=[]
   const hall=!room,letters=roomNames(site,floor),seed=site.id+(parseInt(room)||letters.indexOf(room)+1)
   const shared={'健身房':'fitness','会议室':'office','职涯规划室':'office','活动室':'class','交流室':'class','学生厨房':'kitchen','二楼小吃街':'food','二楼爱心妈妈小屋':'staff'}
@@ -49,7 +51,11 @@ export function interior(site,room='',floor=1){
   const depth=tower?4.85:atm?4.8:teaching?(lecture?12.8:11.8):court?24:library?10:bath?1.91:dorm?5:corridor?(compact?2.38:5.3):badminton?10:8
   const ceiling=atm?3.64:teaching?(lecture?5.1:4.8):court?11:badminton?8:compact||dorm?3.06:4.6
   const guidePos=teaching?[-.98,-depth+4.65]:court?[-4.8,10.6]:library?[-6.4,-1.8]:dorm?[-.46,-.11]:[-1.65,hall?-.9:1.35]
-  const ctx={site,scene,room,roomType,floor,width,depth,ceiling,guidePos,doors,seats,windows,locations,controls,interactions,updates,letters,seed,library,court,bath,dorm,teaching,shop}
+  const theme=themeOf(site,room,floor,{library,court,bath,shop,commercial,roomType}),footprints=[],panes=[]
+  // Remember what stands where, for the things that are added last.
+  const block=k.wall;k.wall=(x,z,w,d,h=7,y=0,yaw=0)=>{block(x,z,w,d,h,y,yaw);if(y<1.2&&w<12&&d<12)footprints.push({x,z,w:Math.abs(w*Math.cos(yaw))+Math.abs(d*Math.sin(yaw)),d:Math.abs(d*Math.cos(yaw))+Math.abs(w*Math.sin(yaw)),h})}
+  const {box,cyl,orb,sign}=tinted(k,theme)
+  const ctx={theme,footprints,panes,site,scene,room,roomType,floor,width,depth,ceiling,guidePos,doors,seats,windows,locations,controls,interactions,updates,letters,seed,library,court,bath,dorm,teaching,shop}
   const {key,solid,portal,windowPane,trim,surface,finish}=shell(k,ctx)
   const {wall}=k
   Object.assign(ctx,{solid,portal,windowPane,trim,table,chair,pc,plant,stacks})
@@ -366,6 +372,7 @@ export function interior(site,room='',floor=1){
     orb(0xb24947,2.45,1.37,3.98,.19,.25,.16,[0,0,.44]);orb(0x6b819b,2.35,1.45,4.04,.115,.13,.1)
     for(const s of [-1,1])cyl(s<0?0x608499:0xb03135,2.45+s*.089,1.61,3.96,.046,.22,[0,0,-s*.28])
   }
+  decorate(k,ctx)
   const world=k.finish(),animate=finish(),shadows=roomShadows(ctx,key)
   function tick(t,dt,state={}){animate(t,dt,state);shadows(state)}
   function dispose(){
