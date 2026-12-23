@@ -96,7 +96,7 @@ export function maps(trees,state){
     const gardenTab=document.createElement('button'),hint=document.createElement('output')
     gardenTab.id='gardenTab';buildingTab.after(gardenTab)
     hint.className='mapHint';hint.hidden=true;host.append(hint)
-    search.placeholder='编号、楼栋、桥亭或园林';search.setAttribute('aria-label','搜索全部地标和楼栋')
+    search.placeholder='编号、楼栋、房间或景点';search.setAttribute('aria-label','搜索地标、楼栋、门牌和房间')
     function makePin(p,label){
       const pin=document.createElement('button'),row=document.createElement('div')
       const title=label?label.title:p.garden?p.name:`${p.code} ${p.name}`
@@ -115,6 +115,7 @@ export function maps(trees,state){
       row.innerHTML=`<button class="guideGo">${text}</button>`
       row.firstElementChild.onclick=pin.onclick;list.append(row)
       const entry={pin,row,p,label,terms:searchable([p.name,p.aliases,p.category].filter(Boolean).join(' '))}
+      if(label)entry.rooms=(p.rooms||[]).map(searchable)
       function focus(on){
         const marker=entry.shared||pin
         marker.classList.toggle('active',on);row.classList.toggle('active',on)
@@ -139,8 +140,13 @@ export function maps(trees,state){
     let visible=[],current=0
     function filter(preferred){
       const term=searchable(search.value),number=/^\d+号?$/.test(term)
-      const groups=[pins.filter(({p,terms})=>number?p.number===parseInt(term,10):guideMatch(p,search.value)||terms.includes(term)),
-        blocks.filter(({label})=>!number&&buildingMatch(label,term)),gardens.filter(({terms})=>!number&&terms.includes(term))]
+      const stops=pins.filter(({p,terms})=>number?p.number===parseInt(term,10):guideMatch(p,search.value)||terms.includes(term))
+      // Guide numbers take precedence. Match the whole door number, never a floor or substring.
+      const door=number&&term.replace(/号$/,'')
+      const buildings=blocks.filter(({label,rooms})=>number
+        ?!stops.length&&rooms.some(room=>room.match(/^\d{3,}/)?.[0]===door)
+        :buildingMatch(label,term)||rooms.some(room=>room.includes(term)))
+      const groups=[stops,buildings,gardens.filter(({terms})=>!number&&terms.includes(term))]
       if(preferred!==undefined)current=preferred
       else if(term)current=groups.filter(group=>group.length).length===1?groups.findIndex(group=>group.length):-1
       else if(current===-1)current=0

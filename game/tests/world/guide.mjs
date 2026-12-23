@@ -45,6 +45,22 @@ try{
       assert.equal(issues,0,'Pin overlap at '+w)
     }
     await snap('map')
+    async function checkRooms(query,expected){
+      await page.fill('#guideSearch',query)
+      const ids=await page.locator('.buildingRow:visible').evaluateAll(rows=>rows.map(row=>Number(row.dataset.site)))
+      assert.deepEqual(ids,expected,query)
+    }
+    await checkRooms('4102',[17])
+    await snap('room')
+    await click('.buildingRow[data-site="17"] .guideGo');await at('春华堂四栋')
+    await click('#map')
+    await checkRooms('４１０２ 号',[17])
+    await checkRooms('410',[])
+    await checkRooms('1203',[2,3])
+    await checkRooms('局解实验室',[20])
+    await checkRooms('S1-12',[40])
+    await checkRooms('16 号',[])
+    assert.equal(await page.locator('.poi:visible').count(),2)
     await page.fill('#guideSearch','16');assert.equal(await page.locator('.poi:visible').count(),2)
     await page.fill('#guideSearch','许愿树');assert.equal(await page.locator('.poi:visible').getAttribute('data-key'),'16w')
     if(legacySurvey){
