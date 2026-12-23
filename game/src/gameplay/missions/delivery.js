@@ -127,7 +127,7 @@ export function deliveries(kit){
             phase='carry';kit.pack(true);ui.chime(784);ui.chime(1047)
             if(!order.story)spawn(order)
             kit.call('取餐成功',`${order.dish} · ${order.limit} 秒内送到`)
-            if(!memory.get('delivery:hint')){memory.set('delivery:hint');setTimeout(()=>ui.notice(kit.touch()?'点右下角的交通工具，骑小电驴更快。撞到人会洒餐。':'按 4 骑小电驴，按住 Shift 加速。撞到人会洒餐。'),2600)}
+            if(!memory.get('delivery:hint')){memory.set('delivery:hint');setTimeout(()=>kit.mission()===mission&&ui.notice(kit.touch()?'点右下角的交通工具，骑小电驴更快。撞到人会洒餐。':'按 4 骑小电驴，按住 Shift 加速。撞到人会洒餐。'),2600)}
           }
           return
         }
