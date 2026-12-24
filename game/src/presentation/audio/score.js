@@ -68,17 +68,32 @@ export function score(ctx,buses,load=readAudio){
     music.gain.setTargetAtTime(duckers?10**(-10/20):1,ctx.currentTime,duckers?.035:.14)
   }
   let generation=0
-  async function cue(id){
+  async function cue(id,edit){
     const clip=clips.find(item=>item.id===id),token=generation
     if(!clip||disposed)return
     try{
       if(!effects.has(id))effects.set(id,decode(clip.file))
       const buffer=await effects.get(id)
-      if(disposed||token!==generation||document.hidden)return
-      const source=ctx.createBufferSource(),chairs=id==='chairs'||id==='six'
-      source.buffer=buffer;source.connect(buses.effects)
-      source.onended=()=>{voices.delete(source);source.disconnect();if(chairs&&!disposed)duck(-1)}
-      source.start();voices.add(source);if(chairs)duck(1)
+      if(disposed||token!==generation||document.hidden||edit?.signal?.aborted)return
+      const source=ctx.createBufferSource(),chairs=!edit&&(id==='chairs'||id==='six')
+      source.buffer=buffer
+      const gain=edit?ctx.createGain():null,stop=()=>source.stop()
+      source.onended=()=>{
+        edit?.signal?.removeEventListener('abort',stop)
+        voices.delete(source);source.disconnect();gain?.disconnect()
+        if(chairs&&!disposed)duck(-1)
+      }
+      if(edit){
+        const {offset=0,length=buffer.duration,rate=1,volume=1,signal}=edit
+        const duration=Math.min(buffer.duration-offset,length),now=ctx.currentTime,end=now+duration/rate
+        if(duration<=0)return
+        source.playbackRate.value=rate;source.connect(gain);gain.connect(buses.effects)
+        gain.gain.setValueAtTime(volume,now);gain.gain.setValueAtTime(volume,end-Math.min(.055,(end-now)/3))
+        gain.gain.linearRampToValueAtTime(0,end)
+        signal?.addEventListener('abort',stop,{once:true})
+        source.start(now,offset,duration)
+      }else{source.connect(buses.effects);source.start()}
+      voices.add(source);if(chairs)duck(1)
     }catch{effects.delete(id)}
   }
   function silence(){

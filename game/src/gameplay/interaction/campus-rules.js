@@ -114,6 +114,25 @@ export function campusRules(memory,pursuit,notice){
   return {report,brawl,update,slip,arrest,breakFree,get banned(){return Math.ceil(ban)},get wanted(){return wanted},get count(){return count},get officers(){return squad()}}
 }
 
+export const specialCode='unaaaaaaxie'
+
+// U opens the phone normally. Only the rest of a deliberate sequence is
+// consumed, so a single U never has to wait for a timeout.
+export function specialSequence(warn){
+  let index=0,last=0
+  function reset(){index=0}
+  function start(now){index=1;last=now}
+  function press(code,now){
+    if(!index||now-last>1550||code!=='Key'+specialCode[index].toUpperCase()){
+      reset();return false
+    }
+    last=now
+    if(++index===specialCode.length){reset();warn()}
+    return true
+  }
+  return {start,press,reset}
+}
+
 // P doubles as the camera key. Hold that shortcut briefly until a second letter disambiguates it.
 export function secretSequence(photo,summon){
   let prefix='',timer

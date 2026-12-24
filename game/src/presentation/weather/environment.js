@@ -486,6 +486,6 @@ export function soundscape(state={},createScore){
     track=index
     if(enabled)score?.select(state.volumes?.music===0?null:track)
   }
-  function cue(id){if(enabled&&!document.hidden&&state.volumes?.effects!==0)score?.cue(id)}
+  function cue(id,edit){if(enabled&&!document.hidden&&state.volumes?.effects!==0)score?.cue(id,edit)}
   return {toggle,chime,step,event,squeal,refresh,dispose,select,cue,get enabled(){return enabled}}
 }

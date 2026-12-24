@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {campusRules,secretSequence} from '../../src/gameplay/interaction/campus-rules.js'
+import {campusRules,secretSequence,specialSequence,specialCode} from '../../src/gameplay/interaction/campus-rules.js'
 import {vegetableBeds} from '../../src/gameplay/interaction/kitchen-garden.js'
 import {memories} from '../../src/narrative/memories/encounters.js'
 
@@ -57,6 +57,16 @@ let summons=0
 const sequence=secretSequence(()=>assert.fail('Unexpected photo shortcut'),()=>summons++)
 for(const letter of 'PANZEXPANZER')sequence.press('Key'+letter)
 assert.equal(summons,1)
+let warnings=0
+const typed=specialSequence(()=>warnings++)
+assert.equal(specialCode,'unaaaaaaxie')
+for(const text of ['unaaaaaxie','unaaaaaaaxie','unaaaaaaxi','unaaaaaaxie']){
+  typed.start(0)
+  for(const [i,ch] of [...text.slice(1)].entries())typed.press('Key'+ch.toUpperCase(),(i+1)*210)
+  assert.equal(warnings,Number(text===specialCode))
+}
+typed.start(0);assert(!typed.press('KeyN',1600));assert.equal(warnings,1)
+typed.start(0);typed.reset();assert(!typed.press('KeyN',10));assert.equal(warnings,1)
 let beds=vegetableBeds()
 assert(beds.plant(0,0,true));assert(!beds.water(0));assert(!beds.plant(0,1))
 assert(beds.plant(1,1));assert(beds.water(1));assert(!beds.water(1))

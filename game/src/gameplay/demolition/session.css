@@ -35,3 +35,18 @@
 @media(max-height:500px){.dm-charge{top:12px;left:55%;padding:6px 8px;font-size:12px}.dm-charge progress{width:42px}}
 @media(max-width:620px) and (max-height:500px){.dm-charge{top:98px;left:var(--dm-pad);translate:0}}
 @media(max-width:365px){#courtPad.demolition .cp-stick{width:100px;height:100px;left:10px}#demolitionHud header span{display:none}}
+.dm-arsenal{position:absolute;display:grid;grid-template-columns:repeat(6,44px);gap:5px;bottom:max(20px,env(safe-area-inset-bottom));left:50%;translate:-50% 0;pointer-events:auto}
+.dm-arsenal button{width:44px;display:grid;place-content:center;background:#102d30df;border:1px solid #ffffff52;border-bottom:3px solid var(--ammo);border-radius:7px;color:#fff}
+.dm-arsenal button:hover{border-color:#fff}
+.dm-arsenal button[aria-pressed=true]{background:var(--ammo);color:#0b2529;border-color:#fff}
+.dm-arsenal svg{width:21px;height:21px;pointer-events:none}
+#demolitionHud:has(.dm-end:not([hidden])) .dm-arsenal{display:none}
+@media(max-width:760px) and (min-height:501px){
+  .dm-arsenal{bottom:auto;top:calc(max(14px,env(safe-area-inset-top)) + 94px)}
+  .dm-charge{top:calc(max(14px,env(safe-area-inset-top)) + 144px)}
+}
+@media(max-height:500px){
+  .dm-arsenal{grid-template-columns:repeat(6,40px);gap:3px;bottom:max(10px,env(safe-area-inset-bottom))}
+  .dm-arsenal button{width:40px}
+}
+@media(max-width:690px) and (max-height:500px){.dm-arsenal{left:46%;grid-template-columns:repeat(3,40px)}}

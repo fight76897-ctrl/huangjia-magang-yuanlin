@@ -56,8 +56,17 @@ try{
       await secret('unaaaaaaxie');await click('#startDemolition');await frames(3)
       const stats=await page.evaluate(()=>{
         const {s,world}=demo
-        const ids=new Set(),walk=n=>{for(const t of n.triangles)if(t.structure!=null)ids.add(t.structure);for(const child of n.subTrees)walk(child)}
+        const ids=new Set(),sites=new Map()
+        function walk(n){
+          for(const t of n.triangles)if(t.structure!=null){
+            const id=t.structure
+            ids.add(id)
+            if(typeof id==='number'&&(!sites.has(id)||sites.get(id).y<t.a.y))sites.set(id,t.a)
+          }
+          for(const child of n.subTrees)walk(child)
+        }
         walk(world)
+        window.sites=[...sites].filter(([id])=>s.map.parts.has(id)).sort((a,b)=>b[1].y-a[1].y)
         const buildings=[...s.map.parts.keys()].filter(id=>typeof id==='number')
         return {buildings:buildings.length,missing:buildings.filter(id=>!ids.has(id)),trees:[...ids].filter(Array.isArray).length,
           capacity:s.effects.capacity,limit:s.effects.fireLimit,parts:s.map.parts.size}
@@ -66,7 +75,16 @@ try{
       assert(stats.buildings>=44&&stats.trees>100)
       assert.deepEqual(stats.missing,[])
       assert.equal(stats.capacity,mobile?28:60)
+      assert.equal(stats.limit,mobile?5:10)
       await shot('start')
+      await page.evaluate(()=>{
+        const {s}=demo
+        s.effects.fracture(s.ray.at(12,s.ray.origin.clone()),1.2)
+      })
+      await frames(2)
+      assert(await page.evaluate(()=>demo.scene.getObjectByName('Masonry dust').count>0&&demo.s.effects.chunks.count>0&&!demo.s.effects.fires.length))
+      await shot('fracture')
+      await page.evaluate(()=>demo.s.effects.reset())
       // Aim at a generic nearby piece of scenery, never at an actor.
       const choose=await page.evaluate(()=>{
         const {s,state}=demo
@@ -86,11 +104,33 @@ try{
         if(mobile)await click('#courtPad .cp-actions button.main');else await page.keyboard.press('x')
       }
       await fire();await page.waitForFunction(()=>demo.s.map.damage.size===1)
+      assert.equal(await page.evaluate(()=>demo.s.map.damage.get(piece.id)?.hits),1)
       await frames(1);await shot('damage')
       assert(await page.evaluate(()=>demo.s.effects.fires.length>0&&demo.s.effects.chunks.count>0&&piece.src.every(([m,mat])=>m.material!==mat)))
       await click('#courtPad .cp-actions button:not(.main)');await fire()
       await page.waitForFunction(()=>demo.s.map.damage.get(piece.id)?.hits===3)
-      await fire();await page.waitForFunction(()=>demo.s.map.falling.size===1)
+      // Keep both real input paths and the last shot. Advance the intermediate
+      // hits synchronously so that the pursuit timer cannot obscure a bad limit.
+      const target=await page.evaluate(()=>{
+        const {map}=demo.s,b=map.damage.get(piece.id)
+        window.beforeLast=(id,p)=>{
+          const record=map.damage.get(id),{hits,limit}=record
+          if(!Number.isInteger(limit)||limit<=hits)throw Error(`Invalid durability ${id}: ${hits}/${limit}`)
+          let added=0
+          for(let i=hits;i<limit;i++){
+            if(record.hits!==i||map.falling.has(record)||map.fallen.has(id))throw Error(`Early collapse ${id}: ${record.hits}/${limit}`)
+            if(i<limit-1){map.strike(id,p,1);added++}
+          }
+          return added+1
+        }
+        const initial=b.hits,remaining=beforeLast(piece.id,piece.point)
+        return {id:piece.id,initial,remaining,limit:b.limit,penultimate:b.hits}
+      })
+      assert.equal(target.initial,3);assert.equal(target.remaining,target.limit-3)
+      assert.equal(target.penultimate,target.limit-1)
+      await page.keyboard.press('1');await fire()
+      await page.waitForFunction(()=>demo.s.map.falling.size===1&&demo.s.map.falling.has(demo.s.map.damage.get(piece.id)))
+      assert.equal(await page.evaluate(()=>demo.s.map.damage.get(piece.id).hits),target.limit)
       await frames(5);await shot('falling')
       await page.waitForFunction(()=>demo.s.map.fallen.has(piece.id))
       await shot('ruins')
@@ -103,23 +143,48 @@ try{
         const record=s.map.timber.get(tree);window.slice=record.slices[0]
         s.map.update(1.1)
         const changed=slice.original.some((x,i)=>x!==slice.position.array[slice.start+i])
+        function finish(id,point){
+          const {map}=s
+          if(!map.damage.has(id))map.strike(id,point,1)
+          const b=map.damage.get(id),remaining=beforeLast(id,point)
+          map.strike(id,point,1)
+          if(b.hits!==b.limit||!map.falling.has(b))throw Error(`Missed collapse ${id}: ${b.hits}/${b.limit}`)
+          let dust=0
+          for(let i=0;i<100&&!map.fallen.has(id);i++){
+            map.update(.08);s.effects.update(.08,demo.camera)
+            if(b.interior){
+              if(s.effects.fires.length)throw Error('A floor fracture ignited a fire')
+              dust=Math.max(dust,demo.scene.getObjectByName('Masonry dust').count)
+            }
+          }
+          return {id,limit:b.limit,remaining,fallen:map.fallen.has(id),bursts:b.burst,dust}
+        }
         const bridge=[...s.map.parts.keys()].find(k=>String(k).startsWith('bridge:'))
-        s.map.strike(bridge,p,2);s.map.strike(bridge,p,2);s.map.update(2)
+        const span=finish(bridge,p)
+        s.effects.reset()
+        const [site,point]=sites.find(([id,v])=>id!==piece.id&&s.map.strike(id,v.clone(),1).interior)
+        const tower=finish(site,point.clone())
+        // The software renderer may have throttled the live session. Check the
+        // full hardware budgets separately from the low-FPS simulation.
+        s.effects.reset()
         for(let i=0;i<70;i++)s.effects.impact(p,{road:true,power:2})
         s.effects.update(.02,demo.camera)
-        const burst={changed,bridge:s.map.fallen.has(bridge),fire:s.effects.fires.length,pieces:s.effects.chunks.count,pits:s.effects.pits.length}
+        const burst={changed,bridge:span.fallen,tower,fire:s.effects.fires.length,pieces:s.effects.chunks.count,pits:s.effects.pits.length}
         const ms=[]
         for(let i=0;i<120;i++){
           const start=performance.now();s.effects.update(1/60,demo.camera);ms.push(performance.now()-start)
         }
         burst.simulationP95=ms.sort((a,b)=>a-b)[113]
         for(let i=0;i<90;i++)s.effects.update(.06,demo.camera)
-        burst.cleared=!s.effects.chunks.count&&!s.effects.fires.length
+        burst.cleared=!s.effects.chunks.count&&!s.effects.activeBodies&&!s.effects.fires.length
         return burst
       })
       assert(limits.changed&&limits.bridge&&limits.cleared);assert.equal(limits.pieces,stats.capacity);assert.equal(limits.fire,stats.limit);assert.equal(limits.pits,32)
+      assert.equal(typeof limits.tower.id,'number');assert(limits.tower.limit>=12&&limits.tower.limit<=16)
+      assert.equal(limits.tower.remaining,limits.tower.limit-1);assert(limits.tower.fallen)
+      assert(limits.tower.bursts>1&&limits.tower.dust>0,'missing multi-stage masonry dust')
       await click('#demolitionHud nav button:first-child');await frames(2)
-      assert(await page.evaluate(()=>!demo.s.map.damage.size&&!demo.s.map.fallen.size&&!demo.s.effects.fires.length&&piece.src.every(([m,mat,matrix,visible])=>m.visible===visible&&m.material===mat&&m.matrix.equals(matrix))&&slice.original.every((x,i)=>x===slice.position.array[slice.start+i])))
+      assert(await page.evaluate(()=>!demo.s.map.damage.size&&!demo.s.map.fallen.size&&!demo.s.effects.fires.length&&!demo.s.effects.activeBodies&&!demo.s.effects.chunks.count&&piece.src.every(([m,mat,matrix,visible])=>m.visible===visible&&m.material===mat&&m.matrix.equals(matrix))&&slice.original.every((x,i)=>x===slice.position.array[slice.start+i])))
       await page.keyboard.press('3')
       assert.equal(await page.textContent('.dm-charge b'),'速射炮')
       await page.evaluate(()=>{const {s,state:{pos:p}}=demo;s.point(p.x,0,p.z-10)})
@@ -140,7 +205,7 @@ try{
       const after=await page.evaluate(()=>({pos:demo.state.pos.toArray(),wallet:localStorage.getItem('smu:commerce:v1'),fleet:localStorage.getItem('smu:parking:2')}))
       assert.deepEqual(after,before);assert.equal(await page.locator('#demolitionHud,#courtPad').count(),0)
       assert(await page.evaluate(()=>!demo.session&&demo.hero.root.visible&&!demo.scene.getObjectByName('DemolitionRound')))
-      assert.deepEqual(errors,[]);report.push({label,stats,limits,errors});console.log(label,'OK',limits)
+      assert.deepEqual(errors,[]);report.push({label,stats,target,limits,errors});console.log(label,'OK',target,limits)
     }catch(error){await page.screenshot({path:`${out}/${label}-failed.jpg`});throw error}
     finally{await page.close()}
   }

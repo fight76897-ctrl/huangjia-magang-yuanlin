@@ -16,6 +16,7 @@ import {clubActivities} from '../../gameplay/sports/club-games.js'
 import {crops} from '../../gameplay/interaction/kitchen-garden.js'
 import './campus-life.css'
 import {outfits} from '../../gameplay/dormitory/dorm.js'
+import {specialCode} from '../../gameplay/interaction/campus-rules.js'
 import {editAppearance} from '../../actors/wardrobe/character-editor.js'
 import {cuts as styles,layerNames,lowerNames,lowerChoices} from '../../actors/wardrobe/character-look.js'
 import {openAlbum} from '../../gameplay/photography/album.js'
@@ -305,28 +306,28 @@ export function interfaceFor(trees,state,api){
     $('#secretForm').onsubmit=e=>{
       e.preventDefault()
       const code=$('#secretCode').value.trim().toLowerCase()
-      if(code==='unaaaaaaxie'){
-        panel('demolition','ShieldAlert','特殊模式 · 进入警告',`
-          <section id="demolitionWarning">
-            <h3>安全提示与免责声明</h3>
-            <p>本游戏由个人独立制作，与学校无隶属关系。地图取材于现实，爆炸、倒塌和追捕均为虚构的游戏效果，不代表真实事件或校方立场。</p>
-            <p>请勿模仿危险行为、伤害他人或破坏公共设施。分享时请标明游戏画面，不得冒充校园实况或用于威胁、骚扰。</p>
-            <p>仅限单人体验。被保安拦下后本局结束，重新开始或退出会复原地图。</p>
-            <p id="demolitionStatus" role="status"></p>
-          </section>${cmd('cancelDemolition','ChevronLeft','取消')}${cmd('startDemolition','Check','已阅读，进入特殊模式',true)}`,secret)
-        dialog.className='compact'
-        $('#cancelDemolition').onclick=close
-        $('#cancelDemolition').focus()
-        $('#startDemolition').onclick=()=>{
-          const error=api.startDemolition()
-          if(error)$('#demolitionStatus').textContent=error
-        }
-        return
-      }
+      if(code===specialCode)return specialWarning()
       if(code!=='panzer'){
         $('#codeMessage').textContent='代码无效';$('#secretCode').select();return
       }
       close();api.summonTank()
+    }
+  }
+  function specialWarning(){
+    panel('demolition','ShieldAlert','特殊模式 · 进入警告',`
+      <section id="demolitionWarning" aria-labelledby="demolitionTitle">
+        <h3 id="demolitionTitle">安全提示与免责声明</h3>
+        <p>本游戏为个人创作，与学校无隶属关系。场景取材于现实，人物、爆炸、倒塌与追逐均属虚构，不代表真实事件或校方立场。</p>
+        <p>请勿模仿危险行为、伤害他人或破坏公共设施。分享时请标明游戏画面，不得冒充校园实况或用于威胁、骚扰。</p>
+        <p>仅限单人体验。被保安拦下后本局结束，重开或退出会恢复场景和人物。</p>
+        <p id="demolitionStatus" role="status"></p>
+      </section>${cmd('cancelDemolition','ChevronLeft','取消')}${cmd('startDemolition','Check','已阅读，进入特殊模式',true)}`,secret)
+    dialog.className='compact'
+    $('#cancelDemolition').onclick=close
+    $('#cancelDemolition').focus({preventScroll:true})
+    $('#startDemolition').onclick=()=>{
+      const error=api.startDemolition()
+      if(error)$('#demolitionStatus').textContent=error
     }
   }
   function pause(){
@@ -681,5 +682,5 @@ export function interfaceFor(trees,state,api){
     document.body.classList.toggle('onDeck',!!state.deck)
     audio.step(t,speed,state.mode!=='walk')
   }
-  return {panel,cmd,close,activities,notice,clearNotice,seeds,swans,life,invite,lesson,towerWind,hideWind,shortcut,update,talk,visitor,guard,directory,selectSeat,wish,auntie,campus,story,dinner,closed,chime:audio.chime,audio,soundtrack,interactAt,classroom,roomTools,commerce,hudControls}
+  return {panel,cmd,close,specialWarning,activities,notice,clearNotice,seeds,swans,life,invite,lesson,towerWind,hideWind,shortcut,update,talk,visitor,guard,directory,selectSeat,wish,auntie,campus,story,dinner,closed,chime:audio.chime,audio,soundtrack,interactAt,classroom,roomTools,commerce,hudControls}
 }

@@ -319,6 +319,8 @@
     "src/actors/wardrobe/character-editor.js",
     "src/actors/wardrobe/character-look.js",
     "src/actors/wardrobe/hair-styles.js",
+    "src/gameplay/demolition/arsenal.js",
+    "src/gameplay/demolition/bystanders.js",
     "src/gameplay/demolition/session.js",
     "src/gameplay/dormitory/dorm.js",
     "src/gameplay/dormitory/eating.js",
@@ -390,13 +392,32 @@
     "src/world/vegetation/groundcover.js",
     "src/world/vegetation/wish-tree.js"
   ],
+  "src/gameplay/demolition/arsenal.js": [],
+  "src/gameplay/demolition/bystanders.js": [
+    "src/actors/animation/avatar-gait.js",
+    "src/actors/animation/npc-motion.js",
+    "src/actors/npc/crowds-routes.js",
+    "src/actors/wardrobe/stature.js",
+    "src/physics/impact/npc-flight.js",
+    "src/shared/utils/random.js",
+    "src/world/map/layout.js"
+  ],
   "src/gameplay/demolition/effects.js": [
     "src/shared/utils/draw.js",
+    "src/world/map/layout.js"
+  ],
+  "src/gameplay/demolition/projectiles.js": [
+    "src/world/map/layout.js"
+  ],
+  "src/gameplay/demolition/sections.js": [
+    "src/shared/utils/draw.js",
+    "src/world/buildings/blocks.js",
     "src/world/map/layout.js"
   ],
   "src/gameplay/demolition/session.css": [],
   "src/gameplay/demolition/session.js": [
     "src/gameplay/demolition/effects.js",
+    "src/gameplay/demolition/projectiles.js",
     "src/gameplay/demolition/session.css",
     "src/gameplay/demolition/structures.js",
     "src/gameplay/sports/court/court-pad.js",
@@ -405,6 +426,7 @@
     "src/world/map/layout.js"
   ],
   "src/gameplay/demolition/structures.js": [
+    "src/gameplay/demolition/sections.js",
     "src/world/map/layout.js",
     "src/world/vegetation/foliage-trees.js"
   ],
@@ -1064,6 +1086,7 @@
     "src/actors/wardrobe/character-editor.js",
     "src/actors/wardrobe/character-look.js",
     "src/gameplay/dormitory/dorm.js",
+    "src/gameplay/interaction/campus-rules.js",
     "src/gameplay/interaction/kitchen-garden.js",
     "src/gameplay/photography/album.js",
     "src/gameplay/shopping/commerce.js",

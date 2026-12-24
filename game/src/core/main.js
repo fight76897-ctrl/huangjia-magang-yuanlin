@@ -78,7 +78,7 @@ import {createInteractions} from '../gameplay/social/interactions.js'
 import {createChat} from '../gameplay/social/chat.js'
 import {createWeapons} from '../gameplay/weapons/weapons.js'
 import {detentionScene} from '../presentation/camera/detention-scene.js'
-import {campusRules,secretSequence} from '../gameplay/interaction/campus-rules.js'
+import {campusRules,secretSequence,specialSequence} from '../gameplay/interaction/campus-rules.js'
 import {kitchenGarden} from '../gameplay/interaction/kitchen-garden.js'
 import {missions} from '../gameplay/missions/missions.js'
 import {races} from '../gameplay/missions/race.js'
@@ -87,6 +87,8 @@ import {createVoice} from '../gameplay/multiplayer/voice.js'
 import {DEFAULT_ICE} from '../gameplay/multiplayer/webrtc-room.js'
 import {createParty} from '../gameplay/party/party.js'
 import {demolition} from '../gameplay/demolition/session.js'
+import {mountArsenal,soundForRound} from '../gameplay/demolition/arsenal.js'
+import {bystanders} from '../gameplay/demolition/bystanders.js'
 import {rideKind,isCar} from '../gameplay/multiplayer/seats.js'
 
 const canvas=document.querySelector('#scene'),load=document.querySelector('#load')
@@ -317,7 +319,9 @@ async function boot(){
   function finish(){
     if(!session)return
     contestAsk.remove()
+    const simulation=session.simulation
     session.dispose();session=null;state.pet=null;state.activity=null
+    if(simulation)resize()
     if('quiet' in restore)state.quiet=restore.quiet
     // A friend whose shift ended during the match has gone home meanwhile.
     if(restore.inviter&&restore.inviter.stop!==null)restore.inviter.root.visible=true
@@ -532,7 +536,9 @@ async function boot(){
     renderer.shadowMap.enabled=state.quality!==0
     camera.far=[200,265,330,510][state.quality];camera.updateProjectionMatrix()
     const pixelLimit=small?[.9,1.1,1.35,1.6]:[1,1.36,1.65,2.25]
-    renderer.setPixelRatio(Math.min(devicePixelRatio,pixelLimit[state.quality],Math.sqrt([820000,1500000,2400000,4600000][state.quality]/(innerWidth*innerHeight))))
+    const pixels=[820000,1500000,2400000,4600000][state.quality]
+    const budget=session?.simulation&&state.autoQuality?Math.min(pixels,small?720000:1700000):pixels
+    renderer.setPixelRatio(Math.min(devicePixelRatio,pixelLimit[state.quality],Math.sqrt(budget/(innerWidth*innerHeight))))
     renderer.setSize(innerWidth,innerHeight,false)
   }
   function clear(){
@@ -750,7 +756,12 @@ async function boot(){
     capture,summonTank,fire,startDemolition(){
       if(mp?.active)return '请先退出联机房间。'
       if(!partyReady()||quests?.current||state.inside||state.mode!=='walk'||state.swim||state.boat||state.air||state.lookout||state.deck||state.seat||state.rest||state.ride)return '请先结束当前活动，回到室外空地步行。'
-      partyLaunch(kit=>demolition(kit,{trees,pursuit,small,actors}))
+      const running=partyLaunch(kit=>{
+        const sound=soundForRound(ui.audio,state)
+        const cast=bystanders({scene,world,state,small})
+        return mountArsenal(demolition({...kit,sound,bystanders:cast},{trees,pursuit,small,actors}),sound)
+      })
+      if(running){running.simulation=true;resize()}
     },takeSeat(site,room,id){
       if(state.curfew&&closedLibrary(site,state.hour)){ui.closed();return false}
       if((state.inside?.site!==site||state.inside.room!==room)&&enter(site,room)===false)return false
@@ -897,6 +908,14 @@ async function boot(){
   const lag=vec()
   const sequence=secretSequence(()=>{if(!state.paused&&!state.activity&&!state.aerial&&!lens.active&&!state.wheelOpen)ui.shortcut('snap')},summonTank)
   addEventListener('blur',sequence.reset)
+  const special=specialSequence(()=>{quests.phone.close();ui.specialWarning()})
+  addEventListener('blur',special.reset)
+  addEventListener('pointerdown',special.reset,true)
+  addEventListener('keydown',e=>{
+    if(e.repeat)return
+    if(!state.phoneOpen||e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.target.closest?.('input,textarea,select,[contenteditable]'))return special.reset()
+    if(special.press(e.code,e.timeStamp)){e.preventDefault();e.stopImmediatePropagation()}
+  },true)
   openStop(firstStop)
   addEventListener('hashchange',()=>openStop(location.hash.slice(1)))
   addEventListener('resize',resize);addEventListener('blur',clear)
@@ -940,7 +959,10 @@ async function boot(){
     if(!state.paused&&!e.repeat&&quests.current?.fps&&quests.key(e.code)){e.preventDefault();return}
     if(!state.paused&&!e.repeat&&!lens.active&&sequence.press(e.code)){e.preventDefault();return}
     if(!state.paused&&!lens.active&&social.key(e.code,e.repeat)){e.preventDefault();return}
-    if(!state.paused&&!e.repeat&&!lens.active&&quests.key(e.code)){e.preventDefault();return}
+    if(!state.paused&&!e.repeat&&!lens.active&&quests.key(e.code)){
+      if(e.code==='KeyU'&&state.phoneOpen)special.start(e.timeStamp)
+      e.preventDefault();return
+    }
     if(!state.paused&&!lens.active&&e.code==='KeyR'){if(!e.repeat)weapons.attack();return}
     // Arrows still turn the view where the player cannot walk.
     if(!state.paused&&!lens.active&&e.code==='ArrowUp'&&!state.ride&&!cradled()){e.preventDefault();if(!e.repeat)quests.key('KeyU');return}
