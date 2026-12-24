@@ -80,8 +80,15 @@ try{
       }
       return [pos(at('Head')).y-pos(bar).y,Number(document.querySelector('.ex-count b').textContent)]
     }
-    window.repeat=()=>{
-      for(let i=0;i<25;i++){session.press();session.update(t+=1,1);session.release();session.update(t+=1,1)}
+    // Wait for the swing to come through the middle, as a player would.
+    window.middle=()=>{for(let i=0;i<300&&!session.inZone;i++)session.update(t+=1/60,1/60);return session.inZone}
+    // Pull from the hang, let go just over the bar and lower all the way.
+    window.repeat=(times,clean)=>{
+      const run=seconds=>{for(let k=0;k<seconds*60;k++)session.update(t+=1/60,1/60)}
+      for(let i=0;i<times;i++){
+        if(clean)middle();else for(let j=0;j<300&&session.inZone;j++)run(1/60)
+        session.press();run(clean?.6:1);session.release();run(.7)
+      }
       return Number(document.querySelector('.ex-count b').textContent)
     }
     window.cleanup=()=>{
@@ -100,6 +107,7 @@ try{
     const before=PNG.sync.read(await page.screenshot())
     // A short tap gets nowhere; holding the button or Space pulls all the way up.
     await page.locator('.ex-pull').tap();assert.equal((await step(1))[1],0)
+    assert.ok(await page.evaluate(()=>middle()))
     await page.keyboard.down('Space')
     const top=await step(.8);assert.ok(top[0]>.13&&top[1]===0)
     assert.deepEqual(await page.evaluate(()=>step(.5,true)),top)
@@ -110,13 +118,24 @@ try{
     }
     assert.ok(changed>width*height*.003,'Static exercise scene')
     await page.keyboard.up('Space');assert.equal((await step(1))[1],1)
+    assert.ok(await page.evaluate(()=>middle()))
     const box=await page.locator('.ex-pull').boundingBox()
     await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down()
     // The grip gives out if the top is held too long.
     assert.equal((await step(3.4))[1],1)
     assert.equal(await page.locator('.ex-pull span').innerText(),'手滑了')
     assert.equal((await step(1))[1],2);await page.mouse.up()
-    assert.equal(await page.evaluate(()=>repeat()),27)
+    // Pulling through the middle of the swing lasts the whole round.
+    assert.equal(await page.evaluate(()=>repeat(4,true)),6)
+    await step(45)
+    assert.match(await page.locator('.ex-note').innerText(),/时间到 · 6 次/)
+    assert.equal(await page.locator('.ex-pull span').innerText(),'再来一次')
+    // Heaving against the swing runs out of stamina first.
+    await page.locator('.ex-pull').tap();assert.equal((await step(0))[1],0)
+    const hauled=await page.evaluate(()=>repeat(20,false))
+    assert.ok(hauled>4&&hauled<12,'stamina '+hauled)
+    assert.match(await page.locator('.ex-note').innerText(),/力竭了/)
+    await page.locator('.ex-pull').tap();assert.equal((await step(0))[1],0)
     await page.keyboard.down('Space');await step(.45);await page.locator('.ex-exit').tap();await page.keyboard.up('Space')
     assert.deepEqual(await page.evaluate(()=>cleanup()),[++runs,false,false,[2,0,4],.4,[1,2,3],54,false,true])
   }
