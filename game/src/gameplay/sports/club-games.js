@@ -23,7 +23,7 @@ export const clubActivities=[
     npcId:'huang-zixuan',npcName:'黄子轩',invite:'今天不绕圈了。六个点标，我藏在校园里了，只给指北针和一句提示。欧阳和小邱也报了名，来不来？'},
   {kind:'clubDragon',title:'龙舟队竞渡',venue:'景湖',site:null,room:null,goal:'听鼓手号令，左右桨协力冲线',
     npcId:'a-ze',npcName:'阿泽',invite:'岸边还有一件救生衣，船上还差一位桨手。上船跟大伙儿划一程吗？'},
-  {kind:'clubSwim',title:'景湖游泳赛',venue:'景湖',site:null,room:null,goal:'左右交替划水，及时换气，抢先游完 40 米',
+  {kind:'clubSwim',title:'景湖游泳赛',venue:'景湖',site:null,room:null,goal:'看节奏条左右交替划水，气快没了就换气，抢先游完 40 米',
     npcId:'a-ze',npcName:'阿泽',invite:'今天的赛道从这儿到红浮标，正好四十米。咱俩各占一条泳道，比一场？'},
   {kind:'clubTennis',title:'网球对抗',venue:'网球场',site:null,room:null,goal:'先发球，再把对手调动到两侧，先赢两局',open:true,
     npcId:'cheng-yifan',npcName:'程亦凡',look:{female:false,hair:2,layer:4,lower:2,access:8,shoe:2,tint:0xf1ede0,design:4,accent:0x2f6a72},invite:'风停了，正好打一盘。先赢两局的请喝冻柠茶，来不来？'}

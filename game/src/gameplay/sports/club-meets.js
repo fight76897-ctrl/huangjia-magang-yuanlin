@@ -161,38 +161,47 @@ export function lakeSwim({hero,scene,camera,chime}){
   const swimmers=[hero,rival]
   const outfit=hero.root.getObjectByName('Portrait').userData,bag=outfit.bag
   for(const swimmer of swimmers)swimmer.root.getObjectByName('Portrait').userData.bag=4
-  let distance,time,breath,velocity,strokes,side,cooldown,phase,cue,delay,queued
+  // Freestyle has a rhythm: the next arm catches water a moment after the last.
+  const beat=[.52,.74],cycle=1.1,pace=1.45
+  let distance,time,breath,velocity,strokes,side,cooldown,phase,cue,delay,queued,since
   function reset(){
-    distance=time=velocity=strokes=cooldown=phase=delay=0;breath=100;side=-1;cue='';queued=undefined
+    distance=time=velocity=strokes=cooldown=phase=delay=0;breath=100;side=-1;cue='';queued=since=undefined
   }
   function press(dir){
     // A press just before the arm is ready is taken as soon as it is.
-    if(cooldown>0){if(cooldown<=.2)queued=dir;return}
+    if(cooldown>0){if(cooldown<=.1)queued=dir;return}
     queued=undefined
-    if(!dir){breath=Math.min(100,breath+58);velocity*=.72;cooldown=.48;cue='换气';delay=.34;return}
-    if(dir!==side||breath<9){cue=breath<9?'需要换气':'换另一侧';delay=.24;return}
-    strokes++;side=-side;breath-=9;velocity=Math.min(2.7,velocity+1.22);cooldown=.29
-    chime(240+strokes%2*60,.095,.036,130)
+    if(!dir){breath=Math.min(100,breath+55);velocity*=.75;cooldown=.42;cue='换气';delay=.34;since=undefined;return}
+    if(dir!==side){velocity*=.85;cue='换另一侧';delay=.3;return}
+    if(breath<8){cue='憋不住了，先换气';delay=.5;return}
+    const gap=since??(beat[0]+beat[1])/2
+    const [gain,label]=gap<beat[0]-.12?[.25,'太急，打水花']:gap<beat[0]?[.85,'稍早']:gap<=beat[1]?[1.22,'划水到位']
+      :gap<=.95?[.85,'稍晚']:[1,'接上了']
+    strokes++;side=-side;since=0;breath=Math.max(0,breath-8);velocity=Math.min(2.7,velocity+gain)
+    cooldown=.2;cue=label;delay=.3
+    chime(240+strokes%2*60,.095,.036,gain>1?130:80)
   }
   function update(t,dt){
     time+=dt;cooldown=Math.max(0,cooldown-dt);delay-=dt
+    if(since!==undefined)since+=dt
     if(!cooldown&&queued!==undefined)press(queued)
     velocity=damp(velocity,.21,1.13,dt);distance=Math.min(40,distance+dt*velocity);phase+=dt*(.56+velocity*1.06)
-    const other=Math.min(40,time*1.32)
+    const other=Math.min(40,time*pace)
     swimmers.forEach((p,i)=>{
       p.root.position.set(start+(i?other:distance),y-swimRootDepth+.018*Math.sin(t*2.5),z+i*3.7)
       p.root.rotation.y=-Math.PI/2
-      p.animate(t,i?time*1.96:phase,i?1.32:velocity,false,0,false,false,false,null,{swim:true})
+      p.animate(t,i?time*(pace*1.48):phase,i?pace:velocity,false,0,false,false,false,null,{swim:true})
     })
     const narrow=camera.aspect<.8
     camera.fov=narrow?65:52;camera.updateProjectionMatrix()
     camera.position.set(start+distance-(narrow?8:4.6),y+(narrow?3.5:2.1),z+(narrow?1.85:-1.75))
     camera.lookAt(start+distance+1.5,y-.07,z+(narrow?1.85:1.2))
-    if(distance>=40||other>=40)return finish(distance>=40&&time<40/1.32,Math.round(distance*2+Math.max(0,40-time)),
+    if(distance>=40||other>=40)return finish(distance>=40&&time<40/pace,Math.round(distance*2+Math.max(0,40-time)),
       `${distance.toFixed(1)} 米 · ${time.toFixed(1)} 秒 · ${strokes} 次划水`)
-    return {phase:'swim',score:`${distance.toFixed(1)} / 40 米`,stat:`对手 ${other.toFixed(1)} 米`,
-      cue:delay>0?cue:`气息 ${breath}% · ${breath<18?'换气':side<0?'左划':'右划'}`,buttons:['左划','换气','右划'],
-      focus:breath<18?0:side,meter:breath/100,zone:[.18,1]}
+    const low=breath<18
+    return {phase:'swim',score:`${distance.toFixed(1)} / 40 米`,stat:`对手 ${other.toFixed(1)} 米 · 气息 ${Math.round(breath)}%`,
+      cue:delay>0?cue:low?'气不够了，换气！':side<0?'光标进绿区划左手':'光标进绿区划右手',buttons:['左划','换气','右划'],
+      focus:low?0:side,meter:Math.min(1,(since??(beat[0]+beat[1])/2)/cycle),zone:[beat[0]/cycle,beat[1]/cycle]}
   }
   return {reset,press,update,dispose(){
     if(bag===undefined)delete outfit.bag

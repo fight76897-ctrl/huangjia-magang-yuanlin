@@ -213,7 +213,7 @@ async function run(touch){
             else if(Math.abs(meter-center)<.02)dir=0
             break
           case 'receive':if(Math.abs(meter-center)<.024&&input!==null)dir=input;break
-          case 'swim':dir=input;break
+          case 'swim':if(input===0||Math.abs(meter-center)<.05)dir=input;break
           case 'trail':if(input!==null)dir=input;else if(cue.includes('直行')&&time-last>1)dir=0;break
         }
         if(dir!==null){
