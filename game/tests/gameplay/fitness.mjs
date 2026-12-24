@@ -49,7 +49,7 @@ try{
     }
   })
   const step=dt=>page.evaluate(dt=>step(dt),dt)
-  const hit=()=>page.evaluate(()=>session.press())
+  const hit=()=>page.evaluate(()=>session.press()),letGo=()=>page.evaluate(()=>session.release())
   const action=page.locator('.fit-action'),stats=page.locator('.fit-stats')
   async function shot(){
     const png=PNG.sync.read(await page.screenshot())
@@ -64,25 +64,29 @@ try{
   let runs=0
   for(const [width,height] of [[1200,760],[390,844],[667,375]]){
     await page.setViewportSize({width,height})
+    // The resize event clears the canvas; let it run before drawing.
+    await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
     await page.evaluate(()=>start())
     const low=await step(3.36),before=await shot()
-    await hit();assert.match(await stats.innerText(),/0 \/ 5/)
+    // A tap is not a curl.
+    await hit();await letGo();assert.match(await stats.innerText(),/0 \/ 5/)
     await step(.84)
-    if(width<800)await action.tap();else await action.click()
-    await hit();assert.match(await stats.innerText(),/1 \/ 5/)
-    assert(await step(.46)>low+.41)
+    // Hold the button under the pointer until the weight is at the top.
+    const box=await action.boundingBox(),period=set=>1.15-.1*set
+    await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down()
+    assert(await step(period(1)*.81)>low+.41)
     const after=await shot()
     assert(after.filter((color,i)=>color!==before[i]).length>after.length*.005)
+    await page.mouse.up();assert.match(await stats.innerText(),/1 \/ 5/)
     await step(1.22)
     for(let set=1;set<=3;set++){
-      const period=1.8-.12*set
-      if(set>1){await hit();await step(period/2)}
-      for(let rep=set===1?1:0;rep<5;rep++){await hit();await step(period)}
+      if(set>1){await hit();await letGo();await step(.3)}
+      for(let rep=set===1?1:0;rep<5;rep++){await hit();await step(period(set)*.81);await letGo();await step(.6)}
       assert.equal(await action.innerText(),set===3?'再练一次':'下一组')
     }
     assert.match(await stats.innerText(),/1500 分/)
     await action.tap();assert.match(await stats.innerText(),/0 \/ 5/)
-    await step(.67);await hit();assert.match(await stats.innerText(),/60 分/)
+    await step(.67);await hit();await step(period(1)*.72);await letGo();assert.match(await stats.innerText(),/60 分/)
     await page.locator('.fit-exit').tap()
     assert.deepEqual(await page.evaluate(()=>clean()),[++runs,false,false,false,false,true,54])
   }

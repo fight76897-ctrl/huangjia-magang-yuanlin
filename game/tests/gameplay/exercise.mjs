@@ -80,7 +80,7 @@ try{
       return [pos(at('Head')).y-pos(bar).y,Number(document.querySelector('.ex-count b').textContent)]
     }
     window.repeat=()=>{
-      for(let i=0;i<25;i++){session.press();session.update(t+=2,2)}
+      for(let i=0;i<25;i++){session.press();session.update(t+=1,1);session.release();session.update(t+=1,1)}
       return Number(document.querySelector('.ex-count b').textContent)
     }
     window.cleanup=()=>{
@@ -97,8 +97,10 @@ try{
     await page.setViewportSize({width,height});await page.evaluate(()=>start())
     const [hang,count]=await step(0);assert.ok(hang<-.3&&count===0)
     const before=PNG.sync.read(await page.screenshot())
-    await page.locator('.ex-pull').tap();await step(.3);await page.keyboard.press('Space')
-    const top=await step(.5);assert.ok(top[0]>.13&&top[1]===0)
+    // A short tap gets nowhere; holding the button or Space pulls all the way up.
+    await page.locator('.ex-pull').tap();assert.equal((await step(1))[1],0)
+    await page.keyboard.down('Space')
+    const top=await step(.8);assert.ok(top[0]>.13&&top[1]===0)
     assert.deepEqual(await page.evaluate(()=>step(.5,true)),top)
     const after=PNG.sync.read(await page.screenshot())
     let changed=0
@@ -106,10 +108,15 @@ try{
       if(before.data.readUInt32BE(4*i)!==after.data.readUInt32BE(4*i))changed++
     }
     assert.ok(changed>width*height*.003,'Static exercise scene')
-    assert.equal((await step(1.16))[1],1)
-    await page.keyboard.press('Space');assert.equal((await step(2))[1],2)
+    await page.keyboard.up('Space');assert.equal((await step(1))[1],1)
+    const box=await page.locator('.ex-pull').boundingBox()
+    await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down()
+    // The grip gives out if the top is held too long.
+    assert.equal((await step(3.4))[1],1)
+    assert.equal(await page.locator('.ex-pull span').innerText(),'手滑了')
+    assert.equal((await step(1))[1],2);await page.mouse.up()
     assert.equal(await page.evaluate(()=>repeat()),27)
-    await page.locator('.ex-pull').tap();await step(.45);await page.locator('.ex-exit').tap()
+    await page.keyboard.down('Space');await step(.45);await page.locator('.ex-exit').tap();await page.keyboard.up('Space')
     assert.deepEqual(await page.evaluate(()=>cleanup()),[++runs,false,false,[2,0,4],.4,[1,2,3],54,false,true])
   }
   assert.deepEqual(errors,[])

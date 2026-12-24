@@ -5,6 +5,7 @@ import {dancer} from './dance-session.js'
 import {rhythmBoard} from './rhythm-board.js'
 import {makeChart,createPlay,wanted,beatAt} from './rhythm.js'
 import {dragonCourse} from './outdoor-sports.js'
+import {noteLane} from './note-lane.js'
 
 const {clamp,damp,smoothstep}=T.MathUtils
 const tau=Math.PI*2
@@ -16,7 +17,9 @@ function countMusic(sequence,tempo,windowSize,chime){
   const times=[tempo[0]*3]
   for(let i=0;i<sequence.length;i++)times.push(times[i]+tempo[Math.floor(i/4)])
   let elapsed=0,next=0,heard=-1,hits=0,combo=0,best=0,perfect=0,last=-1,feedback='',accent=-1
+  const notes=sequence.map((dir,i)=>({id:i,at:times[i],text:['左','齐','右'][dir+1],tone:['left','','right'][dir+1],state:''}))
   function mark(hit,exact,label){
+    notes[next].state=hit?'hit':'miss'
     if(hit){hits++;combo++;best=Math.max(best,combo);accent=elapsed;if(exact)perfect++}
     else combo=0
     last=elapsed;feedback=label;next++
@@ -39,11 +42,12 @@ function countMusic(sequence,tempo,windowSize,chime){
     if(Math.floor(phase)!==heard){
       heard=Math.floor(phase);chime(heard%4?220:147,.14,.08,66)
     }
-    const focus=sequence[next],meter=.5+(elapsed-times[next])/(interval*1.5),half=windowSize/(interval*1.5)
-    return {phase,elapsed,hits,perfect,best,combo,next,focus,meter,zone:[.5-half,.5+half],
+    const focus=sequence[next]
+    return {phase,elapsed,hits,perfect,best,combo,next,focus,
       feedback:elapsed-last<.25?feedback:'',accent:Math.max(0,1-(elapsed-accent)/.28),done:elapsed>=times.at(-1)}
   }
-  return {press,advance}
+  // `due` is how long until the next call, negative once it is late.
+  return {press,advance,notes,get elapsed(){return elapsed},get due(){return times[next]-elapsed}}
 }
 
 // The two dance events play like the dance room: arrows, then the beat key.
@@ -98,15 +102,19 @@ export function danceMeet({kind,hero,host,camera,chime,deck,activity:{npcName}})
     return {phase:'dance',board:true,score:battle?`${stats.score} : ${other}`:`合拍 ${stats.hits} / ${chart.rounds.length}`,
       stat:`${battle?`第 ${section} 段`:loop<8?npcName+'领舞':'你领舞'} · 连击 ${stats.combo}`,cue:'',buttons:[]}
   }
-  return {reset,stage,press(){},update,get board(){return board},get chart(){return chart},get elapsed(){return elapsed},
+  return {reset,stage,press(){},update,guard:900,get board(){return board},get chart(){return chart},get elapsed(){return elapsed},
     dispose(){stage(false);pair.forEach(p=>p.reset())}}
 }
 
-export function dragonMeet({scene,hero,camera,chime}){
+export function dragonMeet({scene,hero,camera,chime,deck}){
   const course=dragonCourse(scene,hero,camera)
-  let music,distance,lastHits
+  let music,distance,lastHits,lane
+  function stage(on){
+    if(!on){lane?.dispose();lane=undefined;return}
+    lane??=noteLane(deck,{before:deck.querySelector('.cg-actions')})
+  }
   function reset(round){
-    distance=lastHits=0
+    stage(false);distance=lastHits=0
     const calls=[-1,1,-1,1,-1,-1,1,0,1,-1,1,0,-1,1,-1,1,0,0,-1,0]
     music=countMusic(calls.map(v=>round%2?-v:v),[.8,.76,.72,.65,.59],.18,chime)
   }
@@ -117,12 +125,14 @@ export function dragonMeet({scene,hero,camera,chime}){
     distance=Math.min(41,1.42*phase+lastHits*.91)
     camera.fov=clamp(48+(.8-camera.aspect)*18,48,68);camera.updateProjectionMatrix()
     course.draw(t,distance/41,phase*tau)
+    lane?.draw(s.elapsed,music.notes)
     if(s.done)return finish(distance>=41,s.hits*4+s.perfect,`${distance.toFixed(1)} 米 · 合桨 ${s.hits} / 20 · 最长连击 ${s.best}`)
     const call=['左舷','齐桨','右舷'][s.focus+1]||'收桨'
     return {...s,phase:'rowing',score:`${distance.toFixed(1)} / 41 米`,stat:`合桨 ${s.hits} · ${phase>=16?'冲刺':'鼓手领拍'}`,
       cue:s.feedback||`鼓手 · ${call}`,buttons:['左舷','齐桨','右舷']}
   }
-  return {reset,press:dir=>music.press(dir),update,dispose:course.dispose}
+  return {reset,stage,press:dir=>music.press(dir),update,get due(){return music.due},
+    dispose(){stage(false);course.dispose()}}
 }
 
 // Only event props are owned by the meet. The students share the game's
@@ -151,12 +161,14 @@ export function lakeSwim({hero,scene,camera,chime}){
   const swimmers=[hero,rival]
   const outfit=hero.root.getObjectByName('Portrait').userData,bag=outfit.bag
   for(const swimmer of swimmers)swimmer.root.getObjectByName('Portrait').userData.bag=4
-  let distance,time,breath,velocity,strokes,side,cooldown,phase,cue,delay
+  let distance,time,breath,velocity,strokes,side,cooldown,phase,cue,delay,queued
   function reset(){
-    distance=time=velocity=strokes=cooldown=phase=delay=0;breath=100;side=-1;cue=''
+    distance=time=velocity=strokes=cooldown=phase=delay=0;breath=100;side=-1;cue='';queued=undefined
   }
   function press(dir){
-    if(cooldown>0)return
+    // A press just before the arm is ready is taken as soon as it is.
+    if(cooldown>0){if(cooldown<=.2)queued=dir;return}
+    queued=undefined
     if(!dir){breath=Math.min(100,breath+58);velocity*=.72;cooldown=.48;cue='换气';delay=.34;return}
     if(dir!==side||breath<9){cue=breath<9?'需要换气':'换另一侧';delay=.24;return}
     strokes++;side=-side;breath-=9;velocity=Math.min(2.7,velocity+1.22);cooldown=.29
@@ -164,6 +176,7 @@ export function lakeSwim({hero,scene,camera,chime}){
   }
   function update(t,dt){
     time+=dt;cooldown=Math.max(0,cooldown-dt);delay-=dt
+    if(!cooldown&&queued!==undefined)press(queued)
     velocity=damp(velocity,.21,1.13,dt);distance=Math.min(40,distance+dt*velocity);phase+=dt*(.56+velocity*1.06)
     const other=Math.min(40,time*1.32)
     swimmers.forEach((p,i)=>{
@@ -179,7 +192,7 @@ export function lakeSwim({hero,scene,camera,chime}){
       `${distance.toFixed(1)} 米 · ${time.toFixed(1)} 秒 · ${strokes} 次划水`)
     return {phase:'swim',score:`${distance.toFixed(1)} / 40 米`,stat:`对手 ${other.toFixed(1)} 米`,
       cue:delay>0?cue:`气息 ${breath}% · ${breath<18?'换气':side<0?'左划':'右划'}`,buttons:['左划','换气','右划'],
-      focus:cooldown>0?undefined:breath<18?0:side,meter:breath/100,zone:[.18,1]}
+      focus:breath<18?0:side,meter:breath/100,zone:[.18,1]}
   }
   return {reset,press,update,dispose(){
     if(bag===undefined)delete outfit.bag

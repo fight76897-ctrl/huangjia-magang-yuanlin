@@ -679,6 +679,7 @@
     "src/actors/avatar/avatar-student.js",
     "src/gameplay/sports/basketball.css",
     "src/shared/utils/basketball.js",
+    "src/shared/utils/hold.js",
     "src/vehicles/bicycle/cycling.js"
   ],
   "src/gameplay/sports/club-games.css": [],
@@ -693,6 +694,7 @@
   "src/gameplay/sports/club-meets.js": [
     "src/actors/player/people.js",
     "src/gameplay/sports/dance-session.js",
+    "src/gameplay/sports/note-lane.js",
     "src/gameplay/sports/outdoor-sports.js",
     "src/gameplay/sports/rhythm-board.js",
     "src/gameplay/sports/rhythm.js",
@@ -739,16 +741,23 @@
   "src/gameplay/sports/exercise.js": [
     "src/actors/avatar/avatar-student.js",
     "src/gameplay/sports/exercise.css",
+    "src/shared/utils/hold.js",
     "src/world/map/layout.js"
   ],
   "src/gameplay/sports/fitness.css": [],
   "src/gameplay/sports/fitness.js": [
-    "src/gameplay/sports/fitness.css"
+    "src/gameplay/sports/fitness.css",
+    "src/shared/utils/hold.js"
+  ],
+  "src/gameplay/sports/note-lane.css": [],
+  "src/gameplay/sports/note-lane.js": [
+    "src/gameplay/sports/note-lane.css"
   ],
   "src/gameplay/sports/outdoor-sports.css": [],
   "src/gameplay/sports/outdoor-sports.js": [
     "src/actors/avatar/avatar-student.js",
     "src/actors/player/people.js",
+    "src/gameplay/sports/note-lane.js",
     "src/gameplay/sports/outdoor-sports.css",
     "src/shared/utils/draw.js",
     "src/vehicles/bicycle/cycling.js",
@@ -956,6 +965,7 @@
   "src/shared/utils/basketball.js": [],
   "src/shared/utils/chinese-canvas.js": [],
   "src/shared/utils/draw.js": [],
+  "src/shared/utils/hold.js": [],
   "src/shared/utils/placement.js": [
     "src/world/map/layout.js"
   ],

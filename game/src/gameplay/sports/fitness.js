@@ -1,8 +1,11 @@
 import * as T from 'three'
 import {createElement,Dumbbell,LogOut,RotateCcw,Play} from 'lucide'
+import {holdable} from '../../shared/utils/hold.js'
 import './fitness.css'
 
-const sets=3,reps=5,liftTime=1.08
+// Hold to curl, let go at the top. Each set the arm comes up a little faster.
+const sets=3,reps=5,lowerTime=.5
+const riseTime=set=>1.15-.1*set,clean=[.68,.93],bull=[.76,.86]
 const {smoothstep}=T.MathUtils
 
 function weights(hero){
@@ -61,7 +64,7 @@ export function fitnessSession({state,hero,camera,finish,chime}){
   const {root}=hero,visible=root.visible,fov=camera.fov
   const dumbbells=weights(hero)
   root.visible=true;root.position.set(0,.018,3.5);root.rotation.y=Math.PI-.52
-  let set=1,count=0,score=0,perfect=0,phase=0,elapsed=0,lastTime=0
+  let set=1,count=0,score=0,perfect=0,fill=0,from=0,elapsed=0,lastTime=0
   let mode='ready',disposed=false
 
   function frame(){
@@ -80,10 +83,10 @@ export function fitnessSession({state,hero,camera,finish,chime}){
     find('strong').textContent=`${score} 分`
   }
   function startSet(){
-    mode='ready';count=phase=elapsed=0
+    mode='ready';count=fill=from=elapsed=0
     meter.hidden=false;pointer.style.left='0%'
-    feedback.textContent='瞄准绿色区域'
-    action.replaceChildren(createElement(Dumbbell),'弯举')
+    feedback.textContent='按住举起，到绿区松手'
+    action.replaceChildren(createElement(Dumbbell),'按住弯举')
     stats()
   }
   function endSet(){
@@ -101,41 +104,53 @@ export function fitnessSession({state,hero,camera,finish,chime}){
       startSet();return
     }
     if(mode!=='ready')return
-    const error=phase%1-.5
-    elapsed=0
-    if(Math.abs(error)>.15){
-      mode='miss';feedback.textContent=error<0?'太早了':'太晚了'
-      chime?.(220,.11,.05,120);return
+    mode='lift';elapsed=fill=0
+    feedback.textContent='稳住……';action.replaceChildren(createElement(Dumbbell),'松手')
+  }
+  // The weight goes back down from wherever it got to.
+  function lower(good){
+    mode=good?'lower':'miss';from=fill;elapsed=0
+    action.replaceChildren(createElement(Dumbbell),'按住弯举')
+  }
+  function release(){
+    if(mode!=='lift')return
+    if(fill<clean[0]||fill>clean[1]){
+      feedback.textContent=fill<clean[0]?'没举到顶':'甩过头了'
+      chime?.(220,.11,.05,120);return lower(false)
     }
-    const bullseye=Math.abs(error)<=.06
-    mode='lift';count++;score+=bullseye?100:60
+    const bullseye=fill>=bull[0]&&fill<=bull[1]
+    count++;score+=bullseye?100:60
     if(bullseye)perfect++
     feedback.textContent=bullseye?'完美 +100':'不错 +60'
-    stats();chime?.(bullseye?880:550,.16,.085)
+    lower(true);stats();chime?.(bullseye?880:550,.16,.085)
   }
   function update(t,dt){
     if(disposed||state.paused)return
     lastTime=t;elapsed+=dt
-    if(mode!=='rest'&&mode!=='done'){
-      phase=(phase+dt/(1.8-.12*set))%2
-      pointer.style.left=`${(1-Math.abs(1-phase))*100}%`
-      if((mode==='lift'&&elapsed>=liftTime)||(mode==='miss'&&elapsed>=.4)){
-        if(count===reps)endSet()
-        else {mode='ready';feedback.textContent='瞄准绿色区域'}
-      }
+    if(mode==='lift'){
+      fill=elapsed/riseTime(set)
+      if(fill>=1.2){fill=1;feedback.textContent='手酸了，放下重来';chime?.(220,.11,.05,120);lower(false)}
+    }else if((mode==='lower'||mode==='miss')&&elapsed>=lowerTime){
+      fill=0
+      if(count===reps)endSet()
+      else {mode='ready';feedback.textContent='按住举起，到绿区松手'}
     }
-    const bend=mode==='lift'?smoothstep(elapsed,0,.42)*(1-smoothstep(elapsed,.54,liftTime)):0
-    dumbbells.pose(t,bend)
+    const height=mode==='lift'?fill:mode==='lower'||mode==='miss'?from*(1-smoothstep(elapsed,0,lowerTime)):0
+    pointer.style.left=Math.min(1,height)*100+'%'
+    // The arm is fully curled when the pointer reaches the green; past it, it shakes.
+    const shake=mode==='lift'&&fill>clean[1]?.04*Math.sin(t*60):0
+    dumbbells.pose(t,smoothstep(Math.min(1,height/.8),0,1)+shake)
   }
   function dispose(){
     if(disposed)return
     disposed=true
-    window.removeEventListener('resize',frame)
+    window.removeEventListener('resize',frame);unhold()
     game.remove();dumbbells.dispose();hero.animate(lastTime,0,0,false,0)
     root.visible=visible;camera.fov=fov;camera.updateProjectionMatrix()
   }
-  action.onclick=press;exit.onclick=()=>finish()
+  const unhold=holdable(action,press,release)
+  exit.onclick=()=>finish()
   window.addEventListener('resize',frame)
   startSet();frame();dumbbells.pose(0,0)
-  return {update,press,dispose}
+  return {update,press,release,dispose}
 }

@@ -97,7 +97,7 @@ export function createClubGames(ctx){
   function complete({score,won,summary}){
     mode='done';best=Math.max(score,best);ui.panel.removeAttribute('data-free')
     // A last beat key that lands late must not start the song over.
-    again=game.stage?performance.now()+900:0
+    again=performance.now()+(game.guard??0)
     const first=won&&wins===0
     plays++;if(won)wins++
     memory?.set(kind,score);memory?.set(kind+'Best',best)

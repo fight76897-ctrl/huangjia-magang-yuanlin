@@ -22,10 +22,15 @@
 #outdoorSport strong{font-size:20px;line-height:1.35;text-shadow:0 1px 5px #052427,0 0 10px #052427}
 #outdoorSport .os-action {height:56px;width:196px;background:#ffda83;color:#183a34;font-size:18px;border-color:#fff1b7}
 #outdoorSport .os-action:disabled{opacity:.68;cursor:default}
+#outdoorSport .os-action{touch-action:none;white-space:nowrap}
+#outdoorSport .os-feet{display:flex;justify-content:center;gap:12px;width:100%}
+#outdoorSport[data-feet] .os-action{width:50%;max-width:160px;display:flex;align-items:center;justify-content:center;gap:7px}
+#outdoorSport[data-feet] .os-action.os-next{background:#fff0c2;border-color:#fff}
+#outdoorSport .os-action kbd{font:600 11px system-ui;opacity:.7}
+@media(pointer:coarse){#outdoorSport .os-action kbd{display:none}}
 #outdoorSport .os-meter {position:relative;height:14px;width:100%;border:2px solid #ffffffcc;border-radius:7px;background:#103130d9}
 #outdoorSport .os-meter i{display:block;height:100%;background:#66e0b3;border-radius:5px}
-#outdoorSport .os-beat i{position:absolute;left:30%;width:40%;border-radius:0}
-#outdoorSport .os-beat em{position:absolute;top:50%;width:6px;height:26px;translate:-50% -50%;background:#ffdb84;box-shadow:0 0 0 2px #173937;border-radius:3px}
+#outdoorSport .note-lane[hidden]{display:none}
 @media(hover:hover){
   #outdoorSport .os-action:hover{background:#ffebbb}
   #outdoorSport .os-exit:hover{background:#126251}
@@ -33,5 +38,8 @@
 @media(max-height:510px){
   #outdoorSport .os-controls{left:auto;right:var(--pad);translate:none;width:min(215px,40%);gap:8px}
   #outdoorSport .os-action{height:46px;width:100%}
+  #outdoorSport[data-feet] .os-action{padding:0 6px}
+  #outdoorSport .os-action kbd{display:none}
+  #outdoorSport .os-feet{gap:8px}
   #outdoorSport strong{font-size:16px}
 }

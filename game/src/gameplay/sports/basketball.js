@@ -3,6 +3,7 @@ import {createElement,X,Trophy,RotateCcw,Check} from 'lucide'
 import {basketball,basketballRadius as radius} from '../../shared/utils/basketball.js'
 import {solveLeg,soleOffset} from '../../vehicles/bicycle/cycling.js'
 import {upper,fore} from '../../actors/avatar/avatar-student.js'
+import {holdable} from '../../shared/utils/hold.js'
 import './basketball.css'
 
 const {clamp,smoothstep,lerp}=T.MathUtils
@@ -123,7 +124,7 @@ function controls(){
       <div class="ft-info"><div><b role="status"></b><span></span></div>
         <div class="ft-track"><i></i><em></em></div>
       </div>
-      <button type="button" class="ft-action">投篮</button>
+      <button type="button" class="ft-action">按住投篮</button>
     </div>`
   const find=s=>panel.querySelector(s),exit=find('.ft-exit'),action=find('.ft-action')
   exit.append(icon(X));find('.ft-best').append(icon(Trophy))
@@ -150,14 +151,15 @@ export function basketballSession({state,hero,camera,finish,chime=()=>{},kind}){
     const angle=low?69:52+narrow*9
     if(camera.fov!==angle){camera.fov=angle;camera.updateProjectionMatrix()}
   }
+  // Power fills while the button is held, a little faster with every ball.
   function meter(){
-    power=1-Math.abs(1-(age*(.88+index*.105))%2)
+    power=Math.min(1,mode==='charge'?age*(.7+index*.07):0)
     ui.needle.style.left=power*100+'%';ui.value.textContent=Math.round(power*100)+'%'
   }
   function ready(){
     mode='ready';age=0;resultAt=Infinity;made=false
-    ui.action.disabled=false;ui.action.textContent='投篮';ui.track.hidden=false
-    ui.message.textContent=`第 ${index+1} 球 · 力度`
+    ui.action.disabled=false;ui.action.textContent='按住投篮';ui.track.hidden=false
+    ui.message.textContent=`第 ${index+1} 球 · 按住蓄力`
     ui.zone.style.left=targets[index]*100+'%'
     ui.marks[index].className='current';ui.marks[index].ariaLabel='本球'
     ball.rotation.set(.23,.47,.31);ball.visible=true
@@ -171,8 +173,14 @@ export function basketballSession({state,hero,camera,finish,chime=()=>{},kind}){
   function press(){
     if(mode==='complete')return restart()
     if(mode!=='ready')return
-    mode='shooting';age=0;error=power-targets[index]
-    ui.action.disabled=true;ui.action.textContent='出手';ui.message.textContent=`第 ${index+1} 球 · 已锁定`
+    mode='charge';age=0
+    ui.action.textContent='松手出手';ui.message.textContent=`第 ${index+1} 球 · 到绿区松手`
+  }
+  function letGo(){
+    if(mode!=='charge')return
+    // The shot goes up from the crouch already taken while charging.
+    mode='shooting';error=power-targets[index];age=Math.min(.19,age*.45)
+    ui.action.disabled=true;ui.action.textContent='出手';ui.message.textContent=`第 ${index+1} 球 · 已出手`
   }
   function result(label){
     resultAt=age;made=label!=='未中'
@@ -203,7 +211,7 @@ export function basketballSession({state,hero,camera,finish,chime=()=>{},kind}){
     if(mode==='disposed')return
     lastTime=t
     const previous=age;age+=dt
-    if(mode==='ready')meter()
+    if(mode==='ready'||mode==='charge')meter()
     if(mode==='shooting'&&previous<release&&age>=release){
       pose(t,release,ball.position);shot.launch(error)
     }
@@ -217,16 +225,17 @@ export function basketballSession({state,hero,camera,finish,chime=()=>{},kind}){
       if(made)shot.swish(age-resultAt)
       if(age-resultAt>=.96)next()
     }
-    pose(t,mode==='ready'?0:age,ball.position);frame()
+    pose(t,mode==='ready'?0:mode==='charge'?Math.min(.19,age*.45):age,ball.position);frame()
   }
   function dispose(){
     if(mode==='disposed')return
-    mode='disposed';ui.action.onclick=ui.exit.onclick=null;ui.panel.remove()
+    mode='disposed';unhold();ui.exit.onclick=null;ui.panel.remove()
     shot.swish(0);ball.removeFromParent();ball.geometry.dispose();ball.material.map.dispose();ball.material.dispose()
     root.visible=visible;root.rotation.y=yaw;hero.animate(lastTime,0,0,false,0)
     camera.position.copy(position);camera.rotation.copy(rotation);camera.fov=fov;camera.updateProjectionMatrix()
   }
-  ui.action.onclick=press;ui.exit.onclick=()=>{dispose();finish()}
+  const unhold=holdable(ui.action,press,letGo)
+  ui.exit.onclick=()=>{dispose();finish()}
   restart()
-  return {update,press,dispose}
+  return {update,press,release:letGo,dispose}
 }

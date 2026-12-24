@@ -58,7 +58,7 @@
   position: relative;
   height: 14px;
   border-radius: 4px;
-  background: linear-gradient(to right, #466662 35%, #39b886 35% 44%, #b3ffaf 44% 56%, #39b886 56% 65%, #466662 65%);
+  background: linear-gradient(to right, #466662 68%, #39b886 68% 76%, #b3ffaf 76% 86%, #39b886 86% 93%, #466662 93%);
 }
 #fitnessGame .fit-meter i {
   position: absolute;

@@ -19,10 +19,11 @@ export async function check(capture){
         const file=name==='createElement'?name:'icons/'+name.replace(/([a-z])([A-Z])/g,'$1-$2').toLowerCase()
         return `export {default as ${name}} from '/node_modules/lucide/dist/esm/${file}.mjs'`
       }).join('\n'))
-      if(path==='/src/world/map/layout.js')return js('export const bounds=null,fields=[],stands=[]')
       if(path.endsWith('.css')&&req.resourceType()==='script')return js('export {}')
-      if(!/^\/(src|node_modules\/(three|lucide))\/[\w./-]+\.(m?js|css)$/.test(path))return route.abort()
-      return route.fulfill({path:fileURLToPath(new URL('../..'+path,import.meta.url)),contentType:path.endsWith('.css')?'text/css':'text/javascript'})
+      // The map layout reads its survey as a JSON module.
+      if(!/^\/(src|node_modules\/(three|lucide))\/[\w./-]+\.(m?js|css|json)$/.test(path))return route.abort()
+      const type=path.endsWith('.css')?'text/css':path.endsWith('.json')?'application/json':'text/javascript'
+      return route.fulfill({path:fileURLToPath(new URL('../..'+path,import.meta.url)),contentType:type})
     })
     await page.goto('https://court.test/')
     await page.evaluate(async()=>{
@@ -73,9 +74,12 @@ export async function check(capture){
         return hash
       }
       const first=await render('ready')
-      await page.evaluate(()=>advance(.64/.88))
-      await page.locator('.ft-action').tap()
-      await page.evaluate(()=>{game.press();advance(.5)})
+      // Hold the button under the pointer until the needle reaches the zone.
+      const box=await page.locator('.ft-action').boundingBox()
+      await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down()
+      await page.evaluate(()=>advance(.64/.7))
+      await page.mouse.up()
+      await page.evaluate(()=>advance(.31))
       assert.notEqual(first,await render('release'))
       const release=await page.evaluate(()=>ball.position.y)
       await page.evaluate(()=>advance(.63))
@@ -91,9 +95,11 @@ export async function check(capture){
     const score=await page.evaluate(()=>{
       const button=document.querySelector('.ft-action')
       for(let n=0;n<5;n++){
-        if(n!==2)for(let i=0;i<100&&Math.abs(parseFloat(document.querySelector('.ft-track em').style.left)-
-          parseFloat(document.querySelector('.ft-track i').style.left))>1;i++)advance(.01)
         game.press()
+        // The third ball is let go at once and falls short.
+        if(n!==2)for(let i=0;i<200&&Math.abs(parseFloat(document.querySelector('.ft-track em').style.left)-
+          parseFloat(document.querySelector('.ft-track i').style.left))>1;i++)advance(.01)
+        game.release()
         for(let i=0;i<60&&button.disabled;i++)advance(.085)
       }
       return [button.textContent,document.querySelectorAll('.ft-shots .hit').length,document.querySelectorAll('.ft-shots .miss').length]

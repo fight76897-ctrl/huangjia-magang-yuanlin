@@ -17,7 +17,6 @@
   bottom:max(var(--pad),env(safe-area-inset-bottom));inset-inline:0;margin:auto;
   height:54px;width:168px;color:#113734;background:var(--gold,#ffdb89);font-size:18px;font-weight:700;
 }
-#exerciseGame .ex-pull:disabled{background:#d4eee2;cursor:default}
 @media (hover:hover){#exerciseGame button:enabled:hover{filter:brightness(1.12)}}
 @media (max-height:520px) and (min-aspect-ratio:4/3){
   #exerciseGame .ex-pull{left:auto;right:max(var(--pad),env(safe-area-inset-right));width:112px}

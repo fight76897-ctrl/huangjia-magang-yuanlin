@@ -1,0 +1,43 @@
+.note-lane {
+  position: relative;
+  width: 100%;
+  height: 46px;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: #0d2b2ee8;
+  border: 2px solid #ffffff5c;
+  border-radius: 23px;
+}
+.note-lane i,
+.note-lane b {
+  position: absolute;
+  top: 50%;
+  translate: -50% -50%;
+  border-radius: 50%;
+}
+.note-lane i {
+  left: 14%;
+  width: 36px;
+  height: 36px;
+  box-sizing: border-box;
+  border: 3px solid #ffdb84;
+  box-shadow: 0 0 10px #ffdb8470;
+}
+.note-lane b {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  color: #15403a;
+  background: #eef8ea;
+  font-size: 16px;
+}
+.note-lane b[data-tone=left] {background: #ffb46a}
+.note-lane b[data-tone=right] {background: #86d2ff}
+.note-lane b[data-state=hit] {background: #7ef0a8; scale: 1.25}
+.note-lane b[data-state=miss] {background: #6f807e; color: #dfe8e6; opacity: .7}
+@media (max-height: 500px) {
+  .note-lane {height: 36px}
+  .note-lane i {width: 30px; height: 30px}
+  .note-lane b {width: 25px; height: 25px; font-size: 14px}
+}

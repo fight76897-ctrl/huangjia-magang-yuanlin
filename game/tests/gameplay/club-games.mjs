@@ -203,7 +203,7 @@ async function run(touch){
         let dir=null
         if(win)switch(phase){
           case 'dance':dancing();break
-          case 'rowing':if(Math.abs(meter-.5)<.04)dir=input;break
+          case 'rowing':if(Math.abs(game.inner.due)<.048)dir=input;break
           case 'attack':
             if(cue.includes('有人')&&time-last>.45)dir=input
             else if(cue.includes('空位')&&Math.abs(meter-center)<.024)dir=0

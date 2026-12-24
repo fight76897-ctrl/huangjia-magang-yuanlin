@@ -6,6 +6,7 @@ import {stadium,trackPoint,waterLevel} from '../../world/map/layout.js'
 import {student} from '../../actors/player/people.js'
 import {upper,fore} from '../../actors/avatar/avatar-student.js'
 import {solveLeg,soleOffset} from '../../vehicles/bicycle/cycling.js'
+import {noteLane} from './note-lane.js'
 import './outdoor-sports.css'
 
 const {clamp}=T.MathUtils
@@ -127,29 +128,50 @@ export function sportSession({state,hero,camera,chime,finish,kind,scene}){
     <button type="button" class="os-exit">退出</button></header>
     <div class="os-score"><b></b><span></span></div>
     <div class="os-controls"><strong role="status"></strong>
-    <div class="os-meter" aria-hidden="true"><i></i><em></em></div>
-    <button type="button" class="os-action"></button></div>`
+    <div class="os-meter" aria-hidden="true"><i></i></div>
+    <div class="os-feet"><button type="button" class="os-action"></button></div></div>`
   const find=selector=>hud.querySelector(selector),action=find('.os-action'),exit=find('.os-exit')
-  const score=find('b'),stat=find('span'),feedback=find('strong'),meter=find('.os-meter'),bar=find('i'),needle=find('em')
+  const score=find('b'),stat=find('span'),feedback=find('strong'),meter=find('.os-meter'),bar=find('.os-meter i')
   find('h2').prepend(createElement(dragon?Ship:Flag));exit.prepend(createElement(LogOut))
-  meter.classList.toggle('os-beat',dragon)
+  // The dragon boat shows its drum beats coming; the sprint shows its speed.
+  const lane=dragon?noteLane(meter.parentElement,{before:meter}):null
+  const calls=Array.from({length:beats},(_,i)=>({id:i+1,at:(i+1)*period,text:'划',state:''}))
+  if(lane)meter.remove()
+  // Sprinting takes both feet: the second button joins in once the race is on.
+  const feet=dragon?[]:[action,document.createElement('button')]
+  if(feet.length){
+    feet[1].type='button';feet[1].className='os-action';feet[1].hidden=true;action.after(feet[1])
+  }
   document.body.append(hud);hero.root.visible=true
   let mode='ready',elapsed=0,lastTime=0,hits=0,lastHit=0,lastPress=-1,boost=0,distance=0,speed=0,disposed=false
-  let cooldown=0,runout=0
+  let cooldown=0,runout=0,foot=0,stumbled=-1
 
   function complete(value){
     mode='done';state.memory.set(kind,value)
-    cooldown=.8;action.disabled=true
+    cooldown=.8;action.disabled=true;showFeet(false)
     feedback.textContent=dragon?`抵达终点 · 合拍 ${hits} / ${beats}`:`第 ${course.rank(elapsed)} 名 · ${value.toFixed(2)} 秒`
     action.replaceChildren(createElement(RotateCcw),'再赛一次')
     chime?.(660,.36,.1,1320)
   }
 
-  function press(){
+  const label=(button,icon,text,keys)=>{
+    const hint=document.createElement('kbd');hint.textContent=keys
+    button.replaceChildren(createElement(icon),text,hint)
+  }
+  function showFeet(on){
+    if(!feet.length)return
+    feet[1].hidden=!on;hud.toggleAttribute('data-feet',on)
+    if(on){label(feet[0],Footprints,'左脚','A / ←');label(feet[1],Footprints,'右脚','D / →')}
+  }
+  // side is -1 or 1 for a named foot; without one the runner simply alternates.
+  function press(side=0){
     if(disposed||state.paused||cooldown>0)return
     if(mode==='ready'||mode==='done'){
-      mode='count';elapsed=-3;lastPress=-1;hits=lastHit=boost=distance=speed=runout=0
-      action.replaceChildren(createElement(dragon?Ship:Footprints),dragon?'划桨':'加速')
+      if(side)return
+      mode='count';elapsed=-3;lastPress=-1;hits=lastHit=boost=distance=speed=runout=foot=0;stumbled=-1
+      lane?.clear();for(const call of calls)call.state=''
+      if(dragon)action.replaceChildren(createElement(Ship),'划桨')
+      else showFeet(true)
       feedback.textContent='3';chime?.(390,.12,.08)
       return
     }
@@ -160,10 +182,15 @@ export function sportSession({state,hero,camera,chime,finish,kind,scene}){
       if(beat===lastHit)return
       if(beat>=1&&beat<=beats&&Math.abs(error)<=windowSize){
         lastHit=beat;hits++;feedback.textContent=Math.abs(error)<.065?'正中鼓点':'合拍'
+        calls[beat-1].state='hit'
         chime?.(540,.13,.09,850)
       }else feedback.textContent=error<0?'早了':'晚了'
     }else{
-      boost=Math.min(1,boost+.39);chime?.(165+90*boost,.06,.035,110)
+      const step=side||(foot<0?1:-1),stumble=step===foot
+      foot=step
+      if(stumble)stumbled=elapsed
+      boost=Math.min(1,boost+(stumble?.12:.39));chime?.(165+90*boost,.06,.035,stumble?70:110)
+      for(const [i,button] of feet.entries())button.classList.toggle('os-next',(i?1:-1)!==foot)
     }
   }
 
@@ -197,7 +224,7 @@ export function sportSession({state,hero,camera,chime,finish,kind,scene}){
         if(distance>=60){
           elapsed-=step*(distance-60)/advance;distance=60
           complete(Number(elapsed.toFixed(2)))
-        }else feedback.textContent=distance>=50?'最后 10 米':boost>.68?'全速冲刺':'连续加速'
+        }else feedback.textContent=elapsed-stumbled<.5?'左右交替！':distance>=50?'最后 10 米':boost>.68?'全速冲刺':'左右交替'
       }
     }
     const fov=dragon?clamp(48+(.8-camera.aspect)*18+Math.max(0,.44-camera.aspect)*100,48,78):camera.aspect<.8?59:45
@@ -206,7 +233,9 @@ export function sportSession({state,hero,camera,chime,finish,kind,scene}){
     if(dragon){
       const progress=Math.min(1,tick/beats)
       score.textContent=`${hits} / ${beats} 拍`;stat.textContent=`${Math.round(41*progress)} 米`
-      needle.style.left=`${100*(tick<.5?0:(tick+.5)%1)}%`
+      lane.element.hidden=mode!=='count'&&mode!=='go'
+      for(const call of calls)if(!call.state&&elapsed>call.at+windowSize)call.state='miss'
+      if(!lane.element.hidden)lane.draw(elapsed,calls)
       course.draw(t,progress,progress*beats*Math.PI*2)
     }else{
       score.textContent=`${distance.toFixed(1)} / 60 米`;stat.textContent=`${Math.max(0,elapsed).toFixed(2)} 秒`
@@ -215,12 +244,26 @@ export function sportSession({state,hero,camera,chime,finish,kind,scene}){
     }
   }
 
+  function key(event){
+    const side={KeyA:-1,ArrowLeft:-1,KeyD:1,ArrowRight:1}[event.code]
+    if(!side||event.altKey||event.ctrlKey||event.metaKey||event.isComposing)return
+    event.preventDefault()
+    if(!event.repeat)press(side)
+  }
   function dispose(){
     if(disposed)return
-    disposed=true;action.onclick=exit.onclick=null;hud.remove();course.dispose()
+    disposed=true;exit.onclick=null;window.removeEventListener('keydown',key);hud.remove();course.dispose()
+    for(const button of [action,...feet])button.onpointerdown=button.onclick=null
     hero.animate(lastTime,0,0,false,0);hero.root.visible=visible
   }
-  action.onclick=press;exit.onclick=()=>finish()
+  if(!dragon)window.addEventListener('keydown',key)
+  // The strike counts as the finger lands; clicks without a pointer still work.
+  for(const [i,button] of (dragon?[action]:feet).entries()){
+    const side=()=>mode==='go'&&!dragon?i?1:-1:0
+    button.onpointerdown=e=>{if(e.button===0&&e.isPrimary&&(mode==='go'||mode==='count'))press(side())}
+    button.onclick=e=>{if(e.detail===0||mode!=='go'&&mode!=='count')press(side())}
+  }
+  exit.onclick=()=>finish()
   action.replaceChildren(createElement(Play),dragon?'开始划桨':'开始比赛')
   feedback.textContent=dragon?'鼓点合拍 · 16 拍':'三人短跑 · 60 米'
   update(0,0)

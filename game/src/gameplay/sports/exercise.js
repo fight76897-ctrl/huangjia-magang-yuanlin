@@ -2,11 +2,13 @@ import * as T from 'three'
 import {createElement,ChevronsUp,LogOut} from 'lucide'
 import {ground,stadium,trackPoint} from '../../world/map/layout.js'
 import {upper,fore} from '../../actors/avatar/avatar-student.js'
+import {holdable} from '../../shared/utils/hold.js'
 import './exercise.css'
 
 const height=2.26,halfWidth=.93,grip=.36,barName='Athletics_PullUpBar'
 const {clamp,smoothstep}=T.MathUtils
-const ascent=.74,hold=.94,cycle=1.94
+// Seconds to haul up, to lower, and how long the grip lasts over the bar.
+const ascent=.74,descent=.8,grasp=2.5
 
 export function buildExercise(k){
   // Between the west footway and the railing, clear of the central gate.
@@ -87,13 +89,15 @@ export function exerciseSession({state,scene,hero,camera,finish,chime},point){
   game.id='exerciseGame';game.setAttribute('aria-label',point.label)
   game.innerHTML=`<div class="ex-count"><h2></h2><span role="status"><b>0</b> 次</span></div>
     <button type="button" class="ex-exit">退出</button>
-    <button type="button" class="ex-pull"><span>引体</span></button>`
+    <button type="button" class="ex-pull"><span>按住引体</span></button>`
   const find=s=>game.querySelector(s),button=find('.ex-pull'),exit=find('.ex-exit')
   const count=find('b'),label=find('.ex-pull span')
   find('h2').textContent=point.label
   button.prepend(createElement(ChevronsUp));exit.prepend(createElement(LogOut))
   document.body.append(game)
-  let age=cycle,reps=0,lastTime=0,disposed=false
+  // A pull counts once the chin has cleared the bar and the arms are straight again.
+  let lift=0,holding=false,topped=false,atTop=0,slipped=0,reps=0,lastTime=0,disposed=false
+  const say=text=>{if(label.textContent!==text)label.textContent=text}
   function frame(){
     const span=Math.max(innerHeight<520?4.05:3.46,2.61/camera.aspect)
     camera.position.set(1.32,1.58,-3.73).applyQuaternion(root.quaternion).add(root.position)
@@ -102,34 +106,36 @@ export function exerciseSession({state,scene,hero,camera,finish,chime},point){
     camera.updateProjectionMatrix()
   }
   function press(){
-    if(disposed||state.paused||age<cycle)return
-    age=0;button.disabled=true;label.textContent='上拉'
+    if(disposed||state.paused||holding)return
+    holding=true;atTop=slipped=0
   }
+  function release(){holding=false}
   function update(t,dt){
     if(disposed||state.paused)return
-    lastTime=t
-    if(age<cycle){
-      const previous=age
-      age=Math.min(cycle,age+dt)
-      if(previous<hold&&age>=hold)label.textContent='下放'
-      if(age===cycle){
-        count.textContent=++reps;button.disabled=false;label.textContent='引体'
-        chime?.(523,.14,.055,784)
-      }
+    lastTime=t;slipped=Math.max(0,slipped-dt)
+    lift=clamp(lift+(holding?dt/ascent:-dt/descent),0,1)
+    if(holding&&lift===1){
+      topped=true
+      if((atTop+=dt)>=grasp){holding=false;slipped=1.2;chime?.(220,.11,.05,120)}
+    }else if(!holding&&lift===0&&topped){
+      topped=false;count.textContent=++reps
+      chime?.(523,.14,.055,784)
     }
-    pose(t,smoothstep(age,0,ascent)*(1-smoothstep(age,hold,cycle)))
+    say(holding?lift<1?'拉到顶…':'松手下放':slipped?'手滑了':'按住引体')
+    pose(t,smoothstep(lift,0,1))
   }
   function dispose(){
     if(disposed)return
-    disposed=true;window.removeEventListener('resize',frame)
-    button.onclick=exit.onclick=null;game.remove()
+    disposed=true;window.removeEventListener('resize',frame);unhold()
+    exit.onclick=null;game.remove()
     root.position.copy(saved.position);root.rotation.copy(saved.rotation);root.visible=saved.visible
     hero.animate(lastTime,0,0,false,0)
     camera.position.copy(saved.camera);camera.quaternion.copy(saved.view);camera.fov=saved.fov
     camera.updateProjectionMatrix()
   }
-  button.onclick=press;exit.onclick=()=>finish()
+  const unhold=holdable(button,press,release)
+  exit.onclick=()=>finish()
   window.addEventListener('resize',frame)
   frame();pose(0,0)
-  return {update,press,dispose}
+  return {update,press,release,dispose}
 }
