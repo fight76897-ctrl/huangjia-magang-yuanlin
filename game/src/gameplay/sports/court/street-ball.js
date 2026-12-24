@@ -22,8 +22,8 @@ export function streetBall({scene,hero,camera,chime,activity:{npcName},memory,ri
   const players=people.map(make),[me,it]=players
   const ring=(color,r)=>{const m=new T.Mesh(new T.RingGeometry(r*.82,r,40).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color,transparent:true,opacity:.8,depthWrite:false}));m.renderOrder=3;scene.add(m);return m}
   const feet=ring(0xffd257,.46),drop=ring(0x7be0ad,.42)
-  const pad=courtPad([{id:'shoot',name:'投篮',key:'空格 / J',code:['KeyJ','Space'],main:true},{id:'power',name:'突破',key:'K',code:['KeyK']},{id:'soft',name:'变向',key:'L',code:['KeyL']}],{hint:''})
-  const hints=[{keys:'进攻　按住 空格 投篮，到绿色松开；轻点是假动作\nK 突破　L 变向',touch:'进攻　按住投篮，到绿色松开；轻点是假动作'},{keys:'防守　站在他和篮筐之间，空格 起跳封盖\nK 抢断　按住 L 贴身滑步',touch:'防守　站在他和篮筐之间，看他举球就起跳'}]
+  const pad=courtPad([{id:'shoot',name:'投篮',key:'左键 / 空格',code:['KeyJ','Space'],button:0,main:true},{id:'power',name:'突破',key:'右键 / K',code:['KeyK'],button:2},{id:'soft',name:'变向',key:'中键 / L',code:['KeyL'],button:1}],{hint:''})
+  const hints=[{keys:'进攻　按住 左键/空格 投篮，到绿色松开；轻点是假动作\n右键/K 突破　中键/L 变向　没进就自己跑到绿圈抢篮板',touch:'进攻　按住投篮，到绿色松开；轻点是假动作'},{keys:'防守　自己站到他和篮筐之间，左键/空格 起跳封盖\n右键/K 抢断　按住 L 压低重心（慢一点，但难被晃开）',touch:'防守　站在他和篮筐之间，看他举球就起跳'}]
   let points,phase,age,owner,start,clock,clear,bonus,stolen,blocked,streak,over,made,shooter,guard,range,plan,live=false,seen,eyeX=0,eyeZ=0,shake=9,told
   const level=()=>clamp(.66+.06*(memory?.get('court:basket:wins')||0),.66,.96)
   const hopOf=p=>{const u=(time-p.hop)/hopTime;return u>0&&u<1?4*hopHeight*u*(1-u):0}
@@ -77,7 +77,7 @@ export function streetBall({scene,hero,camera,chime,activity:{npcName},memory,ri
     const side=pad.stick,d=players[1-p.i],across=p.i?p.hand:Math.abs(side.x)>.3?Math.sign(side.x):p.hand
     p.shift={x:.25,z:across};chime(210,.05,.05,140)
     // Close defenders lean the wrong way.
-    if(distance(p,d)<1.9&&Math.random()<(p.i?.18+.4*level():.62)){d.stun=.5;d.slide=-across;if(!p.i)pad.shout('晃开了！','','small')}
+    if(distance(p,d)<1.9&&Math.random()<(p.i?.18+.4*level():.62)*(d.low?.45:1)){d.stun=.5;d.slide=-across;if(!p.i)pad.shout('晃开了！','','small')}
   }
   function poke(p){
     if(p.cool>0||p.stun>0||time-p.hop<hopTime)return
@@ -202,12 +202,13 @@ export function streetBall({scene,hero,camera,chime,activity:{npcName},memory,ri
   function push(p,vx,vz,dt){
     if(p.stun>0){vx*=.12;vz=vz*.12+(p.slide??0)*1.3}
     if(hopOf(p)>0)return
-    const x=vx-p.vx,z=vz-p.vz,l=Math.hypot(x,z)||1,k=Math.min(1,(p.burst>0?34:23)*dt/l);p.vx+=x*k;p.vz+=z*k
+    const x=vx-p.vx,z=vz-p.vz,l=Math.hypot(x,z)||1,k=Math.min(1,(p.burst>0||p.low?34:23)*dt/l);p.vx+=x*k;p.vz+=z*k
   }
 
   // --------------------------------------------------------------- one step
   function control(dt){
     const a=pad.stick,on=Math.hypot(a.x,a.z)>.12,shuffle=owner===1&&pad.held('soft')
+    me.low=shuffle
     if(phase==='check')for(const p of players)steer(p,p.goal,4.6,dt)
     else if(phase==='point')for(const p of players)push(p,0,0,dt)
     else{
@@ -215,11 +216,12 @@ export function streetBall({scene,hero,camera,chime,activity:{npcName},memory,ri
         const speed=me.burst>0?6.5:owner===0?(clear?4.5:4.7):shuffle?4.3:5.1
         // The camera looks along +X: up on the stick is towards the basket.
         if(me.cross>0&&me.shift)push(me,me.shift.x*4,me.shift.z*5.6,dt)
-        else if(shuffle){
+        else if(shuffle&&pad.touch){
           const spot=guardSpot(it,rim,1.02);steer(me,{x:spot.x-a.z*.5,z:spot.z+a.x*.7},speed,dt)
         }else if(on)push(me,-a.z*speed,a.x*speed,dt)
-        else if(phase==='loose')chase(me,dt,3.3)
-        else if(owner===1&&phase==='live')steer(me,guardSpot(it,rim,1.5),2.5,dt)
+        // On a touch screen the feet help with rebounds and marking.
+        else if(phase==='loose'&&pad.touch)chase(me,dt,3.3)
+        else if(owner===1&&phase==='live'&&pad.touch)steer(me,guardSpot(it,rim,1.5),2.5,dt)
         else push(me,0,0,dt)
       }
       think(dt)

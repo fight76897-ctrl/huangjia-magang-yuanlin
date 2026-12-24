@@ -150,6 +150,8 @@ async function run(touch){
           if(space>1.7||d<5)hold('KeyJ',true);else{hold('KeyW',true);if(space<1.5&&me.cool<=0)tap('KeyL')}
         }
       }else{hold('KeyJ',false);hold('KeyL',phase==='live');if(phase==='live'&&it.act&&it.at>.24&&it.at<.28)tap('KeyJ')
+        // Keys do not mark on their own: stay between the attacker and the rim.
+        if(phase==='live'&&owner===1&&!navigator.maxTouchPoints){const d=Math.hypot(rim-it.x,it.z)||1,x=it.x+(rim-it.x)/d*1.1,z=it.z-it.z/d*1.1;hold(x>me.x?'KeyW':'KeyS',Math.abs(x-me.x)>.2);hold(z>me.z?'KeyD':'KeyA',Math.abs(z-me.z)>.2)}
         if(phase==='loose'){const b=ball.position;hold(b.x>me.x?'KeyW':'KeyS',Math.abs(b.x-me.x)>.2);hold(b.z>me.z?'KeyD':'KeyA',Math.abs(b.z-me.z)>.2)}}
     }
     function playFree(win,dt){
