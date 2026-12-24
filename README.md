@@ -2,7 +2,7 @@
 
 <a href="https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/MGCollege-v1.10-Trailer.mp4"><img src="media/screenshots/MGCollege-v1.10-Trailer.webp" alt="点击下载观看皇家马岗园林 MGCollege v1.10 宣传片" width="100%"></a>
 
-# 皇家马岗园林 · MGCollege v1.10
+# 皇家马岗园林 · MGCollege v1.11
 
 **[下载观看 v1.10 宣传片 · 60 秒](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/MGCollege-v1.10-Trailer.mp4)**
 
@@ -12,8 +12,8 @@
 
 **MGCollege · Ma Gang College · 在真实还原的校园里，过一天自己的大学生活**
 
-<a href="https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/MGCollege.html"><img alt="下载单文件游戏" src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-%E5%8D%95%E6%96%87%E4%BB%B6%E6%B8%B8%E6%88%8F-2ea44f?style=for-the-badge&logo=html5&logoColor=white"></a>
-<a href="https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/MGCollege.zip"><img alt="下载 ZIP" src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-ZIP%20%E5%8E%8B%E7%BC%A9%E5%8C%85-0969da?style=for-the-badge&logo=files&logoColor=white"></a>
+<a href="https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/raw/refs/heads/main/MGCollege.html"><img alt="下载单文件游戏" src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-%E5%8D%95%E6%96%87%E4%BB%B6%E6%B8%B8%E6%88%8F-2ea44f?style=for-the-badge&logo=html5&logoColor=white"></a>
+<a href="https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/raw/refs/heads/main/MGCollege.zip"><img alt="下载 ZIP" src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-ZIP%20%E5%8E%8B%E7%BC%A9%E5%8C%85-0969da?style=for-the-badge&logo=files&logoColor=white"></a>
 <a href="#community"><img alt="QQ 交流群 1140923735" src="https://img.shields.io/badge/QQ%E7%BE%A4-1140923735-12B7F5?style=for-the-badge&logo=tencentqq&logoColor=white"></a>
 <a href="game/docs/creator-support.md" title="支持创作者"><img alt="支持创作者" src="https://img.shields.io/badge/%E6%94%AF%E6%8C%81%E5%88%9B%E4%BD%9C%E8%80%85-b42356?style=for-the-badge&logo=githubsponsors&logoColor=white"></a>
 
@@ -27,11 +27,11 @@
 
 </div>
 
-**v1.10 亮点**：按 `U` 打开手机「马岗 One」（外卖、赛事、活动、商城、钱包），篮球／羽毛球／乒乓球／网球即时对战，牵手掌心相对十指相扣，男女身高分开，球场与操场平时有人运动，衣服新增 13 种花色与搭配，并新增**免服务器联机房间**（最多 8 人开房逛校园与聊天）。
+**v1.11 亮点**　按 `U` 打开手机「马岗 One」，在「聊天」里建房、私信或约朋友赛车。汽车和电动车都能漂移攒氮气。联机时按 `Y` 开麦，走近朋友就能听得更清楚。单人也能和电脑玩家一起玩派对游戏。
 
 **三场饭局，六张照片。** 按 `J` 打开「校园日记」，在「饭局」里查看邀请和赴约地点；「医学题库」保留原版五科 30 题。
 
-[三场饭局与人物行程](game/docs/gameplay/README.md#v102-饭局) · [题库与毕老师随堂考](game/docs/architecture/medical-cards.md) · [v1.10 更新记录](game/docs/CHANGELOG.md#v110)
+[三场饭局与人物行程](game/docs/gameplay/README.md#v102-饭局) · [题库与毕老师随堂考](game/docs/architecture/medical-cards.md) · [v1.11 更新记录](game/docs/CHANGELOG.md#v111)
 
 <br>
 
@@ -73,7 +73,7 @@
 
 ## 🎮 开始漫游
 
-1. [下载单文件游戏](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/MGCollege.html)，或[下载 ZIP](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/MGCollege.zip) 后解压（也可前往 [v1.10 发布页](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/tag/v1.10)）。
+1. [下载单文件游戏](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/raw/refs/heads/main/MGCollege.html)，或[下载 ZIP](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/raw/refs/heads/main/MGCollege.zip) 后解压。
 2. 用支持 **WebGL 2** 的浏览器（Chrome、Edge 等）打开 `MGCollege.html`。
 3. 单人无需安装、无需联网，双击即玩。
 
@@ -194,6 +194,8 @@
 </div>
 
 也可以在 [Issues](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/issues) 提交问题，或阅读[参与开发](.github/CONTRIBUTING.md)贡献代码。
+
+v1.11 的 AI 开发协作由 **Claude** 和 **Codex** 参与，详见[贡献记录](.github/CONTRIBUTING.md#v111-贡献记录)。
 
 ## 🛠️ 本地开发
 
