@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {createElement,Dumbbell,LogOut,RotateCcw,Play} from 'lucide'
 import {holdable} from '../../shared/utils/hold.js'
+import {speech,lines} from '../../shared/utils/speech.js'
+import {curlCheers} from './cheers.js'
 import './fitness.css'
 
 // Hold to curl, let go at the top. Each set the arm comes up a little faster.
@@ -62,7 +64,8 @@ export function fitnessSession({state,hero,camera,finish,chime}){
   document.body.append(game)
 
   const {root}=hero,visible=root.visible,fov=camera.fov
-  const dumbbells=weights(hero)
+  const dumbbells=weights(hero),talk=speech(game),pick=lines(),head=root.getObjectByName('Head')
+  const cheer=list=>talk.say(pick(list))
   root.visible=true;root.position.set(0,.018,3.5);root.rotation.y=Math.PI-.52
   let set=1,count=0,score=0,perfect=0,fill=0,from=0,elapsed=0,lastTime=0
   let mode='ready',disposed=false
@@ -94,6 +97,7 @@ export function fitnessSession({state,hero,camera,finish,chime}){
     const done=set===sets
     mode=done?'done':'rest';meter.hidden=true
     feedback.textContent=done?`训练完成 · ${sets*reps} 次 · 完美 ${perfect} 次`:`第 ${set} 组完成 · 休息一下`
+    cheer(done?curlCheers.done:curlCheers.set)
     action.replaceChildren(createElement(done?RotateCcw:Play),done?'再练一次':'下一组')
     chime?.(660,.32,.09,done?1320:880)
   }
@@ -116,12 +120,16 @@ export function fitnessSession({state,hero,camera,finish,chime}){
     if(mode!=='lift')return
     if(fill<clean[0]||fill>clean[1]){
       feedback.textContent=fill<clean[0]?'没举到顶':'甩过头了'
+      // A brief tap is a slip of the finger rather than a lazy curl.
+      if(fill>.25)cheer(fill<clean[0]?curlCheers.low:curlCheers.swing)
       chime?.(220,.11,.05,120);return lower(false)
     }
     const bullseye=fill>=bull[0]&&fill<=bull[1]
     count++;score+=bullseye?100:60
     if(bullseye)perfect++
     feedback.textContent=bullseye?'完美 +100':'不错 +60'
+    // Every other good rep is worth a word; a perfect one always is.
+    if(bullseye||count%2)cheer(bullseye?curlCheers.great:curlCheers.good)
     lower(true);stats();chime?.(bullseye?880:550,.16,.085)
   }
   function update(t,dt){
@@ -129,7 +137,7 @@ export function fitnessSession({state,hero,camera,finish,chime}){
     lastTime=t;elapsed+=dt
     if(mode==='lift'){
       fill=elapsed/riseTime(set)
-      if(fill>=1.2){fill=1;feedback.textContent='手酸了，放下重来';chime?.(220,.11,.05,120);lower(false)}
+      if(fill>=1.2){fill=1;feedback.textContent='手酸了，放下重来';cheer(curlCheers.tired);chime?.(220,.11,.05,120);lower(false)}
     }else if((mode==='lower'||mode==='miss')&&elapsed>=lowerTime){
       fill=0
       if(count===reps)endSet()
@@ -140,6 +148,7 @@ export function fitnessSession({state,hero,camera,finish,chime}){
     // The arm is fully curled when the pointer reaches the green; past it, it shakes.
     const shake=mode==='lift'&&fill>clean[1]?.04*Math.sin(t*60):0
     dumbbells.pose(t,smoothstep(Math.min(1,height/.8),0,1)+shake)
+    talk.follow(dt,camera,head)
   }
   function dispose(){
     if(disposed)return

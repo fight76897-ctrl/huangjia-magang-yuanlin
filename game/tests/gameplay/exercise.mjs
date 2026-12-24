@@ -22,6 +22,7 @@ try{
   await page.addScriptTag({type:'importmap',content:JSON.stringify({imports:{lucide:'/icons.js',
     three:'/node_modules/three/build/three.module.js','three/addons/':'/node_modules/three/examples/jsm/'}})})
   await page.addStyleTag({url:'/src/presentation/ui/style.css'});await page.addStyleTag({url:'/src/gameplay/sports/exercise.css'})
+  await page.addStyleTag({url:'/src/shared/utils/speech.css'})
   const spot=await page.evaluate(async()=>{
     const T=await import('three'),{Capsule}=await import('three/addons/math/Capsule.js')
     const {kit}=await import('/src/shared/utils/draw.js'),{student}=await import('/src/actors/player/people.js')

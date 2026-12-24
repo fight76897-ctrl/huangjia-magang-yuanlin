@@ -12,7 +12,7 @@ export async function check(capture){
       const req=route.request(),path=new URL(req.url()).pathname
       const js=body=>route.fulfill({contentType:'text/javascript',body})
       if(path==='/')return route.fulfill({contentType:'text/html',body:`<!doctype html>
-        <link rel="stylesheet" href="/src/presentation/ui/style.css"><link rel="stylesheet" href="/src/gameplay/sports/basketball.css">
+        <link rel="stylesheet" href="/src/presentation/ui/style.css"><link rel="stylesheet" href="/src/gameplay/sports/basketball.css"><link rel="stylesheet" href="/src/shared/utils/speech.css">
         <script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js",
         "three/addons/":"/node_modules/three/examples/jsm/","lucide":"/icons.js"}}</script>`})
       if(path==='/icons.js')return js(['X','RotateCcw','Trophy','Check','createElement'].map(name=>{

@@ -678,10 +678,13 @@
   "src/gameplay/sports/basketball.js": [
     "src/actors/avatar/avatar-student.js",
     "src/gameplay/sports/basketball.css",
+    "src/gameplay/sports/cheers.js",
     "src/shared/utils/basketball.js",
     "src/shared/utils/hold.js",
+    "src/shared/utils/speech.js",
     "src/vehicles/bicycle/cycling.js"
   ],
+  "src/gameplay/sports/cheers.js": [],
   "src/gameplay/sports/club-games.css": [],
   "src/gameplay/sports/club-games.js": [
     "src/gameplay/sports/club-games.css",
@@ -740,14 +743,18 @@
   "src/gameplay/sports/exercise.css": [],
   "src/gameplay/sports/exercise.js": [
     "src/actors/avatar/avatar-student.js",
+    "src/gameplay/sports/cheers.js",
     "src/gameplay/sports/exercise.css",
     "src/shared/utils/hold.js",
+    "src/shared/utils/speech.js",
     "src/world/map/layout.js"
   ],
   "src/gameplay/sports/fitness.css": [],
   "src/gameplay/sports/fitness.js": [
+    "src/gameplay/sports/cheers.js",
     "src/gameplay/sports/fitness.css",
-    "src/shared/utils/hold.js"
+    "src/shared/utils/hold.js",
+    "src/shared/utils/speech.js"
   ],
   "src/gameplay/sports/note-lane.css": [],
   "src/gameplay/sports/note-lane.js": [
@@ -968,6 +975,10 @@
   "src/shared/utils/hold.js": [],
   "src/shared/utils/placement.js": [
     "src/world/map/layout.js"
+  ],
+  "src/shared/utils/speech.css": [],
+  "src/shared/utils/speech.js": [
+    "src/shared/utils/speech.css"
   ],
   "src/shared/utils/static-mesh.js": [],
   "src/vehicles/bicycle/cycling.js": [],

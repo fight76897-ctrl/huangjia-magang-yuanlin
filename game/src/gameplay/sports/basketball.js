@@ -4,6 +4,8 @@ import {basketball,basketballRadius as radius} from '../../shared/utils/basketba
 import {solveLeg,soleOffset} from '../../vehicles/bicycle/cycling.js'
 import {upper,fore} from '../../actors/avatar/avatar-student.js'
 import {holdable} from '../../shared/utils/hold.js'
+import {speech,lines} from '../../shared/utils/speech.js'
+import {throwCheers} from './cheers.js'
 import './basketball.css'
 
 const {clamp,smoothstep,lerp}=T.MathUtils
@@ -138,7 +140,7 @@ function controls(){
 export function basketballSession({state,hero,camera,finish,chime=()=>{},kind}){
   const {scene}=state.inside,{root}=hero,ball=basketball(),pose=shootingPose(hero),shot=flight(scene,ball,chime)
   const visible=root.visible,yaw=root.rotation.y,fov=camera.fov,position=camera.position.clone(),rotation=camera.rotation.clone()
-  const ui=controls()
+  const ui=controls(),talk=speech(ui.panel),pick=lines(),head=root.getObjectByName('Head')
   let mode,age,power,index,score,error,resultAt,made,lastTime=0,best=0
   try{best=clamp(parseInt(localStorage.getItem(recordKey),10)||0,0,targets.length)}catch{}
   scene.add(ball);root.visible=true;root.position.set(7.9,floor,0);root.rotation.y=-Math.PI/2
@@ -189,6 +191,7 @@ export function basketballSession({state,hero,camera,finish,chime=()=>{},kind}){
     if(made){
       ui.score.textContent=++score;chime(659,.32,.09,988)
     }else chime(230,.24,.05,110)
+    talk.say(pick(made?throwCheers.in:throwCheers.out),1.4)
     ui.message.textContent=made?label:`未中 · 力度${error>0?'偏大':'偏小'}`
     ui.action.textContent=made?'+1':'未中'
   }
@@ -226,6 +229,7 @@ export function basketballSession({state,hero,camera,finish,chime=()=>{},kind}){
       if(age-resultAt>=.96)next()
     }
     pose(t,mode==='ready'?0:mode==='charge'?Math.min(.19,age*.45):age,ball.position);frame()
+    talk.follow(dt,camera,head)
   }
   function dispose(){
     if(mode==='disposed')return

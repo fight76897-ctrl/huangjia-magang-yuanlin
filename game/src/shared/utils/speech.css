@@ -1,0 +1,42 @@
+.speech {
+  position: fixed;
+  left: 50%;
+  top: 30%;
+  z-index: 8;
+  transform: translate(-50%, -100%);
+  width: max-content;
+  max-width: min(260px, 72vw);
+  padding: 8px 14px;
+  color: #17322f;
+  background: #fffdf2;
+  border-radius: 14px;
+  box-shadow: 0 4px 14px #05181866;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+  pointer-events: none;
+  visibility: hidden;
+}
+.speech::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  margin-left: -7px;
+  border: 7px solid transparent;
+  border-bottom: 0;
+  border-top-color: #fffdf2;
+}
+.speech.show {
+  visibility: visible;
+  animation: speech-pop .24s ease-out;
+}
+@keyframes speech-pop {
+  from {scale: .6}
+  70% {scale: 1.07}
+  to {scale: 1}
+}
+@media (max-height: 500px) {
+  .speech {font-size: 14px; padding: 5px 11px}
+}

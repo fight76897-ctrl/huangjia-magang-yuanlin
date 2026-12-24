@@ -3,6 +3,8 @@ import {createElement,ChevronsUp,LogOut} from 'lucide'
 import {ground,stadium,trackPoint} from '../../world/map/layout.js'
 import {upper,fore} from '../../actors/avatar/avatar-student.js'
 import {holdable} from '../../shared/utils/hold.js'
+import {speech,lines} from '../../shared/utils/speech.js'
+import {pullCheers} from './cheers.js'
 import './exercise.css'
 
 const height=2.26,halfWidth=.93,grip=.36,barName='Athletics_PullUpBar'
@@ -98,6 +100,7 @@ export function exerciseSession({state,scene,hero,camera,finish,chime},point){
   // A pull counts once the chin has cleared the bar and the arms are straight again.
   let lift=0,holding=false,topped=false,atTop=0,slipped=0,reps=0,lastTime=0,disposed=false
   const say=text=>{if(label.textContent!==text)label.textContent=text}
+  const talk=speech(game),pick=lines(),head=root.getObjectByName('Head')
   function frame(){
     const span=Math.max(innerHeight<520?4.05:3.46,2.61/camera.aspect)
     camera.position.set(1.32,1.58,-3.73).applyQuaternion(root.quaternion).add(root.position)
@@ -116,13 +119,16 @@ export function exerciseSession({state,scene,hero,camera,finish,chime},point){
     lift=clamp(lift+(holding?dt/ascent:-dt/descent),0,1)
     if(holding&&lift===1){
       topped=true
-      if((atTop+=dt)>=grasp){holding=false;slipped=1.2;chime?.(220,.11,.05,120)}
+      if((atTop+=dt)>=grasp){holding=false;slipped=1.2;talk.say(pick(pullCheers.slip));chime?.(220,.11,.05,120)}
     }else if(!holding&&lift===0&&topped){
       topped=false;count.textContent=++reps
+      if(reps===5||reps===10)talk.say(reps===5?pullCheers.five:pullCheers.ten,2.6)
+      else if(reps%2||reps>10)talk.say(pick(pullCheers.rep))
       chime?.(523,.14,.055,784)
     }
     say(holding?lift<1?'拉到顶…':'松手下放':slipped?'手滑了':'按住引体')
     pose(t,smoothstep(lift,0,1))
+    talk.follow(dt,camera,head)
   }
   function dispose(){
     if(disposed)return
