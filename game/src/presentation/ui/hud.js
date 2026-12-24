@@ -4,11 +4,13 @@ import './hud.css'
 
 const get=id=>document.getElementById(id)
 const prefsKey='smu:hud:1'
-const defaults={showSpeed:false,shoulder:false,cameraMotion:true,autoQuality:false,showClock:true,nameTags:true,hudScale:100,hudOpacity:100}
+const defaults={showSpeed:false,shoulder:false,cameraMotion:true,autoQuality:true,showClock:true,nameTags:true,hudScale:100,hudOpacity:100}
 
 function preferences(state){
   let saved
   try{saved=JSON.parse(localStorage.getItem(prefsKey))}catch{}
+  // Every switch was saved together, so an old "off" was rarely a choice.
+  if(saved&&!(saved.version>=2))delete saved.autoQuality
   const fields=Object.keys(defaults)
   function apply(){
     get('game').style.setProperty('--hud-scale',state.hudScale/100)
@@ -24,7 +26,7 @@ function preferences(state){
     read()
     input.oninput=()=>{
       read();apply()
-      try{localStorage.setItem(prefsKey,JSON.stringify(Object.fromEntries(fields.map(k=>[k,state[k]]))))}catch{}
+      try{localStorage.setItem(prefsKey,JSON.stringify({version:2,...Object.fromEntries(fields.map(k=>[k,state[k]]))}))}catch{}
     }
   }
   apply()
@@ -36,7 +38,7 @@ function preferences(state){
 // openTransport() for shortcut fallback, close() to cancel menus before travel.
 // Main reads state.wheelOpen for slow motion and supplies state.canSail (boolean).
 // api.clear(), api.changeMode(id), api.sail(). UI owns #speed.hidden and #overlay.
-// Persisted booleans: showSpeed=false, shoulder=false, cameraMotion=true, autoQuality=false.
+// Persisted booleans: showSpeed=false, shoulder=false, cameraMotion=true, autoQuality=true.
 // Test helper: import {revealHud} from './hud-helper.mjs'; await revealHud(page,'#directory').
 export function hud({state,api,actions}){
   state.wheelOpen=false

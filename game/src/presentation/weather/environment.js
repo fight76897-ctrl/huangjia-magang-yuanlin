@@ -18,6 +18,8 @@ export function initEnvironment(state,small=false){
   let prefs
   try{prefs=JSON.parse(localStorage.getItem(prefsKey))}catch{}
   if(!validQuality(state.quality))state.quality=validQuality(prefs?.quality)?prefs.quality:small?1:2
+  // What the player asked for. Automatic adjustment moves below it, never above.
+  state.chosenQuality=state.quality
   if(!Number.isInteger(state.season)||!seasons[state.season])state.season=1
   if(!Number.isFinite(state.hour)||state.hour<0||state.hour>=24)state.hour=10.5
   if(!rates.includes(state.timeScale))state.timeScale=1
@@ -34,8 +36,8 @@ export function initEnvironment(state,small=false){
   state.volumes=volumes
   return state
 }
-function save({quality,volumes,crowdDensity}){
-  try{localStorage.setItem(prefsKey,JSON.stringify({quality,volumes,crowdDensity}))}catch{}
+function save({quality,chosenQuality,volumes,crowdDensity}){
+  try{localStorage.setItem(prefsKey,JSON.stringify({quality:chosenQuality??quality,volumes,crowdDensity}))}catch{}
 }
 export function advanceTime(state,dt){
   if(state.syncClock){
@@ -113,7 +115,7 @@ export function environmentPanel({state,panel,cmd,close,audio,onChange}){
   }
   const moment=choices('envMoment',i=>{state.hour=moments[i][1];changed('hour')})
   const rate=choices('envRate',i=>{state.timeScale=rates[i];changed('timeScale')})
-  const quality=choices('envQuality',i=>{state.quality=i;changed('quality')})
+  const quality=choices('envQuality',i=>{state.quality=state.chosenQuality=i;changed('quality')})
   const weather=choices('sky',i=>{setWeather(state,i);changed('weather');close()},weatherIcons)
   const quiet=get('env-quiet'),sound=get('env-sound'),sync=get('env-syncClock')
   const season=get('env-season')

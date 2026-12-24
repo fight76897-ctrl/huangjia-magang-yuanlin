@@ -1465,19 +1465,24 @@ async function boot(){
       }else state.near={label:'下车',act:()=>changeMode('walk'),ride:true}
     }
   }
-  let sampleTime=0,frames=0,headroom=0,lookoutTime=0,windAt=0
+  let sampleTime=0,frames=0,headroom=0,ceiling=3,ceilingAt=0,lookoutTime=0,windAt=0
   function adaptQuality(elapsed){
-    // Party games in the open world are worth adapting to as well.
-    if(!state.autoQuality||state.activity&&!(session?.own&&!session.scene)||lens.active||aerial.active||state.wheelOpen){sampleTime=frames=headroom=0;return}
+    // Party games in the open world are worth adapting to as well. The first
+    // seconds are busy with loading and shader compiles, so they do not count.
+    if(t<8||!state.autoQuality||state.activity&&!(session?.own&&!session.scene)||lens.active||aerial.active||state.wheelOpen){sampleTime=frames=headroom=0;return}
     sampleTime+=elapsed;frames++
     if(sampleTime<2.2)return
     const rate=frames/sampleTime,level=state.quality,target=small?30:60
     if(rate<target*.72&&level>0){
+      // The level that struggled stays off limits for a few minutes, so quality
+      // does not bounce up and down.
+      ceiling=level-1;ceilingAt=t
       state.quality--;headroom=0;sampleTime=frames=0;resize();return
     }
     if(sampleTime<4)return
     headroom=rate>target*.97?headroom+1:0
-    if(headroom>=5&&level<3){state.quality++;resize();headroom=0}
+    if(t-ceilingAt>240)ceiling=3
+    if(headroom>=5&&level<Math.min(ceiling,state.chosenQuality??3)){state.quality++;resize();headroom=0}
     sampleTime=frames=0
   }
   // A vehicle case costs the right to drive; a fight costs a fine.
@@ -1668,6 +1673,16 @@ async function boot(){
     prev=performance.now()
   }
   if(!load.classList.contains('failed'))renderer.setAnimationLoop(frame)
+  if(!small&&!load.classList.contains('failed'))setTimeout(warmShaders,400)
+
+  // A shader otherwise compiles when its object first comes into view, which shows
+  // as a hitch. Compile the campus once, for the screen and for the lake's mirror.
+  function warmShaders(){
+    const previous=renderer.getRenderTarget(),mirror=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType})
+    const jobs=[renderer.compileAsync(scene,camera)]
+    renderer.setRenderTarget(mirror);jobs.push(renderer.compileAsync(scene,camera));renderer.setRenderTarget(previous)
+    Promise.all(jobs).catch(()=>{}).finally(()=>mirror.dispose())
+  }
 }
 
 boot().catch(error=>{
