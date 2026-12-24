@@ -9,7 +9,8 @@ export function courtPad(actions,{hint}){
   pad.innerHTML=`<div class="cp-board"><b></b><div><i></i><span></span><i></i></div><b></b></div><p class="cp-info"></p><p class="cp-say"><b></b><span></span></p><div class="cp-shout"><b></b><span></span></div>
     <p class="cp-hint"></p><div class="cp-stick"><i></i></div><div class="cp-actions"></div><div class="cp-meter" hidden><i></i><b></b></div>`
   const find=s=>pad.querySelector(s),stick=find('.cp-stick'),knob=stick.firstElementChild,board=pad.querySelectorAll('.cp-board b'),games=pad.querySelectorAll('.cp-board i'),names=find('.cp-board span')
-  const listeners=[];let axis={x:0,z:0},pointer=null,press=()=>{},release=()=>{},shoutAt=0,sayAt=0
+  const listeners=[];let axis={x:0,z:0},pointer=null,press=()=>{},release=()=>{},shoutAt=0,sayAt=0,mouse=null
+  const touch=()=>document.documentElement.classList.contains('hud-touch')||document.body.classList.contains('hud-touch')||matchMedia('(pointer:coarse)').matches
   const buttons=actions.map(({id,name,key,code,main})=>{
     const b=document.createElement('button');b.type='button';b.className=main?'main':'';b.innerHTML=`<span>${name}</span><kbd>${key}</kbd>`;b.setAttribute('aria-label',name)
     b.onpointerdown=e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch{}down(id)}
@@ -28,6 +29,17 @@ export function courtPad(actions,{hint}){
   })
   on(window,'keyup',e=>{keys.delete(e.code);const a=actions.find(a=>a.code.includes(e.code));if(a)up(a.id)})
   on(window,'blur',()=>{keys.clear();for(const id of [...held.keys()])up(id)})
+  // With a mouse: point to aim, and the buttons swing (an action names its own).
+  const clicked=new Map()
+  on(window,'pointermove',e=>{if(e.pointerType==='mouse')mouse={x:e.clientX,y:e.clientY}})
+  on(window,'pointerdown',e=>{
+    if(pad.hidden||e.pointerType!=='mouse'||e.target.id!=='scene')return
+    mouse={x:e.clientX,y:e.clientY}
+    const a=actions.find(a=>a.button===e.button)
+    if(a){e.preventDefault();clicked.set(e.button,a.id);down(a.id)}
+  })
+  on(window,'pointerup',e=>{const id=clicked.get(e.button);if(id){clicked.delete(e.button);up(id)}})
+  on(window,'contextmenu',e=>{if(!pad.hidden&&e.target.id==='scene')e.preventDefault()})
   function drag(e){
     const r=stick.getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/(r.width*.34),z=(e.clientY-r.top-r.height/2)/(r.height*.34),d=Math.max(1,Math.hypot(x,z))
     axis={x:x/d,z:z/d};knob.style.transform=`translate(${axis.x*r.width*.3}px,${axis.z*r.height*.3}px)`
@@ -44,11 +56,14 @@ export function courtPad(actions,{hint}){
       const d=Math.max(1,Math.hypot(x,z));return {x:x/d,z:z/d}
     },
     held:id=>held.has(id),
-    show(on){pad.hidden=!on;if(!on){keys.clear();held.clear();axis={x:0,z:0}}},
+    get touch(){return touch()},
+    // Where the mouse points on screen, once one has moved.
+    get mouse(){return mouse},
+    show(on){pad.hidden=!on;if(!on){keys.clear();held.clear();clicked.clear();axis={x:0,z:0}}},
     score(a,b,label,ga='',gb=''){text(board[0],a);text(board[1],b);text(names,label);text(games[0],ga);text(games[1],gb)},
     info(value){text(find('.cp-info'),value)},
     // Hints name keys or the stick, whichever is in use.
-    hint(value=hint){const n=find('.cp-hint'),touch=document.documentElement.classList.contains('hud-touch')||document.body.classList.contains('hud-touch')||matchMedia('(pointer:coarse)').matches;text(n,value?.keys?value[touch?'touch':'keys']:value||'');n.hidden=!value},
+    hint(value=hint){const n=find('.cp-hint');text(n,value?.keys?value[touch()?'touch':'keys']:value||'');n.hidden=!value},
     shout(title,sub='',tone=''){const n=find('.cp-shout');n.firstElementChild.textContent=title;n.lastElementChild.textContent=sub;n.dataset.tone=tone;n.classList.remove('pop');void n.offsetWidth;n.classList.add('pop');clearTimeout(shoutAt);shoutAt=setTimeout(()=>n.classList.remove('pop'),1150)},
     // The opponent has something to say.
     say(name,words){const n=find('.cp-say');n.firstElementChild.textContent=name;n.lastElementChild.textContent=words;n.classList.add('on');clearTimeout(sayAt);sayAt=setTimeout(()=>n.classList.remove('on'),2600)},

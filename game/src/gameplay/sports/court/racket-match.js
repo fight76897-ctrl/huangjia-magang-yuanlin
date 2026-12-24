@@ -55,11 +55,14 @@ function table({block,line}){
 // How each sport feels: speeds in m/s, times in seconds, distances in metres.
 const rules={
   badminton:{equip:'court:badminton',length:.5,draw:strung(0xf0b13c,0x17333f,1),foe:strung(0x3f8fd6,0x402a2a,1),run:5.4,base:3.9,front:.7,back:7.6,side:3.5,arm:.86,top:2.62,low:.22,stand:.80,camera:[3.75,9.4,61],look:[.6,-.7],chase:[.66,.32],
-    names:['高远球','杀球','网前吊球'],actions:['击球','杀球','吊球'],hint:{keys:'WASD 跑位，按住方向决定落点\n空格 击球　K 杀球　L 吊球',touch:'摇杆跑位，按住方向决定落点\n圆圈收拢时出手'}},
+    depth:{hit:[3,6.3],power:[2.5,5.8],soft:[.8,2.2]},mark:.46,
+    names:['高远球','杀球','网前吊球'],actions:['击球','杀球','吊球'],hint:{keys:'WASD 自己跑到绿圈，鼠标指向对面瞄准落点\n左键/空格 击球　右键/K 杀球　L 吊球\n落点圈收拢时出手，按早了会打歪',touch:'摇杆跑位，按住方向决定落点\n圆圈收拢时出手'}},
   table:{equip:'court:table',length:.205,draw:paddle(0xc8322b),foe:paddle(0x2456a8),run:3.0,base:1.98,front:1.5,back:3.35,side:1.55,arm:.66,top:1.75,low:.62,stand:.46,camera:[2.75,4.05,50],look:[.74,-.15],shift:-.5,chase:[.37,.30],
-    names:['推挡','弧圈抢攻','搓短球'],actions:['推挡','抢攻','搓球'],hint:{keys:'WASD 跑位，按住方向决定落点\n空格 推挡　K 抢攻　L 搓短球',touch:'摇杆跑位，按住方向决定落点\n圆圈收拢时出手'}},
+    depth:{hit:[.55,1.22],power:[.7,1.28],soft:[.2,.65]},mark:.085,
+    names:['推挡','弧圈抢攻','搓短球'],actions:['推挡','抢攻','搓球'],hint:{keys:'WASD 自己跑位，鼠标指向对面瞄准落点\n左键/空格 推挡　右键/K 抢攻　L 搓短球\n落点圈收拢时出手，按早了会打歪',touch:'摇杆跑位，按住方向决定落点\n圆圈收拢时出手'}},
   tennis:{equip:'court:tennis',length:.55,draw:strung(0xe8553d,0x22272c,1.18,true),foe:strung(0x3f6fd6,0x22272c,1.18,true),run:6.6,base:12.3,front:1.1,back:16.2,side:6.6,arm:.92,top:2.85,low:.2,stand:.96,camera:[5.6,9.2,38],look:[1.0,-8],chase:[.64,.32],
-    names:['上旋球','重击','放小球'],actions:['击球','重击','小球'],hint:{keys:'WASD 跑位，按住方向决定落点\n空格 击球　K 重击　L 小球/挑高',touch:'摇杆跑位，按住方向决定落点\n圆圈收拢时出手'}}
+    depth:{hit:[5,11.4],power:[5,11.2],soft:[1.5,5.5]},mark:.7,
+    names:['上旋球','重击','放小球'],actions:['击球','重击','小球'],hint:{keys:'WASD 自己跑位，鼠标指向对面瞄准落点\n左键/空格 击球　右键/K 重击　L 小球/挑高\n落点圈收拢时出手，按早了会打歪',touch:'摇杆跑位，按住方向决定落点\n圆圈收拢时出手'}}
 }
 // The same rackets for whoever plays on a court without a match.
 export const rackets=Object.fromEntries(Object.entries(rules).map(([kind,{length,draw,equip}])=>[kind,{length,draw,equip}]))
@@ -89,11 +92,13 @@ function match({scene,hero,camera,chime,activity,memory,rival:inviter},sport,{x:
   ball.name='CourtBall';ball.castShadow=true
   const flat=(geometry,color,opacity)=>{const m=new T.Mesh(geometry.rotateX(-Math.PI/2),new T.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false}));m.renderOrder=3;court.add(m);return m}
   const shade=flat(new T.CircleGeometry(1,24),0x07191c,.42),spot=flat(new T.RingGeometry(.62,1,36),0xffd257,.9),dot=flat(new T.CircleGeometry(.3,24),0xffd257,.75)
+  // With keys and a mouse: where to stand, and where the shot is meant to go.
+  const stance=flat(new T.RingGeometry(.84,1,40),0xffffff,.7),target=flat(new T.RingGeometry(.4,1,32),0xff5b2e,.95)
   // A ribbon of recent positions makes fast balls readable.
   const count=16,trailAt=new Float32Array(count*3),trailColor=new Float32Array(count*4),trailShape=new T.BufferGeometry()
   trailShape.setAttribute('position',new T.BufferAttribute(trailAt,3));trailShape.setAttribute('color',new T.BufferAttribute(trailColor,4))
   const trail=new T.Points(trailShape,new T.PointsMaterial({size:s.radius*(sport==='table'?3:4.4),vertexColors:true,transparent:true,depthWrite:false}));trail.frustumCulled=false;court.add(trail)
-  const pad=courtPad([{id:'hit',name:r.actions[0],key:'空格 / J',code:['KeyJ'],main:true},{id:'power',name:r.actions[1],key:'K',code:['KeyK']},{id:'soft',name:r.actions[2],key:'L',code:['KeyL']}],{hint:r.hint})
+  const pad=courtPad([{id:'hit',name:r.actions[0],key:'左键 / 空格',code:['KeyJ'],button:0,main:true},{id:'power',name:r.actions[1],key:'右键 / K',code:['KeyK'],button:2},{id:'soft',name:r.actions[2],key:'中键 / L',code:['KeyL'],button:1}],{hint:r.hint})
   const players=[hero,foe].map((person,i)=>{
     const body=courtPlayer(person,{own:!i})
     const arm=racketArm(body,{kind:sport,draw:()=>{const m=part(scene,r.equip+i,i?r.foe:r.draw);m.name=i?'RivalRacket':'PlayerRacket';m.castShadow=true;return m},parent:scene})
@@ -129,12 +134,24 @@ function match({scene,hero,camera,chime,activity,memory,rival:inviter},sport,{x:
     wait=board.server?1.15:0
     pad.info(board.server?`${npcName} 发球`:sport==='badminton'?'你发球：按击球键':'你发球：按一次抛球，再按一次击出')
   }
-  const target=(p,u,v)=>({x:u,z:-p.sign*v})
+  const goalOf=(p,u,v)=>({x:u,z:-p.sign*v})
+  // The mouse on the far side of the net, as across and depth.
+  const ray=new T.Raycaster(),ndc=new T.Vector2(),level0=new T.Plane(new T.Vector3(0,1,0)),hitAt=new T.Vector3()
+  function pointed(){
+    const m=!pad.touch&&pad.mouse
+    if(!m)return null
+    ray.setFromCamera(ndc.set(m.x/innerWidth*2-1,1-m.y/innerHeight*2),camera)
+    level0.constant=-(cy+(s.top??s.floor))
+    if(!ray.ray.intersectPlane(level0,hitAt))return null
+    const dx=hitAt.x-cx,dz=hitAt.z-cz
+    return {u:clamp(dx*cs-dz*sn,-s.half[0]*.95,s.half[0]*.95),v:-(dx*sn+dz*cs)}
+  }
   // Send the ball away. `sharp` from 0 to 1 says how well the stroke was hit.
   function strike(p,kind,sharp,serve=false,timing=''){
     const from={x:b.x,y:b.y,z:b.z},foeP=players[1-p.i],high=b.y>(sport==='badminton'?1.75:sport==='table'?1.12:1.55)
-    let dir=p.i?p.dir:pad.stick
-    const wide=s.half[0]*(serve?.7:.8),lead=clamp(dir.x*1.15,-1,1)
+    const aimed=p.i?null:pointed()
+    let dir=p.i?p.dir:aimed?{x:clamp(aimed.u/(s.half[0]*.8),-1,1),z:0}:pad.stick
+    const wide=s.half[0]*(serve?.7:.8),lead=clamp(dir.x*(aimed?1:1.15),-1,1)
     let u=wide*lead||(-foeP.u*.35+(Math.random()-.5)*wide*.5),v,time,o={spin:0,margin:.14},name=r.names[kind==='power'?1:kind==='soft'?2:0]
     const deep=clamp(-dir.z*(p.i?-1:1),-1,1)
     if(sport==='badminton'){
@@ -154,11 +171,16 @@ function match({scene,hero,camera,chime,activity,memory,rival:inviter},sport,{x:
       else if(kind==='soft'){const close=foeP.v<6;v=close?10.2:2.9;time=close?2.1:1.25;o={spin:close?0:-3,margin:close?2.4:.25};name=close?'挑高球':'小球'}
       else{v=9.0+deep*1.2;time=1.12;o={spin:6,margin:.45}}
     }
+    // The mouse places the ball, within what that stroke can reach.
+    if(aimed&&!serve){
+      u=aimed.u
+      v=clamp(aimed.v,...(name==='挑高球'&&sport==='tennis'?[8.5,11.2]:r.depth[kind]))
+    }
     // Rushed strokes fly less true, hard ones forgive less.
     const loose=(1-sharp)*(kind==='power'?1.25:.9)+(serve?.02:.05)
     const spread=s.half[0]*.52*loose,over=s.half[1]*.17*loose
     const rand=()=>(Math.random()+Math.random()-1)*1.4
-    const goal=target(p,u+rand()*spread,Math.max(.25,v+rand()*over))
+    const goal=goalOf(p,u+rand()*spread,Math.max(.25,v+rand()*over))
     const fly=aim(s,from,goal,time*(1+.18*(1-sharp)),o)
     // A poor stroke can find the net.
     if(!serve&&Math.random()<loose*loose*(kind==='soft'?.42:.26))fly.y-=sport==='table'?.7:1.5
@@ -171,7 +193,7 @@ function match({scene,hero,camera,chime,activity,memory,rival:inviter},sport,{x:
     const loud=kind==='power'?1:.6
     chime(sport==='table'?1150:sport==='tennis'?300:760,.07,.07*loud+.03,sport==='table'?820:sport==='tennis'?150:300)
     if(kind==='power'&&!serve){shakeAge=0;if(!p.i&&sharp>.84)pad.shout(`漂亮的${name}！`,'','small');chime(220,.12,.08,90)}
-    lastShot=name;if(!p.i)pad.info(`${name}${sharp<.45?' · 没站稳':{good:' · 时机完美',early:' · 按早了',late:' · 按晚了'}[timing]??''}`)
+    lastShot=name;if(!p.i)pad.info(`${name}${sharp<.45?' · 没站稳':{good:' · 时机完美',early:' · 按早了',wild:' · 按太早了',late:' · 按晚了'}[timing]??''}`)
     phase='rally';age=0
   }
   // ------------------------------------------------------------- opponent plan
@@ -224,7 +246,9 @@ function match({scene,hero,camera,chime,activity,memory,rival:inviter},sport,{x:
       swingServe(me,.16);return
     }
     if(hitter===0)return
-    me.charge=0;me.kind=id
+    // With keys, the first press sets the timing: mashing swings early.
+    if(pad.touch||me.charge==null)me.charge=0
+    me.kind=id
   }
   // The shot leaves by itself when the ball arrives, holding only adds power.
   pad.listen(id=>press(id),()=>{})
@@ -303,11 +327,13 @@ function match({scene,hero,camera,chime,activity,memory,rival:inviter},sport,{x:
     }
   }
   function control(dt){
-    // The player: the stick leads, the feet help when it is free.
+    // The player: the stick leads. On a touch screen the feet help when it is
+    // free; with keys you get to the ball yourself.
     const a=pad.stick,stick=Math.hypot(a.x,a.z)>.15,receiving=phase==='rally'&&hitter===1
     me.plan=receiving?meet(me):null
     const slow=me.kind?.82:1
     if(stick&&!me.arm.busy)strideTo(me,{u:me.u+a.x*2,v:me.v+a.z*2},r.run*slow,dt)
+    else if(receiving&&!pad.touch)strideTo(me,me,r.run,dt)
     else if(receiving&&me.plan&&flight.t>.12)strideTo(me,me.plan.stand,r.run*(stick?.5:.74),dt)
     else if(phase==='rally')strideTo(me,me.to??home(me),r.run*.45,dt)
     else strideTo(me,{u:me.serveU??0,v:me.serveV??r.base},r.run*.7,dt)
@@ -354,8 +380,11 @@ function match({scene,hero,camera,chime,activity,memory,rival:inviter},sport,{x:
     const run=Math.hypot(p.vu,p.vv)/r.run
     let sharp=1-best.score*.62-run*.16
     // The ring on the floor closes when the ball arrives: press then.
-    const held=me.charge??0,timing=held<.03?'late':held<.34?'good':held<.75?'fine':'early'
-    if(!p.i)sharp+={late:-.16,good:.12,fine:-.02,early:-.14}[timing]
+    const held=me.charge??0
+    // Keys and mouse ask for a tighter window than a thumb on a screen.
+    const timing=pad.touch?held<.03?'late':held<.34?'good':held<.75?'fine':'early'
+      :held<.02?'late':held<.26?'good':held<.45?'fine':held<.8?'early':'wild'
+    if(!p.i)sharp+={late:-.18,good:.12,fine:-.04,early:-.18,wild:-.34}[timing]
     else sharp=clamp(sharp,.2,1)*(.80+.2*level())-Math.max(0,rally-7)*.018
     p.meet={...best,sharp:clamp(sharp,.05,1),kind:p.kind,left:best.left,timing:p.i?'':timing}
     p.arm.start(world(best.x,best.z,best.y,new T.Vector3()),Math.max(.05,best.left))
@@ -419,7 +448,7 @@ function match({scene,hero,camera,chime,activity,memory,rival:inviter},sport,{x:
     if(show.on){
       // Only the winner is in the picture, with the racket still in hand.
       const star=over===0?me:it
-      spot.visible=dot.visible=shade.visible=ball.visible=trail.visible=false
+      spot.visible=dot.visible=shade.visible=ball.visible=trail.visible=stance.visible=target.visible=false
       world(star.i?.1:-.1,end*star.sign,sport==='badminton'?.018:0,tmp)
       show.draw(t,star.body,tmp.x,tmp.y,tmp.z,(star.i?Math.PI:0)-yaw,!star.i,()=>star.arm.solve(()=>{}))
       const other=players[1-star.i];world(other.sign*2.6,other.sign*r.base,0,other.body.root.position);other.body.root.updateMatrixWorld(true);other.arm.solve()
@@ -453,6 +482,18 @@ function match({scene,hero,camera,chime,activity,memory,rival:inviter},sport,{x:
       spot.position.set(x,floorAt(x,z)+.014,z);dot.position.copy(spot.position);spot.scale.setScalar(size*(1+1.5*left));dot.scale.setScalar(size)
       const ready=me.kind?0x7be0ad:0xffd257;spot.material.color.setHex(ready);dot.material.color.setHex(ready)
     }
+    const stand=!pad.touch&&phase==='rally'&&hitter===1&&me.plan?.stand
+    stance.visible=!!stand
+    if(stand){
+      stance.position.set(stand.u,floorAt(stand.u,stand.v)+.012,stand.v);stance.scale.setScalar(Math.max(.16,r.arm*.45))
+      stance.material.color.setHex(Math.hypot(stand.u-me.u,stand.v-me.v)<r.arm*.5?0x7be0ad:0xffffff)
+    }
+    const aimed=phase!=='point'&&!show.on&&pointed()
+    target.visible=!!aimed
+    if(aimed){
+      const v=-clamp(aimed.v,...r.depth.hit)
+      target.position.set(aimed.u,floorAt(aimed.u,v)+.016,v);target.scale.setScalar(r.mark)
+    }
     const flying=phase==='rally'||phase==='point'
     for(let i=count-1;i>0;i--){trailAt.copyWithin(i*3,(i-1)*3,i*3)}
     trailAt.set([b.x,b.y,b.z],0)
@@ -474,8 +515,9 @@ function match({scene,hero,camera,chime,activity,memory,rival:inviter},sport,{x:
   function dispose(){
     pad.dispose()
     for(const p of players){p.arm.dispose();p.body.dispose()}
-    foe.root.removeFromParent();court.removeFromParent();shade.geometry.dispose();spot.geometry.dispose();dot.geometry.dispose();trailShape.dispose()
-    for(const m of [shade,spot,dot,trail])m.material.dispose()
+    foe.root.removeFromParent();court.removeFromParent();trailShape.dispose()
+    for(const m of [shade,spot,dot,stance,target])m.geometry.dispose()
+    for(const m of [shade,spot,dot,stance,target,trail])m.material.dispose()
   }
   for(const p of players){p.u=p.sign*.3;p.v=r.base}
   return {reset,press:()=>press('hit'),update,dispose,free:true,say:words=>pad.say(npcName,words),

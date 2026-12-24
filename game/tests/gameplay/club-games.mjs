@@ -126,13 +126,16 @@ async function run(touch){
     // The ball games run in real time: move, aim and press through the keys.
     const down=(code,on)=>window.dispatchEvent(new KeyboardEvent(on?'keydown':'keyup',{code,cancelable:true})),tap=code=>{down(code,true);down(code,false)}
     function rackets(win){
-      const v=game.inner.view,{phase,me,flight,board,hitter}=v
+      const v=game.inner.view,{phase,me,flight,board,hitter}=v,hold=(c,on)=>{if(!!pressed[c]!==!!on){pressed[c]=on;down(c,on)}}
       if(phase==='serve'&&!board.server){if(++rackets.wait>24){tap('KeyJ');rackets.wait=0}}
       else if(phase==='toss'&&!board.server){if(++rackets.wait===(kind==='clubTennis'?26:12)){tap('KeyJ');rackets.wait=0}}
       else if(win&&phase==='rally'&&hitter===1&&!me.kind&&me.plan&&me.plan.t-flight.t<.42)tap(rackets.turn++%3?'KeyJ':'KeyK')
-      if(me.meet&&!rackets.aim)down(rackets.aim=me.u>0?'KeyD':'KeyA',true);else if(!me.meet&&rackets.aim){down(rackets.aim,false);rackets.aim=null}
+      // Aim while the racket swings; otherwise run to the ball, as keys require.
+      const run=win&&!me.meet&&phase==='rally'&&hitter===1&&me.plan
+      const du=run?me.plan.stand.u-me.u:0,dv=run?me.plan.stand.v-me.v:0
+      hold('KeyD',me.meet?me.u>0:du>.15);hold('KeyA',me.meet?me.u<=0:du<-.15);hold('KeyS',dv>.15);hold('KeyW',dv<-.15)
     }
-    Object.assign(rackets,{wait:0,turn:0,aim:null})
+    Object.assign(rackets,{wait:0,turn:0})
     const pressed={}
     function hoops(win){
       const {phase,me,it,owner,clear,ball}=game.inner.view,rim=12.425,hold=(c,on)=>{if(!!pressed[c]!==!!on){pressed[c]=on;down(c,on)}}
