@@ -76,36 +76,57 @@ export function cuddle(people,t,hug,kiss){
 const jA=new T.Vector3(),jWrist=new T.Vector3(),jAxis=new T.Vector3(),jElbow=new T.Vector3()
 const jPole=new T.Vector3(),jQ=new T.Quaternion(),jInv=new T.Quaternion(),jDown=new T.Quaternion(1,0,0,0)
 const jOrient=new T.Quaternion(),jVertical=new T.Vector3(0,-1,0)
+const jForeDir=new T.Vector3(),jPalmDir=new T.Vector3(),jX=new T.Vector3(),jZ=new T.Vector3()
+const jBasis=new T.Matrix4(),jTwist=new T.Quaternion(),jFShare=new T.Quaternion(),jAShare=new T.Quaternion(),jId=new T.Quaternion()
 function aimHandBone(bone,direction){
   bone.parent.updateMatrixWorld(true)
   bone.parent.getWorldQuaternion(jInv).invert()
   bone.quaternion.copy(jInv).multiply(jQ.setFromUnitVectors(jVertical,direction.normalize()).multiply(jOrient))
 }
-// Clasp both palms face-to-face with gently curled fingers. Offset slightly
-// front-to-back along the walking axis so the palms meet instead of clipping
-// or sitting back-to-back.
+// Clasp both palms face-to-face with interlaced fingers (offset by half the
+// ~17 mm finger pitch laterally and ~26 mm front-to-back). Same-sign palm
+// local +X alignment faces RPalm's inner -X and LPalm's inner +X together while
+// keeping both thumbs aligned on the same side. Spread Y-axis pronation across
+// upper arm, forearm and wrist (matching avatar-runtime.js / pet-contact.js)
+// so neither the wrist nor the elbow twists shut.
 export function joinHands(member,center,yaw,sign){
   const {root,arm,fore,palm}=member
   if(!arm||!fore||!palm)return
   if(root)root.updateMatrixWorld(true)
   const rightX=cos(yaw),rightZ=-sin(yaw),fwdX=-sin(yaw),fwdZ=-cos(yaw)
   const scale=root?.scale?.y??1
+  const isLeft=palm.name.startsWith('L')
+  const curlSign=isLeft?-1:1
   arm.getWorldPosition(jA)
-  jWrist.set(center.x+sign*(rightX*.003-fwdX*.013),center.y+.072,center.z+sign*(rightZ*.003-fwdZ*.013))
+  jWrist.set(center.x+sign*(rightX*.0042-fwdX*.013),center.y+.048,center.z+sign*(rightZ*.0042-fwdZ*.013))
   jAxis.subVectors(jWrist,jA)
   const l=fore.position.length()*scale,r=palm.position.length()*scale,len=clamp(jAxis.length(),.05,l+r-.0001)
   const along=(l*l+len*len-r*r)/(2*len)
-  jAxis.normalize();jPole.set(sign*rightX*.32-fwdX,0,sign*rightZ*.32-fwdZ)
+  jAxis.normalize();jPole.set(sign*rightX*.45-fwdX*.65,0,sign*rightZ*.45-fwdZ*.65)
   jPole.addScaledVector(jAxis,-jPole.dot(jAxis)).normalize()
   jElbow.copy(jA).addScaledVector(jAxis,along).addScaledVector(jPole,Math.sqrt(Math.max(0,l*l-along*along)))
   jOrient.setFromAxisAngle(jVertical,-yaw).multiply(jDown)
-  aimHandBone(arm,jAxis.subVectors(jElbow,jA));aimHandBone(fore,jAxis.subVectors(jWrist,jElbow))
+  aimHandBone(arm,jAxis.subVectors(jElbow,jA))
+  jForeDir.subVectors(jWrist,jElbow).normalize()
+  aimHandBone(fore,jForeDir)
   fore.updateMatrixWorld(true)
   fore.getWorldQuaternion(jInv).invert()
-  palm.quaternion.copy(jInv).multiply(jOrient);palm.rotateY(sign*1.48);palm.rotateZ(sign*-.08)
+  jPalmDir.set(0,-1,0).lerp(jForeDir,.14).normalize()
+  jX.set(fwdX,0,fwdZ)
+  jX.addScaledVector(jPalmDir,-jX.dot(jPalmDir)).normalize()
+  jZ.crossVectors(jX,jPalmDir).normalize()
+  palm.quaternion.copy(jInv).multiply(jQ.setFromRotationMatrix(jBasis.makeBasis(jX,jPalmDir,jZ)))
+  jTwist.set(0,palm.quaternion.y,0,palm.quaternion.w).normalize()
+  jFShare.slerpQuaternions(jId,jTwist,.9)
+  fore.quaternion.multiply(jFShare)
+  palm.quaternion.premultiply(jFShare.invert())
+  jAShare.slerpQuaternions(jId,jTwist,.45)
+  arm.quaternion.multiply(jAShare)
+  fore.quaternion.premultiply(jAShare.invert())
   for(const digit of palm.children){
     if(!digit.isBone)continue
-    digit.rotation.z=-sign*(digit.name.endsWith('Digit4')?.32:.52)
+    if(digit.name.endsWith('Digit4'))digit.rotation.set(0,0,curlSign*.14)
+    else digit.rotation.set(0,0,curlSign*(.9+Number(digit.name.slice(-1))*.02))
   }
   palm.updateMatrixWorld(true)
 }
