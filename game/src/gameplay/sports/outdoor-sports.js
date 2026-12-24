@@ -7,10 +7,14 @@ import {student} from '../../actors/player/people.js'
 import {upper,fore} from '../../actors/avatar/avatar-student.js'
 import {solveLeg,soleOffset} from '../../vehicles/bicycle/cycling.js'
 import {noteLane} from './note-lane.js'
+import {seeded} from '../../shared/utils/random.js'
 import './outdoor-sports.css'
 
 const {clamp}=T.MathUtils
-const beats=16,period=.78,windowSize=.155,lane=-40.77
+const beats=16,period=.78,dash=.6,windowSize=.155,lane=-40.77
+// Seconds between footfalls that keep a sprinter at full stretch: long strides
+// out of the blocks, quick ones at the line.
+const cadence=distance=>distance<12?.25:distance<40?.2:.18
 const up=new T.Vector3(0,1,0),axis=new T.Vector3(),toward=new T.Vector3(),pole=new T.Vector3()
 const basis=new T.Matrix4(),inverse=new T.Quaternion()
 const acos=v=>Math.acos(clamp(v,-1,1))
@@ -97,7 +101,7 @@ function sprintCourse(scene,hero,camera){
     const line=new T.Mesh(geometry,paint),[x,v]=trackPoint(lane,z)
     line.position.set(x,-.029,v);line.rotation.y=-stadium.yaw;group.add(line)
   }
-  const rivals=[7.5,7.05]
+  const rivals=[8.05,7.6]
   const covered=(speed,time)=>speed*(time-.58*(1-Math.exp(-time/.58)))
   return {
     rank(time){return 1+rivals.filter(speed=>covered(speed,time)>=60).length},
@@ -119,11 +123,22 @@ function sprintCourse(scene,hero,camera){
   }
 }
 
-export function sportSession({state,hero,camera,chime,finish,kind,scene}){
+// Which side each drum beat calls: together to find the beat, then by sides,
+// with a quicker drum for the last four strokes.
+function drumCalls(rand){
+  let at=0
+  return Array.from({length:beats},(_,i)=>{
+    at+=i<12?period:dash
+    const dir=i<4||i%4===3?0:rand()<.5?-1:1
+    return {id:i+1,at,dir,text:['左','齐','右'][dir+1],tone:['left','','right'][dir+1],state:''}
+  })
+}
+
+export function sportSession({state,hero,camera,chime,finish,kind,scene,versus}){
   const dragon=kind==='dragon',visible=hero.root.visible
   const course=dragon?dragonCourse(scene,hero,camera):sprintCourse(scene,hero,camera)
   const hud=document.createElement('section')
-  hud.id='outdoorSport'
+  hud.id='outdoorSport';hud.dataset.sport=dragon?'dragon':'sprint'
   hud.innerHTML=`<header><h2>${dragon?'景湖 · 龙舟赛':'田径场 · 60 米'}</h2>
     <button type="button" class="os-exit">退出</button></header>
     <div class="os-score"><b></b><span></span></div>
@@ -133,24 +148,27 @@ export function sportSession({state,hero,camera,chime,finish,kind,scene}){
   const find=selector=>hud.querySelector(selector),action=find('.os-action'),exit=find('.os-exit')
   const score=find('b'),stat=find('span'),feedback=find('strong'),meter=find('.os-meter'),bar=find('.os-meter i')
   find('h2').prepend(createElement(dragon?Ship:Flag));exit.prepend(createElement(LogOut))
-  // The dragon boat shows its drum beats coming; the sprint shows its speed.
-  const lane=dragon?noteLane(meter.parentElement,{before:meter}):null
-  const calls=Array.from({length:beats},(_,i)=>({id:i+1,at:(i+1)*period,text:'划',state:''}))
-  if(lane)meter.remove()
-  // Sprinting takes both feet: the second button joins in once the race is on.
-  const feet=dragon?[]:[action,document.createElement('button')]
-  if(feet.length){
-    feet[1].type='button';feet[1].className='os-action';feet[1].hidden=true;action.after(feet[1])
-  }
+  // The dragon boat shows its drum beats coming; the sprint shows its rhythm.
+  const track=dragon?noteLane(meter.parentElement,{before:meter}):null
+  if(track)meter.remove()
+  const rand=versus?seeded(versus.seed):Math.random
+  let calls=dragon?drumCalls(rand):[]
+  // A second foot, or the two sides of the boat, join in once the race is on.
+  const extra=()=>{const b=document.createElement('button');b.type='button';b.className='os-action';b.hidden=true;return b}
+  const pads=dragon?[extra(),action,extra()]:[action,extra()]
+  if(dragon){action.before(pads[0]);action.after(pads[2])}else action.after(pads[1])
+  const dirs=dragon?[-1,0,1]:[-1,1]
   document.body.append(hud);hero.root.visible=true
-  let mode='ready',elapsed=0,lastTime=0,hits=0,lastHit=0,lastPress=-1,boost=0,distance=0,speed=0,disposed=false
-  let cooldown=0,runout=0,foot=0,stumbled=-1
+  let mode='ready',elapsed=0,lastTime=0,hits=0,perfect=0,lastPress=-1,rhythm=0,distance=0,speed=0,disposed=false
+  let cooldown=0,runout=0,foot=0,penalty=0,drum=0,noted=-1,reported=0
 
   function complete(value){
     mode='done';state.memory.set(kind,value)
-    cooldown=.8;action.disabled=true;showFeet(false)
-    feedback.textContent=dragon?`抵达终点 · 合拍 ${hits} / ${beats}`:`第 ${course.rank(elapsed)} 名 · ${value.toFixed(2)} 秒`
-    action.replaceChildren(createElement(RotateCcw),'再赛一次')
+    cooldown=.8;action.disabled=true;showPads(false)
+    feedback.textContent=dragon?`抵达终点 · 合拍 ${hits} / ${beats}`
+      :`第 ${course.rank(value)} 名 · ${value.toFixed(2)} 秒${penalty?`（含抢跑 ${penalty.toFixed(1)} 秒）`:''}`
+    action.replaceChildren(createElement(RotateCcw),versus?'返回':'再赛一次')
+    versus?.report({score:dragon?hits*100+perfect*20:Math.round(10000-value*100),text:dragon?`合拍 ${hits}`:`${value.toFixed(2)} 秒`,done:true})
     chime?.(660,.36,.1,1320)
   }
 
@@ -158,45 +176,74 @@ export function sportSession({state,hero,camera,chime,finish,kind,scene}){
     const hint=document.createElement('kbd');hint.textContent=keys
     button.replaceChildren(createElement(icon),text,hint)
   }
-  function showFeet(on){
-    if(!feet.length)return
-    feet[1].hidden=!on;hud.toggleAttribute('data-feet',on)
-    if(on){label(feet[0],Footprints,'左脚','A / ←');label(feet[1],Footprints,'右脚','D / →')}
+  function showPads(on){
+    for(const b of pads)if(b!==action)b.hidden=!on
+    hud.toggleAttribute('data-feet',on)
+    if(!on)return
+    if(dragon){label(pads[0],Ship,'左舷','A / ←');label(action,Ship,'齐桨','空格');label(pads[2],Ship,'右舷','D / →')}
+    else{label(pads[0],Footprints,'左脚','A / ←');label(pads[1],Footprints,'右脚','D / →')}
   }
-  // side is -1 or 1 for a named foot; without one the runner simply alternates.
+  function start(){
+    mode='count';elapsed=-3;lastPress=noted=-1;hits=perfect=rhythm=distance=speed=runout=foot=penalty=drum=reported=0
+    if(dragon){track.clear();calls=drumCalls(rand)}
+    showPads(true);for(const b of pads){b.classList.remove('os-next','os-now');b.style.removeProperty('--spread')}
+    feedback.textContent='3';chime?.(390,.12,.08)
+  }
+  function say(text){noted=elapsed;feedback.textContent=text}
+  // side is -1 or 1 for a named foot or gunwale, 0 for both sides together.
+  // A sprinter without a named foot simply alternates.
   function press(side=0){
-    if(disposed||state.paused||cooldown>0)return
+    if(disposed||state.paused||cooldown>0||versus&&!versus.go())return
     if(mode==='ready'||mode==='done'){
       if(side)return
-      mode='count';elapsed=-3;lastPress=-1;hits=lastHit=boost=distance=speed=runout=foot=0;stumbled=-1
-      lane?.clear();for(const call of calls)call.state=''
-      if(dragon)action.replaceChildren(createElement(Ship),'划桨')
-      else showFeet(true)
-      feedback.textContent='3';chime?.(390,.12,.08)
+      if(mode==='done'&&versus)return finish()
+      return start()
+    }
+    if(mode==='count'){
+      // Off before the gun costs half a second, up to three times.
+      if(side&&!dragon&&elapsed>-2.8){penalty=Math.min(1.5,penalty+.5);say('抢跑！成绩 +0.5 秒');chime?.(180,.18,.1,90)}
       return
     }
-    if(mode!=='go'||elapsed-lastPress<(dragon?.25:.105))return
+    if(dragon)return stroke(side)
+    if(!side)return say('用 A / D 左右交替迈步')
+    const first=lastPress<0,gap=first?0:elapsed-lastPress,ideal=cadence(distance)
+    if(!first&&gap<.08)return
+    let value
+    if(side===foot){value=.1;speed*=.82;say('左右交替！')}
+    else if(first){value=elapsed<.3?.9:.6;say(elapsed<.3?'起跑漂亮！':'起跑慢了')}
+    else if(Math.abs(gap-ideal)<=.035){value=1;say('节奏正好')}
+    else if(Math.abs(gap-ideal)<=.07){value=.72;say(gap<ideal?'稍快':'稍慢')}
+    else if(gap<ideal){value=.2;speed*=.9;say('太急了，步子乱了')}
+    else{value=.4;say('慢了')}
+    foot=side;lastPress=elapsed;rhythm=first?value:rhythm+(value-rhythm)*.45
+    chime?.(150+110*value,.06,.035,value>.5?110:70)
+    for(const [i,button] of pads.entries()){button.classList.toggle('os-next',dirs[i]!==foot);button.classList.remove('os-now')}
+  }
+  function stroke(side){
+    const call=calls.find(c=>!c.state&&Math.abs(elapsed-c.at)<=windowSize)
     lastPress=elapsed
-    if(dragon){
-      const beat=Math.max(1,Math.round(elapsed/period)),error=elapsed-beat*period
-      if(beat===lastHit)return
-      if(beat>=1&&beat<=beats&&Math.abs(error)<=windowSize){
-        lastHit=beat;hits++;feedback.textContent=Math.abs(error)<.065?'正中鼓点':'合拍'
-        calls[beat-1].state='hit'
-        chime?.(540,.13,.09,850)
-      }else feedback.textContent=error<0?'早了':'晚了'
-    }else{
-      const step=side||(foot<0?1:-1),stumble=step===foot
-      foot=step
-      if(stumble)stumbled=elapsed
-      boost=Math.min(1,boost+(stumble?.12:.39));chime?.(165+90*boost,.06,.035,stumble?70:110)
-      for(const [i,button] of feet.entries())button.classList.toggle('os-next',(i?1:-1)!==foot)
+    if(!call){
+      const near=calls.find(c=>!c.state)
+      say(near&&elapsed<near.at?'早了':'晚了');return
     }
+    if(side!==call.dir){call.state='miss';say('划错边了');chime?.(196,.12,.08,98);return}
+    const exact=Math.abs(elapsed-call.at)<.065
+    call.state='hit';hits++;perfect+=exact;say(exact?'正中鼓点':'合拍');chime?.(540,.13,.09,850)
+    versus?.report({score:hits*100+perfect*20,text:`合拍 ${hits}`,done:false})
+  }
+  // How many beats have gone by, counting the part of the next one.
+  function beatPhase(time){
+    let i=0;while(i<beats&&time>=calls[i].at)i++
+    if(i===beats)return beats
+    const from=i?calls[i-1].at:0
+    return i+(time-from)/(calls[i].at-from)
   }
 
   function update(t,dt){
     if(disposed||state.paused)return
     lastTime=t
+    // Everyone in a contest leaves on the same signal.
+    if(versus&&mode==='ready'&&versus.go())start()
     if(mode==='done')runout+=dt
     if(cooldown>0){
       cooldown=Math.max(0,cooldown-dt)
@@ -206,66 +253,78 @@ export function sportSession({state,hero,camera,chime,finish,kind,scene}){
     if(mode==='count'||mode==='go')elapsed+=dt
     if(mode==='count'&&Math.floor(elapsed)!==Math.floor(old)){
       if(elapsed>=0){
-        mode='go';feedback.textContent=dragon?'跟上鼓点':'跑！';chime?.(830,.24,.09)
+        mode='go';say(dragon?'跟上鼓点':'跑！');chime?.(830,.24,.09)
       }else{feedback.textContent=String(Math.ceil(-elapsed));chime?.(390,.12,.08)}
     }
-    const time=Math.max(0,elapsed),tick=time/period
+    const time=Math.max(0,elapsed)
     if(mode==='go'){
+      const fresh=elapsed-noted<.45
       if(dragon){
-        if(Math.floor(tick)>Math.floor(Math.max(old,0)/period))chime?.(165,.18,.19,57)
-        if(elapsed-lastPress>.42)feedback.textContent=`第 ${clamp(Math.floor((time-windowSize)/period)+1,1,beats)} 拍`
-        if(time>=beats*period+windowSize)complete(hits)
+        while(drum<beats&&time>=calls[drum].at){drum++;chime?.(165,.18,.19,57)}
+        if(!fresh){const next=calls.find(c=>!c.state);feedback.textContent=next?`第 ${next.id} 拍 · ${['左舷','齐桨','右舷'][next.dir+1]}`:'冲线！'}
+        if(time>=calls.at(-1).at+windowSize)complete(hits)
       }else{
-        const step=time-Math.max(0,old),previous=speed
-        boost=Math.max(0,boost-step*1.18)
-        speed=T.MathUtils.damp(speed,5.55+3.32*boost,2.7,step)
+        const step=time-Math.max(0,old),previous=speed,ideal=cadence(distance)
+        // Standing still loses the rhythm.
+        if(lastPress>=0&&elapsed-lastPress>ideal*2.2)rhythm=Math.max(0,rhythm-step*1.6)
+        speed=T.MathUtils.damp(speed,rhythm>.01?3.2+5.8*rhythm:2.4,2.7,step)
         const advance=(speed+previous)*.5*step
         distance+=advance
         if(distance>=60){
           elapsed-=step*(distance-60)/advance;distance=60
-          complete(Number(elapsed.toFixed(2)))
-        }else feedback.textContent=elapsed-stumbled<.5?'左右交替！':distance>=50?'最后 10 米':boost>.68?'全速冲刺':'左右交替'
+          complete(Number((elapsed+penalty).toFixed(2)))
+        }else{
+          if(!fresh)feedback.textContent=distance>=50?'最后 10 米，步子再快点':rhythm>.85?'全速冲刺':'按节奏左右交替'
+          // A ring closes on the next foot; it lights up when it is time.
+          const due=lastPress<0?1:(elapsed-lastPress)/ideal
+          for(const button of pads){
+            const next=button.classList.contains('os-next')
+            button.style.setProperty('--spread',`${next?Math.round(16*Math.max(0,1-due)):0}px`)
+            button.classList.toggle('os-now',next&&Math.abs(due-1)*ideal<=.045)
+          }
+          if(elapsed>reported){reported=elapsed+.5;versus?.report({score:Math.round(distance*10),text:`${Math.round(distance)} 米`,done:false})}
+        }
       }
     }
     const fov=dragon?clamp(48+(.8-camera.aspect)*18+Math.max(0,.44-camera.aspect)*100,48,78):camera.aspect<.8?59:45
     if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
     meter.hidden=mode!=='go'
     if(dragon){
-      const progress=Math.min(1,tick/beats)
+      const progress=Math.min(1,time/calls.at(-1).at)
       score.textContent=`${hits} / ${beats} 拍`;stat.textContent=`${Math.round(41*progress)} 米`
-      lane.element.hidden=mode!=='count'&&mode!=='go'
+      track.element.hidden=mode!=='count'&&mode!=='go'
       for(const call of calls)if(!call.state&&elapsed>call.at+windowSize)call.state='miss'
-      if(!lane.element.hidden)lane.draw(elapsed,calls)
-      course.draw(t,progress,progress*beats*Math.PI*2)
+      if(!track.element.hidden)track.draw(elapsed,calls)
+      course.draw(t,progress,beatPhase(time)*Math.PI*2)
     }else{
       score.textContent=`${distance.toFixed(1)} / 60 米`;stat.textContent=`${Math.max(0,elapsed).toFixed(2)} 秒`
-      bar.style.width=`${boost*100}%`
+      bar.style.width=`${rhythm*100}%`
       course.draw(t,distance,Math.max(0,elapsed)+runout,speed,mode==='done')
     }
   }
 
   function key(event){
-    const side={KeyA:-1,ArrowLeft:-1,KeyD:1,ArrowRight:1}[event.code]
-    if(!side||event.altKey||event.ctrlKey||event.metaKey||event.isComposing)return
+    const side=(dragon?{KeyA:-1,ArrowLeft:-1,KeyD:1,ArrowRight:1,KeyW:0,ArrowUp:0}:{KeyA:-1,ArrowLeft:-1,KeyD:1,ArrowRight:1})[event.code]
+    if(side===undefined||event.altKey||event.ctrlKey||event.metaKey||event.isComposing)return
     event.preventDefault()
     if(!event.repeat)press(side)
   }
   function dispose(){
     if(disposed)return
     disposed=true;exit.onclick=null;window.removeEventListener('keydown',key);hud.remove();course.dispose()
-    for(const button of [action,...feet])button.onpointerdown=button.onclick=null
+    for(const button of pads)button.onpointerdown=button.onclick=null
     hero.animate(lastTime,0,0,false,0);hero.root.visible=visible
   }
-  if(!dragon)window.addEventListener('keydown',key)
+  window.addEventListener('keydown',key)
   // The strike counts as the finger lands; clicks without a pointer still work.
-  for(const [i,button] of (dragon?[action]:feet).entries()){
-    const side=()=>mode==='go'&&!dragon?i?1:-1:0
+  for(const [i,button] of pads.entries()){
+    const side=()=>mode==='go'||mode==='count'?dirs[i]:0
     button.onpointerdown=e=>{if(e.button===0&&e.isPrimary&&(mode==='go'||mode==='count'))press(side())}
     button.onclick=e=>{if(e.detail===0||mode!=='go'&&mode!=='count')press(side())}
   }
   exit.onclick=()=>finish()
   action.replaceChildren(createElement(Play),dragon?'开始划桨':'开始比赛')
-  feedback.textContent=dragon?'鼓点合拍 · 16 拍':'三人短跑 · 60 米'
+  feedback.textContent=dragon?'看口令分左右舷 · 16 拍':'左右脚踩准节奏 · 60 米'
   update(0,0)
-  return {update,press,dispose,get mode(){return mode}}
+  return {update,press,dispose,get mode(){return mode},get calls(){return calls},get time(){return elapsed}}
 }

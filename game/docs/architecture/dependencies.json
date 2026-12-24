@@ -770,6 +770,7 @@
     "src/gameplay/sports/note-lane.js",
     "src/gameplay/sports/outdoor-sports.css",
     "src/shared/utils/draw.js",
+    "src/shared/utils/random.js",
     "src/vehicles/bicycle/cycling.js",
     "src/vehicles/boat/dragon-boat.js",
     "src/world/map/layout.js"

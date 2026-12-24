@@ -25,7 +25,11 @@
 #outdoorSport .os-action{touch-action:none;white-space:nowrap}
 #outdoorSport .os-feet{display:flex;justify-content:center;gap:12px;width:100%}
 #outdoorSport[data-feet] .os-action{width:50%;max-width:160px;display:flex;align-items:center;justify-content:center;gap:7px}
-#outdoorSport[data-feet] .os-action.os-next{background:#fff0c2;border-color:#fff}
+#outdoorSport[data-feet] .os-action.os-next{position:relative;background:#fff0c2;border-color:#fff}
+#outdoorSport[data-sport=sprint] .os-action.os-next::after{content:'';position:absolute;inset:calc(-4px - var(--spread,0px));border:2px solid #ffdf94;border-radius:12px;pointer-events:none}
+#outdoorSport[data-sport=sprint] .os-action.os-now{background:#fff;box-shadow:0 0 18px 5px #ffdf94}
+#outdoorSport[data-sport=dragon] .os-controls{width:min(430px,94%)}
+#outdoorSport[data-sport=dragon][data-feet] .os-action{width:33%;padding:0 6px}
 #outdoorSport .os-action kbd{font:600 11px system-ui;opacity:.7}
 @media(pointer:coarse){#outdoorSport .os-action kbd{display:none}}
 #outdoorSport .os-meter {position:relative;height:14px;width:100%;border:2px solid #ffffffcc;border-radius:7px;background:#103130d9}
@@ -37,6 +41,7 @@
 }
 @media(max-height:510px){
   #outdoorSport .os-controls{left:auto;right:var(--pad);translate:none;width:min(215px,40%);gap:8px}
+  #outdoorSport[data-sport=dragon] .os-controls{width:min(300px,48%)}
   #outdoorSport .os-action{height:46px;width:100%}
   #outdoorSport[data-feet] .os-action{padding:0 6px}
   #outdoorSport .os-action kbd{display:none}
