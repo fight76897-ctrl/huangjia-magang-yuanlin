@@ -2,13 +2,23 @@ import * as T from 'three'
 import {createElement,Dumbbell,LogOut,RotateCcw,Play} from 'lucide'
 import {holdable} from '../../shared/utils/hold.js'
 import {speech,lines} from '../../shared/utils/speech.js'
+import {seeded} from '../../shared/utils/random.js'
 import {curlCheers} from './cheers.js'
 import './fitness.css'
 
-// Hold to curl, let go at the top. Each set the arm comes up a little faster.
-const sets=3,reps=5,lowerTime=.5
-const riseTime=set=>1.15-.1*set,clean=[.68,.93],bull=[.76,.86]
-const {smoothstep}=T.MathUtils
+// Hold to curl, let go in the green. Every rep calls a side and moves the green;
+// later sets add red calls that mean the other side. A set forgives three slips.
+const sets=3,reps=5,lives=4,lowerTime=.5
+// Each set: seconds to the top, half width of the green and of its core, red calls.
+const rounds=[{rise:1.1,half:.11,core:.04,red:0},{rise:.95,half:.09,core:.035,red:1},{rise:.85,half:.075,core:.03,red:2}]
+// Sides as they appear on screen.
+const sides={left:'← 左边',right:'右边 →',both:'↑ 两边'},other={left:'right',right:'left',both:'both'}
+const keys={
+  left:{keys:['KeyA','ArrowLeft'],own:['KeyA','ArrowLeft']},
+  right:{keys:['KeyD','ArrowRight'],own:['KeyD','ArrowRight']},
+  both:{keys:['Space','KeyE','KeyJ','Enter','NumpadEnter','KeyW','ArrowUp'],own:['KeyJ','Enter','NumpadEnter','KeyW','ArrowUp']}
+}
+const {smoothstep,clamp}=T.MathUtils
 
 function weights(hero){
   const geometry=new T.CylinderGeometry(1,1,1,12).rotateZ(Math.PI/2)
@@ -31,9 +41,11 @@ function weights(hero){
     return {hand,elbow,sleeve,palm,grip:sleeve.geometry,weight,side:i*2-1}
   })
   return {
-    pose(t,bend){
+    // Bend of the arm on the left and on the right of the screen.
+    pose(t,left,right){
       hero.animate(t,0,0,false,0)
       for(const {hand,elbow,sleeve,palm,grip,side} of arms){
+        const bend=side<0?right:left
         sleeve.geometry=grip;palm.visible=true
         elbow.parent.rotation.set(-.06+.21*bend,0,side*.19)
         elbow.rotation.x=.29+2.03*bend
@@ -47,19 +59,25 @@ function weights(hero){
   }
 }
 
-export function fitnessSession({state,hero,camera,finish,chime}){
+export function fitnessSession({state,hero,camera,finish,chime,versus}){
   const game=document.createElement('section')
   game.id='fitnessGame'
   game.innerHTML=`<h2>哑铃弯举</h2><button type="button" class="fit-exit">退出</button>
     <div class="fit-panel">
       <div class="fit-stats"><b></b><span></span><strong></strong></div>
+      <div class="fit-cue"><b class="fit-call" role="status"></b><span class="fit-lives" aria-label="剩余机会"></span></div>
       <div class="fit-meter"><i></i></div>
       <div class="fit-feedback" role="status"></div>
-      <button type="button" class="fit-action"></button>
+      <div class="fit-keys">
+        <button type="button" class="fit-side fit-left">← 左<kbd>A</kbd></button>
+        <button type="button" class="fit-action"></button>
+        <button type="button" class="fit-side fit-right">右 →<kbd>D</kbd></button>
+      </div>
     </div>`
   const find=selector=>game.querySelector(selector)
   const exit=find('.fit-exit'),action=find('.fit-action'),feedback=find('.fit-feedback')
-  const meter=find('.fit-meter'),pointer=find('i'),panel=find('.fit-panel')
+  const meter=find('.fit-meter'),pointer=find('i'),panel=find('.fit-panel'),cue=find('.fit-cue'),callText=find('.fit-call')
+  const buttons={left:find('.fit-left'),both:action,right:find('.fit-right')}
   exit.prepend(createElement(LogOut));find('h2').prepend(createElement(Dumbbell))
   document.body.append(game)
 
@@ -67,7 +85,9 @@ export function fitnessSession({state,hero,camera,finish,chime}){
   const dumbbells=weights(hero),talk=speech(game),pick=lines(),head=root.getObjectByName('Head')
   const cheer=list=>talk.say(pick(list))
   root.visible=true;root.position.set(0,.018,3.5);root.rotation.y=Math.PI-.52
-  let set=1,count=0,score=0,perfect=0,fill=0,from=0,elapsed=0,lastTime=0
+  const rand=versus?seeded(versus.seed):Math.random
+  let set=1,count=0,score=0,perfect=0,combo=0,hearts=lives,done=0
+  let call,red=new Set(),recent=[],again=false,arm='both',fill=0,from=0,elapsed=0,lastTime=0
   let mode='ready',disposed=false
 
   function frame(){
@@ -84,82 +104,133 @@ export function fitnessSession({state,hero,camera,finish,chime}){
     find('b').textContent=`第 ${set} / ${sets} 组`
     find('.fit-stats span').textContent=`${count} / ${reps} 次`
     find('strong').textContent=`${score} 分`
+    find('.fit-lives').textContent='♥'.repeat(hearts)+'♡'.repeat(lives-hearts)
+  }
+  // The next call: a side never three times running, a new place for the green.
+  function deal(){
+    const reversed=red.has(count),pool=reversed?['left','right']:['left','right','both']
+    let hand
+    do hand=pool[Math.floor(rand()*pool.length)]
+    while(recent.length>1&&recent[0]===hand&&recent[1]===hand)
+    recent=[hand,recent[0]]
+    const {half,core}=rounds[set-1],at=.6+rand()*.25
+    call={hand,reversed,need:reversed?other[hand]:hand,at,half,core}
+    callText.textContent=(reversed?'反着来！':'')+sides[hand]
+    callText.classList.toggle('red',reversed)
+    for(const [name,value] of [['--lo',at-half],['--a',at-core],['--b',at+core],['--hi',at+half]])
+      meter.style.setProperty(name,(value*100).toFixed(1)+'%')
+  }
+  function label(icon,text,key){
+    const kbd=key?document.createElement('kbd'):''
+    if(kbd)kbd.textContent=key
+    action.replaceChildren(createElement(icon),text,kbd)
+  }
+  function ready(){
+    mode='ready';fill=0;pointer.style.left='0%'
+    if(!again)deal()
+    again=false
+    label(Dumbbell,'两边','空格')
   }
   function startSet(){
-    mode='ready';count=fill=from=elapsed=0
-    meter.hidden=false;pointer.style.left='0%'
-    feedback.textContent='按住举起，到绿区松手'
-    action.replaceChildren(createElement(Dumbbell),'按住弯举')
-    stats()
+    count=0;hearts=lives;recent=[]
+    const slots=rounds[set-1].red
+    red=new Set();while(red.size<slots)red.add(1+Math.floor(rand()*(reps-1)))
+    meter.hidden=cue.hidden=false;buttons.left.hidden=buttons.right.hidden=false
+    feedback.textContent=slots?'红色口令要反着做':'按住对应的键，进绿区松手'
+    ready();stats()
+  }
+  function report(over){versus?.report({score,text:`${done} 次`,done:over})}
+  function close(text,cheers){
+    mode=text?'done':'rest';meter.hidden=cue.hidden=true;buttons.left.hidden=buttons.right.hidden=true
+    feedback.textContent=text||`第 ${set} 组完成 · 休息一下`
+    cheer(cheers)
+    if(mode==='done')label(versus?LogOut:RotateCcw,versus?'返回':'再练一次')
+    else label(Play,'下一组')
+    chime?.(660,.32,.09,mode==='done'?1320:880)
   }
   function endSet(){
     state.memory?.set('trained')
-    const done=set===sets
-    mode=done?'done':'rest';meter.hidden=true
-    feedback.textContent=done?`训练完成 · ${sets*reps} 次 · 完美 ${perfect} 次`:`第 ${set} 组完成 · 休息一下`
-    cheer(done?curlCheers.done:curlCheers.set)
-    action.replaceChildren(createElement(done?RotateCcw:Play),done?'再练一次':'下一组')
-    chime?.(660,.32,.09,done?1320:880)
+    if(set<sets)return close('',curlCheers.set)
+    report(true);close(`训练完成 · ${done} 次 · 完美 ${perfect} 次`,curlCheers.done)
   }
-  function press(){
-    if(disposed||state.paused)return
+  function exhaust(){
+    report(true);close(`力竭了 · 做了 ${done} 次 · 完美 ${perfect} 次`,curlCheers.tired)
+  }
+  function press(side='both'){
+    if(disposed||state.paused||versus&&!versus.go())return
     if(mode==='rest'||mode==='done'){
-      if(mode==='done'){set=1;score=perfect=0}else set++
-      startSet();return
+      if(side!=='both')return
+      if(mode==='done'){
+        if(versus)return finish()
+        set=1;score=perfect=combo=done=0
+      }else set++
+      return startSet()
     }
     if(mode!=='ready')return
-    mode='lift';elapsed=fill=0
-    feedback.textContent='稳住……';action.replaceChildren(createElement(Dumbbell),'松手')
+    arm=side;elapsed=fill=0
+    if(side!==call.need){
+      mistake(call.reversed?'红色要反着来！':'错边了！',curlCheers.wrong)
+      from=.2;mode='miss';return
+    }
+    mode='lift'
+    feedback.textContent='稳住……'
+  }
+  function mistake(text,list){
+    hearts--;combo=0;feedback.textContent=text;cheer(list);chime?.(220,.11,.05,120);stats();report(false)
   }
   // The weight goes back down from wherever it got to.
   function lower(good){
-    mode=good?'lower':'miss';from=fill;elapsed=0
-    action.replaceChildren(createElement(Dumbbell),'按住弯举')
+    mode=good?'lower':'miss';from=Math.min(1,fill);elapsed=0
+    label(Dumbbell,'两边','空格')
   }
-  function release(){
-    if(mode!=='lift')return
-    if(fill<clean[0]||fill>clean[1]){
-      feedback.textContent=fill<clean[0]?'没举到顶':'甩过头了'
-      // A brief tap is a slip of the finger rather than a lazy curl.
-      if(fill>.25)cheer(fill<clean[0]?curlCheers.low:curlCheers.swing)
-      chime?.(220,.11,.05,120);return lower(false)
+  function release(side){
+    if(mode!=='lift'||side&&side!==arm)return
+    const {at,half,core}=call
+    if(Math.abs(fill-at)>half){
+      // A brush of the key is not a curl: the same call again.
+      if(fill<=.2){again=true;feedback.textContent='按住别松手';return lower(false)}
+      mistake(fill<at?'没举到顶':'甩过头了',fill<at?curlCheers.low:curlCheers.swing)
+      return lower(false)
     }
-    const bullseye=fill>=bull[0]&&fill<=bull[1]
-    count++;score+=bullseye?100:60
-    if(bullseye)perfect++
-    feedback.textContent=bullseye?'完美 +100':'不错 +60'
+    const bullseye=Math.abs(fill-at)<=core
+    count++;done++;combo++
+    const gain=(bullseye?100:60)+Math.min(combo-1,5)*10
+    score+=gain;if(bullseye)perfect++
+    feedback.textContent=`${bullseye?'完美':'不错'} +${gain}${combo>1?` · ${combo} 连击`:''}`
     // Every other good rep is worth a word; a perfect one always is.
     if(bullseye||count%2)cheer(bullseye?curlCheers.great:curlCheers.good)
-    lower(true);stats();chime?.(bullseye?880:550,.16,.085)
+    lower(true);stats();report(false);chime?.(bullseye?880:550,.16,.085)
   }
   function update(t,dt){
     if(disposed||state.paused)return
     lastTime=t;elapsed+=dt
     if(mode==='lift'){
-      fill=elapsed/riseTime(set)
-      if(fill>=1.2){fill=1;feedback.textContent='手酸了，放下重来';cheer(curlCheers.tired);chime?.(220,.11,.05,120);lower(false)}
+      fill=elapsed/rounds[set-1].rise
+      if(fill>=1.2){mistake('手酸了，放下重来',curlCheers.tired);lower(false)}
     }else if((mode==='lower'||mode==='miss')&&elapsed>=lowerTime){
-      fill=0
-      if(count===reps)endSet()
-      else {mode='ready';feedback.textContent='按住举起，到绿区松手'}
+      if(!hearts)exhaust()
+      else if(count===reps)endSet()
+      else ready()
     }
-    const height=mode==='lift'?fill:mode==='lower'||mode==='miss'?from*(1-smoothstep(elapsed,0,lowerTime)):0
-    pointer.style.left=Math.min(1,height)*100+'%'
-    // The arm is fully curled when the pointer reaches the green; past it, it shakes.
-    const shake=mode==='lift'&&fill>clean[1]?.04*Math.sin(t*60):0
-    dumbbells.pose(t,smoothstep(Math.min(1,height/.8),0,1)+shake)
+    const height=mode==='lift'?Math.min(1,fill):mode==='lower'||mode==='miss'?from*(1-smoothstep(elapsed,0,lowerTime)):0
+    pointer.style.left=height*100+'%'
+    // The arm is fully curled a little before the end; held past the green, it shakes.
+    const shake=mode==='lift'&&fill>call.at+call.half?.04*Math.sin(t*60):0
+    const bend=smoothstep(clamp(height/.8,0,1),0,1)+shake
+    dumbbells.pose(t,arm==='right'?0:bend,arm==='left'?0:bend)
     talk.follow(dt,camera,head)
   }
   function dispose(){
     if(disposed)return
     disposed=true
-    window.removeEventListener('resize',frame);unhold()
+    window.removeEventListener('resize',frame);for(const stop of holds)stop()
     game.remove();dumbbells.dispose();hero.animate(lastTime,0,0,false,0)
     root.visible=visible;camera.fov=fov;camera.updateProjectionMatrix()
   }
-  const unhold=holdable(action,press,release)
+  const holds=Object.entries(buttons).map(([side,button])=>holdable(button,()=>press(side),()=>release(side),keys[side]))
   exit.onclick=()=>finish()
   window.addEventListener('resize',frame)
-  startSet();frame();dumbbells.pose(0,0)
-  return {update,press,release,dispose}
+  startSet();frame();dumbbells.pose(0,0,0)
+  // The host passes Space and E to press(); release() with no side lets go of either.
+  return {update,press,release,dispose,get call(){return call},get mode(){return mode}}
 }

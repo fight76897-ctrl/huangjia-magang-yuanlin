@@ -1,5 +1,7 @@
 // Shapes for the party arenas. Everything made here is freed with the arena.
 import * as T from 'three'
+// The same arena layout on every screen comes from the same seed.
+export {seeded} from '../../shared/utils/random.js'
 
 export function shapes(group){
   const geometries=new Set(),materials=new Map(),textures=new Set()
@@ -56,17 +58,6 @@ export function shapes(group){
       for(const t of textures)t.dispose()
       group.removeFromParent()
     }
-  }
-}
-
-// The same arena layout on every screen: a small seeded generator.
-export function seeded(seed){
-  let a=seed>>>0||1
-  return ()=>{
-    a=(a+0x6d2b79f5)|0
-    let t=Math.imul(a^a>>>15,1|a)
-    t^=t+Math.imul(t^t>>>7,61|t)
-    return ((t^t>>>14)>>>0)/4294967296
   }
 }
 

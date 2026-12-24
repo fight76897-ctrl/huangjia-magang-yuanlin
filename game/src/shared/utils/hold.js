@@ -1,9 +1,9 @@
 // A control that is held down: it starts as the finger or key goes down and ends
 // as it comes up. The game host already passes Space and E on to press(), so
-// only J and Enter are pressed from here; every key is let go from here.
-const own=['KeyJ','Enter','NumpadEnter'],keys=['Space','KeyE',...own]
+// only the other keys are pressed from here; every key is let go from here.
+const usual={keys:['Space','KeyE','KeyJ','Enter','NumpadEnter'],own:['KeyJ','Enter','NumpadEnter']}
 
-export function holdable(button,press,release){
+export function holdable(button,press,release,{keys,own}=usual){
   const held=on=>button.classList.toggle('held',on),up=()=>{held(false);release()}
   button.classList.add('holdable')
   button.onpointerdown=e=>{

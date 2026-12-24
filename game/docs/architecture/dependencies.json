@@ -534,7 +534,9 @@
   "src/gameplay/multiplayer/webrtc-room.js": [
     "src/gameplay/multiplayer/mqtt-ws.js"
   ],
-  "src/gameplay/party/arena.js": [],
+  "src/gameplay/party/arena.js": [
+    "src/shared/utils/random.js"
+  ],
   "src/gameplay/party/games/bomb-tag.js": [
     "src/gameplay/party/arena.js",
     "src/gameplay/party/stage.js"
@@ -754,6 +756,7 @@
     "src/gameplay/sports/cheers.js",
     "src/gameplay/sports/fitness.css",
     "src/shared/utils/hold.js",
+    "src/shared/utils/random.js",
     "src/shared/utils/speech.js"
   ],
   "src/gameplay/sports/note-lane.css": [],
@@ -976,6 +979,7 @@
   "src/shared/utils/placement.js": [
     "src/world/map/layout.js"
   ],
+  "src/shared/utils/random.js": [],
   "src/shared/utils/speech.css": [],
   "src/shared/utils/speech.js": [
     "src/shared/utils/speech.css"

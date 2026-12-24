@@ -32,6 +32,7 @@ try{
     }
     resize();window.addEventListener('resize',resize)
     const hand=hero.root.getObjectByName('RightHand'),forearm=hand.parent.children.find(o=>o.isMesh)
+    const other=hero.root.getObjectByName('LeftHand')
     const relaxed=forearm.geometry
     let t=0,finished=0
     window.start=()=>{
@@ -40,7 +41,7 @@ try{
     }
     window.step=dt=>{
       session.update(t+=dt,dt);renderer.render(inside.scene,camera)
-      return hand.getWorldPosition(new T.Vector3()).y
+      return Math.max(...[hand,other].map(h=>h.getWorldPosition(new T.Vector3()).y))
     }
     window.clean=()=>{
       session.dispose();hero.animate(t,0,0,false,0)
@@ -49,7 +50,11 @@ try{
     }
   })
   const step=dt=>page.evaluate(dt=>step(dt),dt)
-  const hit=()=>page.evaluate(()=>session.press()),letGo=()=>page.evaluate(()=>session.release())
+  const hit=()=>page.evaluate(()=>session.press(session.call.need)),letGo=()=>page.evaluate(()=>session.release())
+  const next=()=>page.evaluate(()=>session.press()),call=()=>page.evaluate(()=>session.call)
+  const buttons={left:'.fit-left',both:'.fit-action',right:'.fit-right'},keys={left:'KeyA',both:'KeyJ',right:'KeyD'}
+  // Seconds to the top in each set.
+  const rise=[1.1,.95,.85]
   const action=page.locator('.fit-action'),stats=page.locator('.fit-stats')
   async function shot(){
     const png=PNG.sync.read(await page.screenshot())
@@ -68,28 +73,44 @@ try{
     await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
     await page.evaluate(()=>start())
     const low=await step(3.36),before=await shot()
-    // A tap is not a curl.
+    // A tap is not a curl, and costs nothing.
     await hit();await letGo();assert.match(await stats.innerText(),/0 \/ 5/)
     await step(.84)
-    // Hold the button under the pointer until the weight is at the top.
-    const box=await action.boundingBox(),period=set=>1.15-.1*set
+    // Hold the called button under the pointer until the weight is in the green.
+    let cue=await call()
+    const box=await page.locator(buttons[cue.need]).boundingBox()
     await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down()
-    assert(await step(period(1)*.81)>low+.41)
+    assert(await step(rise[0]*cue.at)>low+.41)
     const after=await shot()
     assert(after.filter((color,i)=>color!==before[i]).length>after.length*.005)
     await page.mouse.up();assert.match(await stats.innerText(),/1 \/ 5/)
     await step(1.22)
+    let reversed=0
     for(let set=1;set<=3;set++){
-      if(set>1){await hit();await letGo();await step(.3)}
-      for(let rep=set===1?1:0;rep<5;rep++){await hit();await step(period(set)*.81);await letGo();await step(.6)}
+      if(set>1){await next();await step(.3)}
+      for(let rep=set===1?1:0;rep<5;rep++){
+        cue=await call();reversed+=cue.reversed
+        assert.equal(cue.need!==cue.hand,cue.reversed)
+        await hit();await step(rise[set-1]*cue.at);await letGo();await step(.6)
+      }
       assert.equal(await action.innerText(),set===3?'再练一次':'下一组')
     }
-    assert.match(await stats.innerText(),/1500 分/)
+    // Every rep in the middle of the green, one combo through all three sets.
+    assert.match(await stats.innerText(),/2100 分/)
+    assert.equal(reversed,3)
     await action.tap();assert.match(await stats.innerText(),/0 \/ 5/)
-    await step(.67);await hit();await step(period(1)*.72);await letGo();assert.match(await stats.innerText(),/60 分/)
+    // The wrong side loses a life.
+    cue=await call()
+    await page.keyboard.press(keys[cue.need==='left'?'right':'left'])
+    assert.match(await page.locator('.fit-lives').innerText(),/^♥♥♥♡$/)
+    await step(.67)
+    // Keys work too, and short of the middle scores less.
+    cue=await call()
+    await page.keyboard.down(keys[cue.need]);await step(rise[0]*(cue.at-.07));await page.keyboard.up(keys[cue.need])
+    assert.match(await stats.innerText(),/60 分/)
     await page.locator('.fit-exit').tap()
     assert.deepEqual(await page.evaluate(()=>clean()),[++runs,false,false,false,false,true,54])
   }
   assert.deepEqual(errors,[])
-  console.log('Fitness: 3D curls, timing, sets, replay and cleanup passed across 3 viewports')
+  console.log('Fitness: called sides, red calls, timing, lives, sets, replay and cleanup passed across 3 viewports')
 }finally{await browser?.close();await server.close()}
