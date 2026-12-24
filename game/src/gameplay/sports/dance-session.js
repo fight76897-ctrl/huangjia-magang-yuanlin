@@ -1,34 +1,13 @@
+// The dance room of 秋实堂: a two-person routine played like QQ炫舞.
 import * as T from 'three'
-import {createElement,Disc3,LogOut,RotateCcw,Drum} from 'lucide'
+import {createElement,Disc3,LogOut} from 'lucide'
 import {solveLeg,soleOffset} from '../../vehicles/bicycle/cycling.js'
+import {rhythmBoard} from './rhythm-board.js'
+import {makeChart,grade,beatAt} from './rhythm.js'
 import './dance-session.css'
 
 const {PI,cos}=Math,{lerp,smoothstep}=T.MathUtils
-const period=.6,countIn=4,beats=16,windowSize=.16
 const icon=shape=>createElement(shape,{'aria-hidden':'true'})
-
-function controls(){
-  const panel=document.createElement('section')
-  panel.id='danceGame';panel.setAttribute('aria-label','街舞队合练')
-  panel.innerHTML=`<div class="dance-title"><h2>街舞队</h2><span></span></div>
-    <button type="button" class="dance-exit">退出</button>
-    <div class="dance-bar">
-      <div class="dance-score"><b></b><strong role="status"></strong><span></span></div>
-      <div class="dance-track" aria-hidden="true"><i></i></div>
-      <button type="button" class="dance-tap"></button>
-    </div>`
-  const find=s=>panel.querySelector(s),track=find('.dance-track'),exit=find('.dance-exit')
-  find('h2').prepend(icon(Disc3));exit.prepend(icon(LogOut))
-  const notes=Array.from({length:beats},(_,i)=>{
-    const note=document.createElement('em')
-    if(i%4===0)note.className='downbeat'
-    track.append(note)
-    return note
-  })
-  document.body.append(panel)
-  return {panel,exit,notes,bar:find('.dance-bar'),tap:find('.dance-tap'),leader:find('.dance-title span'),
-    score:find('.dance-score b'),feedback:find('strong'),combo:find('.dance-score span')}
-}
 
 // Each count sets one arm out, the other in. Mirror the phrase across the pair.
 // Rows: outside shoulder pitch, flare, elbow bend, inside pitch, flare, bend, twist.
@@ -66,11 +45,12 @@ export function dancer(student,side){
   root.visible=true;root.rotation.set(0,PI,0)
   root.position.set(side*.867,.012,-6.35)
 
-  function pose(t,beat,accent){
+  // A longer routine passes its own lead and ending; the rest is one phrase.
+  function pose(t,beat,accent,{lead=smoothstep(beat,6.95,7.99),end=smoothstep(beat,15,16)}={}){
     student.animate(t,0,0,false,0)
-    const lead=smoothstep(beat,6.95,7.99),role=side*(1-2*lead)
+    const role=side*(1-2*lead)
     const phase=beat+.063*role,groove=cos(PI*phase),bounce=.5+.5*cos(2*PI*phase)
-    const start=smoothstep(beat,-.75,0),end=smoothstep(beat,15,16)
+    const start=smoothstep(beat,-.75,0)
     const step=(phase+8)%8,index=Math.floor(step),next=(index+1)%8
     const mix=smoothstep(step-index,.31,.98),a=phrase[index],b=phrase[next]
     const kick=start*smoothstep(step,4.29,5)*(1-smoothstep(step,5.02,5.76))
@@ -105,14 +85,26 @@ export function dancer(student,side){
 }
 
 export function danceSession({state,hero,camera,chime,finish,host}){
-  const ui=controls(),pair=[dancer(hero,-1),dancer(host,1)]
+  const panel=document.createElement('section')
+  panel.id='danceGame';panel.setAttribute('aria-label','街舞队合练')
+  panel.innerHTML=`<div class="dance-title"><h2>街舞队</h2><span></span></div>
+    <button type="button" class="dance-exit">退出</button>
+    <p class="dance-score" aria-live="polite"><b></b><span></span></p>
+    <div class="dance-bar"></div>
+    <div class="dance-result" hidden><b></b><h3></h3><p></p><button type="button">再跳一次</button></div>`
+  const find=s=>panel.querySelector(s),exit=find('.dance-exit'),bar=find('.dance-bar'),result=find('.dance-result')
+  const leader=find('.dance-title span'),total=find('.dance-score b'),detail=find('.dance-score span')
+  find('h2').prepend(icon(Disc3));exit.prepend(icon(LogOut))
+  document.body.append(panel)
+  const pair=[dancer(hero,-1),dancer(host,1)]
   const position=camera.position.clone(),rotation=camera.rotation.clone(),fov=camera.fov
-  let elapsed,heard,hits,combo,perfect,next,lastHit,lastResult,done,disposed=false
+  let chart,board,elapsed,lastGood,lastMiss,spinAt,done,doneAt=0,disposed=false
   let width,height,aspect
 
   function frame(){
     width=innerWidth;height=innerHeight;aspect=camera.aspect
-    const bar=ui.bar.getBoundingClientRect(),bottom=height-bar.top,top=height<520?52:78
+    // The verdict flashes above the arrows and may cross the dancers' feet.
+    const box=(bar.querySelector('.rb-keys')??bar).getBoundingClientRect(),bottom=height-box.top,top=height<520?52:78
     const space=Math.max(.35,1-(top+bottom)/height)
     const span=Math.max(2.35/space,3.92/aspect)
     const distance=Math.max(4.05,span*.86)
@@ -121,84 +113,71 @@ export function danceSession({state,hero,camera,chime,finish,host}){
     camera.lookAt(0,.975-(bottom-top)*span/(2*height),-6.35)
   }
   function score(){
-    ui.score.textContent=`合拍 ${hits} / ${beats}`
-    ui.combo.textContent=done?`精准 ${perfect}`:`连击 ${combo}`
+    const {stats}=board.play
+    total.textContent=stats.score.toLocaleString('zh-CN')
+    detail.textContent=`合拍 ${stats.hits} / ${chart.rounds.length}${stats.combo>1?` · ${stats.combo} 连击`:''}`
+  }
+  function judged({kind,combo}){
+    if(kind==='miss')lastMiss=elapsed
+    else{
+      lastGood=elapsed
+      // Every third step of a clean streak earns a spin.
+      if(kind==='perfect'&&combo%3===0)spinAt=elapsed
+    }
+    score()
   }
   function start(){
-    elapsed=-countIn*period;heard=-countIn-1;hits=combo=perfect=next=0
-    done=false;lastHit=lastResult=-Infinity
-    for(const note of ui.notes){note.hidden=true;delete note.dataset.result}
-    ui.tap.replaceChildren(icon(Drum),'踩拍')
-    ui.bar.dataset.result='';ui.feedback.textContent='预备 4'
-    ui.leader.textContent='双人合练 · 100 BPM'
+    board?.dispose()
+    chart=makeChart()
+    board=rhythmBoard({chart,chime,onResult:judged,parent:bar})
+    elapsed=-4*chart.beat;done=false;lastGood=lastMiss=spinAt=-Infinity
+    result.hidden=true;bar.hidden=false
+    leader.textContent='按顺序敲方向，球进框按节拍'
     score();frame();update(0,0)
   }
-  function result(index,kind,text){
-    ui.notes[index].dataset.result=kind
-    ui.bar.dataset.result=kind;ui.feedback.textContent=text
-    lastResult=elapsed;next=index+1;score()
-  }
-  function press(){
-    if(disposed||state.paused)return
-    if(done){start();return}
-    const error=elapsed-next*period
-    if(next>=beats||Math.abs(error)>windowSize+1e-8){
-      if(elapsed>=0&&elapsed-lastResult>.27&&next<beats){
-        ui.bar.dataset.result='';ui.feedback.textContent='早了'
-      }
-      return
-    }
-    const exact=Math.abs(error)<=.075+1e-8
-    lastHit=elapsed;hits++;combo++;if(exact)perfect++
-    result(next,exact?'exact':'hit',exact?'精准！':'合拍！')
-    chime?.(exact?784:523,.14,.058,exact?1175:659)
-  }
+  // Main passes Space and E here; the board reads its own keys. A last beat
+  // that lands late must not start the song over.
+  function press(){if(performance.now()-doneAt>900)again()}
+  function again(){if(done&&!disposed&&!state.paused)start()}
   function complete(){
-    done=true;state.memory.set('dance',hits)
-    ui.leader.textContent='合练完成';ui.feedback.textContent=hits===beats?'全中！':'收拍'
-    ui.tap.replaceChildren(icon(RotateCcw),'再跳一次')
-    ui.bar.dataset.result='done';score();chime?.(523,.47,.085,1046)
+    done=true;doneAt=performance.now();board.active=false
+    const {stats}=board.play,rank=grade(stats,chart.rounds.length)
+    state.memory.set('dance',stats.hits)
+    state.memory.set('danceBest',Math.max(stats.score,state.memory.get('danceBest')??0))
+    result.querySelector('b').textContent=rank;result.dataset.rank=rank
+    result.querySelector('h3').textContent={S:'全场尖叫！',A:'阿乔给你鼓掌',B:'跟上节奏了',C:'再练一遍'}[rank]
+    result.querySelector('p').textContent=`得分 ${stats.score.toLocaleString('zh-CN')} · 最高 ${state.memory.get('danceBest').toLocaleString('zh-CN')}
+${['PERFECT','GREAT','GOOD','BAD','MISS'].map(k=>`${k}\u00a0${stats[k.toLowerCase()]}`).join(' · ')}
+最长连击 ${stats.best}`
+    result.hidden=false;bar.hidden=true;leader.textContent='合练完成'
+    chime?.(523,.47,.085,1046)
   }
   function update(t,dt){
     if(disposed||state.paused)return
     if(width!==innerWidth||height!==innerHeight||aspect!==camera.aspect)frame()
-    if(done)return
-    elapsed+=dt
-    const beat=elapsed/period,whole=Math.floor(beat+1e-8)
-    if(whole>heard&&whole<beats){
-      heard=whole
-      if(whole<0)ui.feedback.textContent=`预备 ${-whole}`
-      else{
-        ui.leader.textContent=whole<8?'阿乔领舞 · 1 / 2':'你领舞 · 2 / 2'
-        if(whole===0&&next===0)ui.feedback.textContent='踩拍'
-      }
-      if(whole<0)chime?.(whole===-1?880:660,.098,.05)
-      else{
-        chime?.([147,196,220,165][Math.floor(whole/2)%4],.28,.075,65)
-        chime?.(whole%2?988:330,.085,.04,whole%2?392:164)
-      }
-    }
-    while(next<beats&&elapsed>next*period+windowSize+1e-8){
-      combo=0;result(next,'miss','漏拍')
-    }
-    for(let i=0;i<beats;i++){
-      const offset=i-beat,note=ui.notes[i]
-      note.hidden=Math.abs(offset)>2.35
-      if(!note.hidden)note.style.left=`${50+offset*20}%`
-    }
-    ui.bar.style.setProperty('--pulse',Math.max(0,1-4*Math.abs(beat-Math.round(beat))))
-    const accent=Math.max(0,1-(elapsed-lastHit)/.27)
-    for(const dancer of pair)dancer.pose(t,Math.min(beat,beats),accent)
-    if(beat>=beats-1e-8)complete()
+    if(!done){elapsed+=dt;board.update(elapsed)}
+    const beat=beatAt(chart,elapsed),end=chart.rounds.length*4
+    // The routine loops every sixteen beats, leads changing half way.
+    const loop=beat<0?beat:Math.min(beat,end)%16
+    const lead=smoothstep(loop,6.95,7.99)-smoothstep(loop,14.95,15.99)
+    if(!done&&beat>=0)leader.textContent=loop<8?'阿乔领舞 · 跟着她':'你领舞'
+    const accent=Math.max(0,1-(elapsed-lastGood)/.27),stumble=Math.max(0,1-(elapsed-lastMiss)/.5)
+    const options={lead,end:smoothstep(beat,end-1,end)}
+    // A missed bar breaks your step for a moment.
+    pair[0].pose(t,stumble>0?Math.floor(loop):loop,accent,options)
+    pair[1].pose(t,loop,Math.max(accent,.4*Math.max(0,1-4*Math.abs(beat-Math.round(beat)))),options)
+    const spin=smoothstep(elapsed,spinAt,spinAt+.6)
+    hero.root.rotation.set(0,PI+(spin<1?spin*2*PI:0),Math.sin(stumble*PI*3)*.12*stumble)
+    if(!done&&board.done&&beat>=end-.5)complete()
   }
   function dispose(){
     if(disposed)return
-    disposed=true;ui.panel.remove()
+    disposed=true;board.dispose();panel.remove()
     for(const dancer of pair)dancer.reset()
     camera.position.copy(position);camera.rotation.copy(rotation);camera.fov=fov;camera.updateProjectionMatrix()
   }
-  ui.tap.onclick=press
-  ui.exit.onclick=()=>{if(!disposed){dispose();finish()}}
+  result.querySelector('button').onclick=again
+  exit.onclick=()=>{if(!disposed){dispose();finish()}}
   start()
-  return {update,press,dispose}
+  return {update,press,dispose,get board(){return board},get chart(){return chart},get elapsed(){return elapsed}}
 }

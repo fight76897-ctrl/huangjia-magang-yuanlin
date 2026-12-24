@@ -30,6 +30,11 @@
 #clubGame kbd{font:600 12px system-ui;opacity:.8}
 #clubGame button:active{transform:translateY(2px)}
 #clubGame [hidden]{display:none!important}
+#clubGame[data-board] .cg-brief{display:none}
+#clubGame[data-board] .cg-deck{max-width:600px}
+#clubGame .rb-pad button{padding:0;display:block;min-height:44px}
+#clubGame .rb-pad button[data-k=beat]{background:#ffc942;border:0}
+#clubGame .rb-pad button[data-k]:not([data-k=beat]){background:#f4efe0;color:#17322f;border:0}
 @media(hover:hover){#clubGame button:hover{filter:brightness(1.15)}}
 @media(pointer:coarse){#clubGame kbd{display:none}}
 @media(max-height:500px){#clubGame{--pad:9px}#clubGame .cg-deck{width:min(376px,75%);gap:7px}#clubGame .cg-cue{font-size:14px;padding:4px 10px}#clubGame .cg-actions button{height:44px;font-size:15px}#clubGame .cg-score{margin-top:2px;font-size:13px}#clubGame strong,#clubGame h2{font-size:17px}#clubGame .cg-meter{height:9px}#clubGame .cg-meter b{height:17px}}

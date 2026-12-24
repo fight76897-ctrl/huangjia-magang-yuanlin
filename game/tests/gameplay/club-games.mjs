@@ -25,9 +25,10 @@ const [{output}]=await build({configFile:false,publicDir:false,logLevel:'error',
     import {accessible} from '/src/world/map/routes.js'
     import {clubActivities,isClubGame,createClubGames} from '/src/gameplay/sports/club-games.js'
     import {tennisCourt} from '/src/gameplay/sports/court/racket-match.js'
+    import {wanted} from '/src/gameplay/sports/rhythm.js'
     import '/src/presentation/ui/style.css'
     window.club={T,student,prepareAvatar,sites,interior,memories,waterLevel,canRow,accessible,clubActivities,isClubGame,createClubGames,tennisCourt,
-      profiles,async campus(scene){const k=kit(scene);await architecture(k);garden(k);streets(k);return k.finish()}}
+      wanted,profiles,async campus(scene){const k=kit(scene);await architecture(k);garden(k);streets(k);return k.finish()}}
   `:null
 }],build:{write:false,lib:{entry,formats:['es'],fileName:'club-test'}}})
 const browser=await chromium.launch({channel:process.env.BROWSER||'chrome',args:['--enable-unsafe-swiftshader']})
@@ -180,6 +181,16 @@ async function run(touch){
         clubTrail:scene.getObjectByName('ClubPacer'),clubDragon:scene.getObjectByName('DragonPaddle'),clubSwim:scene.getObjectByName('ClubSwimmer')})[kind]
       const limb=subject.getObjectByName(kind==='clubSwim'?'RArm':'RightShoulder')||subject
       const start=limb.quaternion.clone()
+      // The dance events: type the bar's arrows, then the beat key on the mark.
+      const arrowKeys={left:'ArrowLeft',down:'ArrowDown',up:'ArrowUp',right:'ArrowRight'}
+      const dance=(name,code)=>{if(navigator.maxTouchPoints)hud.querySelector(`.rb-pad [data-k="${name}"]`).click();else key(code)}
+      let typed=-1
+      function dancing(){
+        const {board,chart,elapsed}=game.inner,i=board?.play.index,round=chart.rounds[i]
+        if(!round)return
+        if(typed!==i&&elapsed>round.bar+round.beat){typed=i;for(const a of round.arrows){const d=club.wanted(a);dance(d,arrowKeys[d])}}
+        if(typed===i&&elapsed>=round.hit-dt/2)dance('beat','Space')
+      }
       let last=-1,contacts=0,bounces=0,crossings=0,motion=0
       const seen=new Set()
       for(let i=0;i<100/dt&&game.mode==='play';i++){
@@ -191,7 +202,8 @@ async function run(touch){
         seen.add(phase)
         let dir=null
         if(win)switch(phase){
-          case 'dance':case 'rowing':if(Math.abs(meter-.5)<.04)dir=input;break
+          case 'dance':dancing();break
+          case 'rowing':if(Math.abs(meter-.5)<.04)dir=input;break
           case 'attack':
             if(cue.includes('有人')&&time-last>.45)dir=input
             else if(cue.includes('空位')&&Math.abs(meter-center)<.024)dir=0
@@ -285,12 +297,16 @@ async function run(touch){
     const free=['clubBasket','clubBadminton','clubTable','clubTennis'].includes(kind)
     assert((win.won||free)&&win.score>0&&win.wins===Number(win.won),JSON.stringify(win))
     await snap('first-win')
+    const dancing=kind==='clubDance'||kind==='clubBattle'
+    // The dance floor ignores the beat key for a moment after a song.
+    if(dancing)await page.waitForTimeout(1000)
     if(touch)await tap('#clubGame [data-dir="0"]');else await page.keyboard.press('Space')
     if(!free)assert(await page.locator('#clubGame .cg-aside').isVisible())
     const loss=await page.evaluate(()=>playClub(false,1/30))
     assert(!loss.won&&loss.best===Math.max(win.best,loss.score)&&(loss.wins??0)===win.wins,JSON.stringify(loss))
     assert(loss.story&&loss.story!==win.story,'Losing brings a remark of its own')
-    await tap('#clubGame [data-dir="0"]');if(!free)await tap('#clubGame [data-dir="-1"]')
+    if(dancing)await page.waitForTimeout(1000)
+    await tap('#clubGame [data-dir="0"]');if(!free)await tap(dancing?'#clubGame .rb-pad [data-k="left"]':'#clubGame [data-dir="-1"]')
     if(i%2&&!touch)await page.keyboard.press('Escape');else await tap('.cg-exit')
     await page.evaluate(()=>cleanClub())
     const revisit=await page.evaluate(id=>startClub(id),kind)

@@ -2,6 +2,8 @@ import * as T from 'three'
 import {student,gaitPhase,swimRootDepth} from '../../actors/player/people.js'
 import {trackPoint,waterLevel} from '../../world/map/layout.js'
 import {dancer} from './dance-session.js'
+import {rhythmBoard} from './rhythm-board.js'
+import {makeChart,createPlay,wanted,beatAt} from './rhythm.js'
 import {dragonCourse} from './outdoor-sports.js'
 
 const {clamp,damp,smoothstep}=T.MathUtils
@@ -44,33 +46,60 @@ function countMusic(sequence,tempo,windowSize,chime){
   return {press,advance}
 }
 
-export function danceMeet({kind,hero,host,camera,chime,activity:{npcName}}){
+// The two dance events play like the dance room: arrows, then the beat key.
+export function danceMeet({kind,hero,host,camera,chime,deck,activity:{npcName}}){
   const battle=kind==='clubBattle',pair=[dancer(hero,-1),dancer(host,1)]
-  const buttons=['左踏','定格','右踏']
-  const pattern=[5,4,5,0,5,4,4,5,0,5,4,5,5,4,5,4]
-  let music,sequence,rival
-  function reset(round){
-    sequence=(battle?[-1,1,0,1,1,-1,1,0,-1,0,-1,1,0,1,-1,0]:[-1,1,-1,0,1,-1,1,0,-1,-1,1,0,1,1,-1,0])
-      .map(v=>round%2?-v:v)
-    music=countMusic(sequence,battle?[.62,.55,.49,.43]:[.68,.68,.68,.68],battle?.138:.195,chime)
-    rival=pattern.map((_,i)=>pattern[(i+round)%pattern.length])
+  const song=battle?{bpm:[96,102,108,114],reverseFrom:8}
+    :{bpm:92,lengths:[3,3,3,3,4,4,4,4,5,5,5,5,6,6,6,6],reverseFrom:12}
+  // How steady the partner is when the two are scored against each other.
+  const steady=[['perfect',.3,.01],['great',.62,.09],['good',.84,.15],['bad',.9,.23],['miss',1,null]]
+  let chart,board,rival,elapsed=0,lastGood=-Infinity,lastMiss=-Infinity
+  function reset(){
+    stage(false)
+    chart=makeChart(Math.random,song);rival=createPlay(chart)
+    elapsed=-4*chart.beat;lastGood=lastMiss=-Infinity
+  }
+  function stage(on){
+    if(!on){board?.dispose();board=undefined;return}
+    board??=rhythmBoard({chart,chime,parent:deck,onResult:({kind})=>{if(kind==='miss')lastMiss=elapsed;else lastGood=elapsed}})
+  }
+  function partner(){
+    for(let round;(round=chart.rounds[rival.index])&&elapsed>=round.hit;){
+      const roll=Math.random(),[,,offset]=steady.find(([,limit])=>roll<=limit)
+      if(offset==null){rival.advance(round.hit+1);continue}
+      for(const arrow of round.arrows)rival.input(wanted(arrow))
+      rival.beat(round.hit+offset)
+    }
+  }
+  function frame(){
+    const box=(deck.querySelector('.rb-keys')??deck).getBoundingClientRect(),height=innerHeight,top=height<520?80:116
+    const bottom=Math.max(0,height-box.top),space=Math.max(.32,1-(top+bottom)/height)
+    const span=Math.max(2.3/space,3.6/camera.aspect),distance=Math.max(4.05,span*.86)
+    camera.fov=T.MathUtils.radToDeg(2*Math.atan(.5*span/distance));camera.updateProjectionMatrix()
+    camera.position.set(0,1.24,distance-6.35);camera.lookAt(0,.95-(bottom-top)*span/(2*height),-6.35)
   }
   function update(t,dt){
-    const s=music.advance(dt),beat=clamp(s.phase,-1,16),round=Math.min(4,Math.floor(Math.max(0,beat)/4)+1)
-    const span=Math.max(3.9/camera.aspect,innerHeight<510?4.6:3.36)
-    camera.fov=49;camera.updateProjectionMatrix()
-    camera.position.set(0,1.27,-6.35+span*1.1);camera.lookAt(0,.86,-6.35)
-    pair.forEach((person,i)=>person.pose(t,beat,i?Math.max(s.accent,1-3*Math.abs(beat-Math.round(beat))):s.accent))
-    const value=s.hits*4+s.perfect+s.best
-    const opponent=rival.slice(0,Math.max(0,Math.floor(s.phase)+1)).reduce((sum,v)=>sum+v,0)
-    if(s.done)return finish(battle?value>opponent:s.hits>=10,value,
-      `${battle?`对舞 ${value} 比 ${opponent}`:`合拍 ${s.hits} / 16`} · 精准 ${s.perfect} · 连击 ${s.best}`)
-    const phrase=sequence.slice(s.next,s.next+3).map(dir=>buttons[dir+1]).join('  ·  ')
-    return {...s,phase:'dance',score:battle?`${value} : ${opponent}`:`合拍 ${s.hits} / 16`,
-      stat:`${battle?`第 ${round} 轮`:beat<8?npcName+'领舞':'你领舞'} · 连击 ${s.combo}`,
-      cue:s.feedback||phrase||'收势',buttons}
+    elapsed+=dt
+    board?.update(elapsed)
+    partner()
+    const beat=beatAt(chart,elapsed),end=chart.rounds.length*4
+    const loop=beat<0?beat:Math.min(beat,end)%16
+    const options={lead:smoothstep(loop,6.95,7.99)-smoothstep(loop,14.95,15.99),end:smoothstep(beat,end-1,end)}
+    const accent=Math.max(0,1-(elapsed-lastGood)/.27)
+    pair[0].pose(t,elapsed-lastMiss<.45?Math.floor(loop):loop,accent,options)
+    pair[1].pose(t,loop,Math.max(0,1-3*Math.abs(beat-Math.round(beat))),options)
+    frame()
+    const {stats}=board?.play??{stats:{score:0,hits:0,perfect:0,best:0,combo:0}},other=rival.stats.score
+    if(board?.done&&beat>=end-.5){
+      return finish(battle?stats.score>other:stats.hits>=10,stats.score,
+        `${battle?`对舞 ${stats.score} 比 ${other}`:`合拍 ${stats.hits} / ${chart.rounds.length}`} · 精准 ${stats.perfect} · 连击 ${stats.best}`)
+    }
+    const section=Math.min(4,Math.floor(Math.max(0,beat)/16)+1)
+    return {phase:'dance',board:true,score:battle?`${stats.score} : ${other}`:`合拍 ${stats.hits} / ${chart.rounds.length}`,
+      stat:`${battle?`第 ${section} 段`:loop<8?npcName+'领舞':'你领舞'} · 连击 ${stats.combo}`,cue:'',buttons:[]}
   }
-  return {reset,press:dir=>music.press(dir),update,dispose(){pair.forEach(p=>p.reset())}}
+  return {reset,stage,press(){},update,get board(){return board},get chart(){return chart},get elapsed(){return elapsed},
+    dispose(){stage(false);pair.forEach(p=>p.reset())}}
 }
 
 export function dragonMeet({scene,hero,camera,chime}){

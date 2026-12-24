@@ -694,6 +694,8 @@
     "src/actors/player/people.js",
     "src/gameplay/sports/dance-session.js",
     "src/gameplay/sports/outdoor-sports.js",
+    "src/gameplay/sports/rhythm-board.js",
+    "src/gameplay/sports/rhythm.js",
     "src/world/map/layout.js"
   ],
   "src/gameplay/sports/club-stories.js": [],
@@ -729,6 +731,8 @@
   "src/gameplay/sports/dance-session.css": [],
   "src/gameplay/sports/dance-session.js": [
     "src/gameplay/sports/dance-session.css",
+    "src/gameplay/sports/rhythm-board.js",
+    "src/gameplay/sports/rhythm.js",
     "src/vehicles/bicycle/cycling.js"
   ],
   "src/gameplay/sports/exercise.css": [],
@@ -751,6 +755,12 @@
     "src/vehicles/boat/dragon-boat.js",
     "src/world/map/layout.js"
   ],
+  "src/gameplay/sports/rhythm-board.css": [],
+  "src/gameplay/sports/rhythm-board.js": [
+    "src/gameplay/sports/rhythm-board.css",
+    "src/gameplay/sports/rhythm.js"
+  ],
+  "src/gameplay/sports/rhythm.js": [],
   "src/gameplay/study/classroom.css": [],
   "src/gameplay/study/classroom.js": [
     "src/gameplay/study/classroom.css",

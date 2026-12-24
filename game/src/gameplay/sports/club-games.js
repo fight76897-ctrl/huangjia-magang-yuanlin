@@ -9,9 +9,9 @@ import './club-games.css'
 // The badminton opponent. Liang Jiawen takes the pictures.
 const xiaoyao={name:'小姚',look:{female:true,hair:3,layer:4,lower:4,tint:0xf78c55,shoe:3,face:11,design:13,accent:0xfff3dc}}
 export const clubActivities=[
-  {kind:'clubDance',title:'街舞社合练',venue:'秋实堂一栋',site:3,room:'一楼舞房',goal:'跟许欣怡跳完两组八拍，合拍 10 次过关',
+  {kind:'clubDance',title:'街舞社合练',venue:'秋实堂一栋',site:3,room:'一楼舞房',goal:'按顺序敲方向键，球到框里按空格；合拍 10 小节过关',
     npcId:'xu-xinyi',npcName:'许欣怡',invite:'五、六、七、八！镜子前刚好空了一个位置，要不要和我排一段双人舞？'},
-  {kind:'clubBattle',title:'街舞社挑战',venue:'秋实堂一栋',site:3,room:'一楼舞房',goal:'四轮接力，跟随变拍赢下对舞',
+  {kind:'clubBattle',title:'街舞社挑战',venue:'秋实堂一栋',site:3,room:'一楼舞房',goal:'四段越来越快，方向键 + 空格，分数超过许欣怡就赢',
     npcId:'xu-xinyi',npcName:'许欣怡',invite:'我把四段副歌接在一起了，一段比一段快。来场对舞，看看谁能跟到最后？'},
   {kind:'clubBasket',title:'篮球单挑',venue:'综合馆',site:7,room:'主球场',goal:'突破、变向、投篮，回防抢断封盖，先得 11 分',
     npcId:'chen-yuhang',npcName:'陈宇航',invite:'刚练完罚球，正缺个人防我。打半场吗？十一分定胜负，你先攻。'},
@@ -77,15 +77,17 @@ export function createClubGames(ctx){
     o,p:o.position.clone(),rotation:o===camera?o.quaternion.clone():o.rotation.clone(),visible:o.visible
   }))
   const fov=camera.fov
-  const game=games[kind]({...ctx,scene,activity,memory,chime:ctx.chime??(()=>{})})
   const ui=controls(activity)
-  let mode='ready',best=memory?.get(kind+'Best')??0,time=0,replyTime=0
+  const game=games[kind]({...ctx,scene,activity,memory,chime:ctx.chime??(()=>{}),deck:ui.panel.querySelector('.cg-deck')})
+  let mode='ready',best=memory?.get(kind+'Best')??0,time=0,replyTime=0,again=0
   let plays=memory?.get(kind+'Plays')??0,wins=memory?.get(kind+'Wins')??0,losses=memory?.get(kind+'Losses')??0
   if(host&&kind!=='clubDance'&&kind!=='clubBattle')host.root.visible=false
   hero.root.visible=true
   const text=(node,value)=>{if(node.textContent!==value)node.textContent=value}
   function prompt(label,icon,line){
     ui.panel.dataset.mode=mode;ui.meter.hidden=true
+    // A game with its own pads puts them away between rounds.
+    game.stage?.(false);ui.panel.removeAttribute('data-board')
     ui.story.dataset.line=line;ui.story.firstChild.textContent=activity.foe?.name??activity.npcName;ui.story.lastChild.textContent=story[line]
     ui.story.hidden=false;ui.aside.hidden=true;ui.best.parentElement.hidden=false
     for(const [i,b] of ui.buttons.entries())b.hidden=i!==1
@@ -94,6 +96,8 @@ export function createClubGames(ctx){
   }
   function complete({score,won,summary}){
     mode='done';best=Math.max(score,best);ui.panel.removeAttribute('data-free')
+    // A last beat key that lands late must not start the song over.
+    again=game.stage?performance.now()+900:0
     const first=won&&wins===0
     plays++;if(won)wins++
     memory?.set(kind,score);memory?.set(kind+'Best',best)
@@ -129,7 +133,7 @@ export function createClubGames(ctx){
     ui.panel.toggleAttribute('data-free',!!view.free)
     if(view.free){for(const b of ui.buttons)b.hidden=true;return}
     text(ui.score,view.score);text(ui.stat,view.stat);text(ui.cue,view.cue)
-    ui.panel.dataset.phase=view.phase
+    ui.panel.dataset.phase=view.phase;ui.panel.toggleAttribute('data-board',!!view.board)
     for(const [i,b] of ui.buttons.entries()){
       b.hidden=!view.buttons[i]
       text(b.firstChild,view.buttons[i]||'')
@@ -145,7 +149,7 @@ export function createClubGames(ctx){
   function press(direction=0){
     if(mode==='disposed'||state.paused||![-1,0,1].includes(direction))return
     if(mode!=='play'){
-      if(direction)return
+      if(direction||performance.now()<again)return
       if(mode==='done'&&game.say)game.say(story.again)
       else if(mode==='done'){
         ui.aside.textContent=`${activity.foe?.name??activity.npcName} · ${story.again}`
@@ -153,7 +157,7 @@ export function createClubGames(ctx){
       }
       mode='play';ui.panel.dataset.mode=mode;ui.story.hidden=true
       ui.panel.querySelector('.cg-dinner')?.remove()
-      game.reset(plays);ctx.chime?.(440,.13,.06,659)
+      game.reset(plays);game.stage?.(true);ctx.chime?.(440,.13,.06,659)
     }else game.press(direction)
     update(time,0)
   }
