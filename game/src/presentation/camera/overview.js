@@ -384,7 +384,8 @@ export function overview({state,renderer,scene,camera,hero,world,clear,travel,si
     const w=innerWidth,h=innerHeight
     altitudeText.value=`${Math.round(camera.position.y)} m`
     angleText.textContent=Math.round(now.tilt)+'°';slider.value=now.tilt
-    needle.style.transform=`rotate(${now.yaw/rad+135}deg)`
+    // North (+Z) sits at 180° minus the heading, clockwise; the icon already points at 45°.
+    needle.style.transform=`rotate(${135-now.yaw/rad}deg)`
     const meters=2*now.h*Math.tan(camera.fov*rad/2)/(h*Math.sin(now.tilt*rad))
     const unit=10**Math.floor(Math.log10(95*meters)),length=[5,2,1].find(n=>unit*n<=95*meters)*unit
     scale.textContent=length+' m';scale.style.width=length/meters+'px'

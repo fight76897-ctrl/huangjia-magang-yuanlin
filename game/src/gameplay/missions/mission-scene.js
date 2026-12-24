@@ -49,14 +49,15 @@ export function trailMarks(scene,max=14){
     lay(path,t,color){
       mesh.material.color.setHex(color);mesh.count=0
       if(!path||path.length<2)return
-      let along=4-(t*3.4)%5.2,k=1
+      // They flow from the player towards the goal.
+      let along=(t*3.4)%5.2-1.2,k=1
       let a=path[0],b=path[1],length=Math.hypot(b[0]-a[0],b[1]-a[1]),done=0
       while(mesh.count<max){
         while(along>done+length&&k<path.length-1){done+=length;k++;a=b;b=path[k];length=Math.hypot(b[0]-a[0],b[1]-a[1])}
         if(along>done+length)break
         const u=(along-done)/(length||1),x=lerp(a[0],b[0],u),z=lerp(a[1],b[1],u)
-        // shape points towards -Z like every vehicle
-        q.setFromAxisAngle(up,Math.atan2(a[0]-b[0],a[1]-b[1]))
+        // Laid flat, the chevron's tip points towards +Z: turn it along a to b.
+        q.setFromAxisAngle(up,Math.atan2(b[0]-a[0],b[1]-a[1]))
         s.setScalar(smoothstep(along,1,6)*(1-.45*mesh.count/max)+.001)
         mesh.setMatrixAt(mesh.count++,m.compose(p.set(x,ground(x,z)+.09,z),q,s));along+=5.2
       }
