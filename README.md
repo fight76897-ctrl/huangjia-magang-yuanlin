@@ -1,14 +1,14 @@
 <div align="center">
 
-<a href="media/MGCollege-v1.10-Trailer.mp4?raw=true"><img src="media/screenshots/MGCollege-v1.10-Trailer.webp" alt="点击观看皇家马岗园林 MGCollege v1.10 宣传片" width="100%"></a>
+<a href="https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/MGCollege-v1.10-Trailer.mp4"><img src="media/screenshots/MGCollege-v1.10-Trailer.webp" alt="点击下载观看皇家马岗园林 MGCollege v1.10 宣传片" width="100%"></a>
 
 # 皇家马岗园林 · MGCollege v1.10
 
-**[观看 v1.10 宣传片 · 60 秒](media/MGCollege-v1.10-Trailer.mp4?raw=true)**
+**[下载观看 v1.10 宣传片 · 60 秒](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/MGCollege-v1.10-Trailer.mp4)**
 
 骑车穿过南方医科大学顺德校区，在景湖跳水，去如意坊赴一场夜宵局，还能开房拉朋友一起逛校园。
 
-[动作预告《夜宵行动》](media/MGCollege-v1.02-Night-Run.mp4?raw=true) · [剧情预告《第六张凳子》](media/MGCollege-v1.02.mp4?raw=true) · [顺德校区实机航拍](media/Shunde-Explorer-Scenic.mp4) · [景湖全景](media/screenshots/banner.webp)
+[动作预告《夜宵行动》](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/MGCollege-v1.02-Night-Run.mp4) · [剧情预告《第六张凳子》](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/MGCollege-v1.02.mp4) · [顺德校区实机航拍](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/Shunde-Explorer-Scenic.mp4) · [景湖全景](media/screenshots/banner.webp)
 
 **MGCollege · Ma Gang College · 在真实还原的校园里，过一天自己的大学生活**
 
@@ -165,22 +165,7 @@
 
 反馈 Bug、分享截图、提建议、聊校园回忆，都欢迎进群。
 
-</div>
-
-<a id="support"></a>
-
-## 💖 支持创作者
-
-<div align="center">
-
-谢谢你来《皇家马岗园林》逛顺德校区。游戏免费下载和游玩，喜欢的话可以通过微信或支付宝自愿赞赏，支持我继续完善校园。
-
-<p>
-  <a href="media/support/wechat-pay.jpg"><img src="media/support/wechat-pay.jpg" alt="微信支付收款码，点击查看原图" width="260"></a>
-  <a href="media/support/alipay.jpg"><img src="media/support/alipay.jpg" alt="支付宝收款码，点击查看原图" width="236"></a>
-</p>
-
-**[支持创作者详情页](game/docs/creator-support.md)** · [微信支付原图](media/support/wechat-pay.jpg) · [支付宝原图](media/support/alipay.jpg)
+**[支持创作者](game/docs/creator-support.md)** · 喜欢这次校园漫游？点击进入查看微信或支付宝自愿赞赏码，支持我继续完善顺德校区。
 
 </div>
 

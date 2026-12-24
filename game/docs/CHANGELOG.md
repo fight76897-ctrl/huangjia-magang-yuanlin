@@ -2,7 +2,7 @@
 
 ## v1.10
 
-[宣传片（v1.10）](../../media/MGCollege-v1.10-Trailer.mp4?raw=true) · [下载单文件游戏](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/MGCollege.html) · [下载 ZIP](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/MGCollege.zip) · [操作指南](guides/PLAY.txt)
+[宣传片（v1.10）](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/MGCollege-v1.10-Trailer.mp4) · [下载单文件游戏](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/MGCollege.html) · [下载 ZIP](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/MGCollege.zip) · [操作指南](guides/PLAY.txt)
 
 - 手机「马岗 One」：消息、外卖、赛事、活动、商城、钱包和操作手册，按 `U` 打开，主角会掏出手机。钱包初始金额改为 ¥2,200，ATM 只在总额低于 ¥500 时补助 ¥500。
 - 送外卖：真实建筑之间取餐送餐，洒餐、评分、骑手等级，六章「没有署名的订单」。
@@ -21,7 +21,7 @@
 
 ## v1.02 · 正式版
 
-[动作预告《夜宵行动》](../../media/MGCollege-v1.02-Night-Run.mp4?raw=true) · [剧情预告《第六张凳子》](../../media/MGCollege-v1.02.mp4?raw=true) · [下载单文件游戏](../../MGCollege.html?raw=true) · [下载 ZIP](../../MGCollege.zip?raw=true) · [操作指南](guides/PLAY.txt)
+[动作预告《夜宵行动》](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/MGCollege-v1.02-Night-Run.mp4) · [剧情预告《第六张凳子》](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/MGCollege-v1.02.mp4) · [下载单文件游戏](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/MGCollege.html) · [下载 ZIP](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/MGCollege.zip) · [操作指南](guides/PLAY.txt)
 
 - 按 `J` 打开「校园日记」，在「饭局」里查看[三场邀请和赴约地点](gameplay/README.md#v102-饭局)。到桌边排座、选择掌镜人，收集六张照片，解锁四段结局。新增谭穗、骆子言及晴雨行程。
 - [医学题库](architecture/medical-cards.md)保留原版五科 30 题和已有进度。可按年级、科目筛选，选择单科、混合或错题重练，每轮 6、12 或 24 题。毕老师的解剖随堂考仍为六题，答对至少四题并查看成绩可获得「毕老师的粉笔」回忆。

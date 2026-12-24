@@ -1,6 +1,6 @@
 # 校园玩法
 
-[操作指南](../guides/PLAY.txt) · [饭局与毕业册](#v102-饭局) · [医学题库](../architecture/medical-cards.md) · [校区航拍](../../../media/Shunde-Explorer-Scenic.mp4?raw=true)
+[操作指南](../guides/PLAY.txt) · [饭局与毕业册](#v102-饭局) · [医学题库](../architecture/medical-cards.md) · [校区航拍](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/Shunde-Explorer-Scenic.mp4)
 
 <details>
 <summary>第一天去哪儿 · 实机截图与推荐路线</summary>
@@ -75,7 +75,7 @@
 
 ## 动作预告《夜宵行动》
 
-[观看电影宣传片 · 音乐音效版](../../../media/MGCollege-v1.02-Night-Run.mp4?raw=true) · [查看封面](../../../media/screenshots/MGCollege-v1.02-Night-Run.webp)
+[观看电影宣传片 · 音乐音效版](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/MGCollege-v1.02-Night-Run.mp4) · [查看封面](../../../media/screenshots/MGCollege-v1.02-Night-Run.webp)
 
 阿穗在如意坊等你吃夜宵。接完电话，你只有三十秒赶过去，偏偏还有人请你靠边停车。
 
@@ -111,9 +111,9 @@ python -B tools/export/night-run.py --share
 
 ## 宣传片《第六张凳子》
 
-[观看成片](../../../media/MGCollege-v1.02.mp4) · [查看封面](../../../media/screenshots/MGCollege-v1.02.webp)
+[观看成片](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/MGCollege-v1.02.mp4) · [查看封面](../../../media/screenshots/MGCollege-v1.02.webp)
 
-片中阿穗和阿洛的镜头使用游戏人物模型和动作，镜头位置、补光与手部姿势为拍摄单独调整。题库、饭局和选座画面由游戏直接采集。校园过场使用仓库中的[实机航拍](../../../media/Shunde-Explorer-Scenic.mp4)与[早期游玩片段](../../../media/Shunde-Explorer-v1.00.mp4)，配乐为《如意坊加张凳》和《倒数十秒》。
+片中阿穗和阿洛的镜头使用游戏人物模型和动作，镜头位置、补光与手部姿势为拍摄单独调整。题库、饭局和选座画面由游戏直接采集。校园过场使用仓库中的[实机航拍](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/Shunde-Explorer-Scenic.mp4)与[早期游玩片段](../../../media/Shunde-Explorer-v1.00.mp4)，配乐为《如意坊加张凳》和《倒数十秒》。
 
 在已安装工程依赖、Chrome、FFmpeg、Python、Pillow 和 NumPy 的环境中，从项目根目录依次运行以下命令。字体配置见[剪辑脚本](../../tools/export/banquet-trailer.py)。录制使用独立的浏览器环境，生成的素材、预览和影片位于 `local/renders/v102/`。
 
