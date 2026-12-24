@@ -58,17 +58,19 @@ export function toonMaterial(mat){
       .replace('#include <opaque_fragment>',`
         float rim = pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
         float lum = clamp(dot(outgoingLight, vec3(.2126,.7152,.0722)),0.,1.);
-        ${skin?skinRim:hair?'outgoingLight += diffuseColor.rgb * rim * .55 * (.35+lum);':eye?eyeShine:clothRim}
+        ${skin?skinRim:hair?'outgoingLight += (diffuseColor.rgb*.5 + vec3(.05,.034,.024)) * rim * (.25+lum);':eye?eyeShine:clothRim}
         ${hair?`
-          float comb = 6.2831853 * (vMapUv.x + .016*sin(5.*vMapUv.y));
-          float filaments = .43*sin(33.*comb) + .29*sin(51.*comb) + .28*sin(84.*comb);
-          float gloss = exp(-pow(abs(vMapUv.y-.59-.07*cos(2.*comb))*6.,2.));
-          float lightness = smoothstep(-.2,.85,normal.y);
-          outgoingLight *= 1.+.084*filaments;
-          // Broad halo on the upper curve of the head, broken up by the strands.
-          float halo = exp(-pow((normal.y-.47+.045*cos(3.*comb))*4.6,2.))*(.62+.62*filaments);
-          outgoingLight += vec3(.115,.098,.094)*max(0.,halo)*smoothstep(.02,.30,vMapUv.y)*clamp(lum*22.,.10,1.);
-          outgoingLight += vec3(.074,.054,.049)*(.14+.86*lightness)*(.16+1.25*gloss)*(.80+.44*filaments)*(1.-rim)*clamp(lum*17.,.13,1.);
+          // Each lock runs from edge to edge in u and from root to tip in v. Strands
+          // are drawn only while they are wider than a pixel, so they never shimmer.
+          float lane = vMapUv.x + .035*sin(4.*vMapUv.y+5.*vMapUv.x);
+          float strands = .56*sin(27.*lane+.6) + .44*sin(58.*lane+2.);
+          strands *= 1.-smoothstep(.35,1.25,58.*fwidth(lane));
+          float body = smoothstep(0.,.15,vMapUv.x)*smoothstep(1.,.85,vMapUv.x);
+          outgoingLight *= (.66+.34*body)*(1.+.11*strands);
+          // One broad sheen where a lock bends over the head, warm like the sun.
+          float sheen = exp(-pow((normal.y-.50+.05*strands)*3.6,2.))*smoothstep(.04,.30,vMapUv.y)*(1.-smoothstep(.62,.95,vMapUv.y));
+          float bend = exp(-pow((vMapUv.y-.42)*3.4,2.))*body;
+          outgoingLight += vec3(.150,.106,.084)*(.72*sheen+.42*bend)*(.84+.34*strands)*clamp(lum*13.,.08,1.);
         `:''}
         #include <opaque_fragment>`)
   }
@@ -145,7 +147,7 @@ function fitWaist(mesh){
   let fit=waistFits.get(src)
   if(!fit){
     const {position:p,skinIndex,skinWeight}=src.attributes
-    const jeans=mesh.name.startsWith('Jeans'),bare=/^(Shorts|Pleats)/.test(mesh.name)
+    const jeans=mesh.name.startsWith('Jeans'),bare=/^(Shorts|Pleats)/.test(mesh.name),pleats=mesh.name.startsWith('Pleats')
     const bones=mesh.skeleton.bones,pelvis=bones.findIndex(b=>b.name==='Pelvis')
     const index=jeans?skinIndex:skinIndex.clone(),weights=jeans?skinWeight:skinWeight.clone()
     const s=T.MathUtils.smoothstep
@@ -154,11 +156,10 @@ function fitWaist(mesh){
     for(let i=0;i<p.count;i++){
       const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
       if(y<.56)continue
-      // Dimensions in the student bind pose (metres). Leave room on the
-      // outside of the jeans for the palms during the sprint transition.
-      const band=bare?s(y,.68,.84):s(y,.73,.88),side=s(Math.abs(x),.08,.17)
-      const taper=jeans?.12*s(y,.56,.69)*side:band*(bare?.105:.075)
-      delta.setXYZ(i,-x*taper,0,-z*band*(bare?.235:.14))
+      // Dimensions in the student bind pose (metres).
+      const band=bare?s(y,.68,.84):s(y,.73,.88)
+      // Trousers are cut to the figure (tools/blender/characters/figure.py).
+      if(pleats)delta.setXYZ(i,-x*band*.105,0,-z*band*.235)
       // Stop the thigh swing at the waistband rather than pulling a whole
       // panel through the hem. The pleated skirt contains a second inner short.
       if(jeans||y<=.74)continue
@@ -288,8 +289,20 @@ export function outfit(model,npc=false){
   return {apply,correct,animate}
 }
 
+// No two classmates share quite the same eyes, nose, lips and face length.
+export function faceShape({morphTargetDictionary:d,morphTargetInfluences:v},id){
+  const vary=n=>{const x=Math.sin((id+1)*n)*43758.5453;return x-Math.floor(x)}
+  const eyes=vary(12.9898),ease=T.MathUtils.smoothstep
+  v[d.EyeSlim]=.62*ease(eyes,.55,1);v[d.EyeRound]=.60*(1-ease(eyes,0,.42))
+  v[d.NoseSoft]=.75*vary(27.153);v[d.LipFull]=.60*vary(41.727);v[d.FaceLong]=.62*vary(63.7264)
+}
+export const accessBits=names=>names.reduce((bits,n)=>{
+  const i=extras.indexOf(n==='headphones'?'Buds':n[0].toUpperCase()+n.slice(1))
+  return i<0?bits:bits|(1<<i)
+},0)
+
 // Mostly black, some dark brown, now and then a chestnut dye.
-const natural=id=>[0,1,0,0,2,0,1,0,0,1,0][id%11]
+export const natural=id=>[0,1,0,0,2,0,1,0,0,1,0][id%11]
 export function npcLook(p,style,detail,pieces,material,wardrobe){
   const a=p.appearance,female=a?.female??!!(style%2),sex=female?'F':'M'
   const hair=(a?.hair??Math.floor(style/2))%cuts[+female].length
@@ -307,24 +320,17 @@ export function npcLook(p,style,detail,pieces,material,wardrobe){
   const layer=a?.layer??(p.kind==='lab'?5:p.kind==='sport'?4:[1,2,3,6,0,0][style%6])
   const lower=lowerFor(a?.lower??(p.kind==='sport'?2:female&&style%9<2?skirtIndex:style%2),female)
   if(!detail){
-    const access=a?.accessories?.reduce((bits,n)=>{
-      const i=extras.indexOf(n==='headphones'?'Buds':n[0].toUpperCase()+n.slice(1))
-      return i<0?bits:bits|(1<<i)
-    },0)??(style%7===2?3:2)
-    wardrobe.apply({hair,hairTint:natural(id),layer,lower,skin,bag:pack?0:4,access,shoe:style%4,tint:material.userData.tint},female,false,false,false,material.userData.tint)
+    const access=a?.accessories?accessBits(a.accessories):style%7===2?3:2
+    wardrobe.apply({hair,hairTint:a?.hairTint??natural(id),layer,lower,skin,bag:pack?0:4,access,shoe:a?.shoe??style%4,tint:material.userData.tint,pantsTint:a?.pants},female,false,false,false,material.userData.tint)
     const d=face.morphTargetDictionary,v=face.morphTargetInfluences
     v.fill(0);v[d.Cheeks]=aged?.68:(id%5)*.12
     v[d.Jaw]=aged?.9:((id*7)%9)*.085
     v[d.Smile]=((id*3)%11)*.055
-    // No two classmates share quite the same eyes, nose, lips and face length.
-    const vary=n=>{const x=Math.sin((id+1)*n)*43758.5453;return x-Math.floor(x)}
-    const eyes=vary(12.9898),ease=T.MathUtils.smoothstep
-    v[d.EyeSlim]=.62*ease(eyes,.55,1);v[d.EyeRound]=.60*(1-ease(eyes,0,.42))
-    v[d.NoseSoft]=.75*vary(27.153);v[d.LipFull]=.60*vary(41.727);v[d.FaceLong]=.62*vary(63.7264)
+    faceShape(face,id)
   }else{
     mixedSkin(show('CampusLOD1'),sex,skin,{source:material})
     const cut=show('Cut'+hairId(hair,female))
-    paint(cut,hairColors[natural(id)],hairColors[0])
+    paint(cut,hairColors[a?.hairTint??natural(id)],hairColors[0])
     const cap=a?.accessories?.includes('cap')
     cut.morphTargetInfluences[cut.morphTargetDictionary.UnderCap]=cap?1:0
     if(cap)show('Cap')

@@ -177,6 +177,10 @@ export function maps(trees,state){
       // The overview follows the north-up plan. The small HUD stays heading-up.
       ctx.save();ctx.translate(1400,1060);ctx.rotate(pi)
       ctx.drawImage(el,0,0,1400,1060)
+      if(state.goalMark){
+        const {x,z}=state.goalMark
+        circle(ctx,x+530,z+974,17,'#fff');circle(ctx,x+530,z+974,12.5,'#e8623f');circle(ctx,x+530,z+974,4.5,'#fff')
+      }
       player(ctx,origin.x+530,origin.z+974,state.yaw,16);ctx.restore()
       const measure=visible.filter(item=>item.size!==size)
       for(const {pin} of measure)pin.classList.remove('mapSymbol')

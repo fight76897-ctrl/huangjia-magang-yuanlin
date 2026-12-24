@@ -13,7 +13,8 @@ export function vehicleThreat(p,hull,alert=1){
   const {speed}=hull,ux=hull.vx/speed,uz=hull.vz/speed,dx=p.x-hull.x,dz=p.z-hull.z
   // Distances from the nose of the vehicle, along and across its travel.
   const ahead=dx*ux+dz*uz-hull.l,across=dz*ux-dx*uz
-  if(ahead<-2*hull.l-.2||ahead>speed*alert+1.4)return none
+  // A horn gives everyone in the way more time.
+  if(ahead<-2*hull.l-.2||ahead>speed*(alert+(hull.horn||0))+1.4)return none
   const need=hull.w+.62-abs(across)
   if(need<=0)return none
   const side=sign(across)||1

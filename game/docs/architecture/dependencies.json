@@ -97,11 +97,17 @@
     "src/actors/wardrobe/avatar-gear.js",
     "src/vehicles/bicycle/cycling.js"
   ],
+  "src/actors/npc/campus-couples.js": [
+    "src/actors/animation/npc-motion.js",
+    "src/actors/animation/social-poses.js",
+    "src/world/map/layout.js"
+  ],
   "src/actors/npc/campus-social.js": [
     "src/actors/animation/avatar-gait.js",
     "src/actors/animation/npc-motion.js",
     "src/actors/animation/social-poses.js",
     "src/actors/avatar/avatar-mesh.js",
+    "src/actors/npc/campus-couples.js",
     "src/actors/npc/court-friends.js",
     "src/actors/npc/social-farmer.js",
     "src/actors/npc/social-riders.js",
@@ -178,6 +184,7 @@
     "src/actors/animation/avatar-gait.js",
     "src/actors/npc/evade.js",
     "src/actors/npc/named-actors.js",
+    "src/actors/npc/torch.js",
     "src/physics/impact/resident-impact.js",
     "src/shared/utils/placement.js",
     "src/world/map/layout.js"
@@ -188,6 +195,7 @@
     "src/actors/avatar/avatar-mesh.js",
     "src/actors/npc/evade.js",
     "src/actors/npc/named-actors.js",
+    "src/actors/npc/torch.js",
     "src/physics/impact/resident-impact.js",
     "src/physics/movement/motion.js",
     "src/world/map/layout.js"
@@ -213,6 +221,9 @@
     "src/actors/npc/named-actors.js",
     "src/world/map/layout.js"
   ],
+  "src/actors/npc/torch.js": [
+    "src/actors/rig/arm-reach.js"
+  ],
   "src/actors/player/people.js": [
     "src/actors/animation/avatar-gait.js",
     "src/actors/animation/avatar-motion.js",
@@ -224,6 +235,7 @@
     "src/physics/movement/motion.js",
     "src/vehicles/bicycle/cycling.js"
   ],
+  "src/actors/rig/arm-reach.js": [],
   "src/actors/rig/avatar-contacts.js": [
     "src/actors/animation/avatar-poses.js",
     "src/vehicles/bicycle/cycling.js"
@@ -271,15 +283,16 @@
     "src/gameplay/interaction/kitchen-garden.js",
     "src/gameplay/interaction/night-entry.js",
     "src/gameplay/interaction/pet-session.js",
+    "src/gameplay/missions/missions.js",
     "src/gameplay/photography/photography.js",
     "src/gameplay/photography/poses.css",
     "src/gameplay/photography/poses.js",
     "src/gameplay/shopping/commerce.js",
     "src/gameplay/shopping/convenience.js",
     "src/gameplay/social/student-union.js",
-    "src/gameplay/sports/badminton.js",
     "src/gameplay/sports/basketball.js",
     "src/gameplay/sports/club-games.js",
+    "src/gameplay/sports/court/racket-match.js",
     "src/gameplay/sports/dance-session.js",
     "src/gameplay/sports/exercise.js",
     "src/gameplay/sports/fitness.js",
@@ -300,6 +313,7 @@
     "src/presentation/ui/style.css",
     "src/presentation/ui/ui.js",
     "src/presentation/weather/environment.js",
+    "src/shared/utils/chinese-canvas.js",
     "src/shared/utils/draw.js",
     "src/shared/utils/static-mesh.js",
     "src/vehicles/bicycle/cycling.js",
@@ -352,6 +366,88 @@
     "src/actors/animation/pet-contact.js",
     "src/gameplay/interaction/pet-session.css"
   ],
+  "src/gameplay/missions/delivery.js": [
+    "src/actors/player/people.js",
+    "src/gameplay/missions/orders.js",
+    "src/narrative/characters/named-profiles.js",
+    "src/narrative/events/unsigned-orders.js",
+    "src/physics/impact/knockdown.js",
+    "src/world/map/layout.js",
+    "src/world/map/places.js",
+    "src/world/map/routes.js"
+  ],
+  "src/gameplay/missions/encounters.js": [
+    "src/actors/animation/avatar-gait.js",
+    "src/actors/npc/campus-couples.js",
+    "src/actors/npc/named-actors.js",
+    "src/world/map/layout.js"
+  ],
+  "src/gameplay/missions/events.js": [
+    "src/actors/avatar/avatar-mesh.js",
+    "src/world/map/layout.js",
+    "src/world/map/places.js",
+    "src/world/map/routes.js"
+  ],
+  "src/gameplay/missions/inbox.js": [],
+  "src/gameplay/missions/mission-scene.js": [
+    "src/actors/avatar/avatar-mesh.js",
+    "src/world/map/layout.js"
+  ],
+  "src/gameplay/missions/missions.css": [],
+  "src/gameplay/missions/missions.js": [
+    "src/gameplay/missions/delivery.js",
+    "src/gameplay/missions/encounters.js",
+    "src/gameplay/missions/events.js",
+    "src/gameplay/missions/inbox.js",
+    "src/gameplay/missions/mission-scene.js",
+    "src/gameplay/missions/missions.css",
+    "src/gameplay/missions/orienteering.js",
+    "src/gameplay/missions/phone-hand.js",
+    "src/gameplay/missions/props.js",
+    "src/gameplay/missions/race.js",
+    "src/gameplay/missions/toys.js",
+    "src/gameplay/missions/water-fight.js",
+    "src/presentation/phone/phone-apps.js",
+    "src/presentation/phone/phone.js",
+    "src/world/map/routes.js"
+  ],
+  "src/gameplay/missions/orders.js": [],
+  "src/gameplay/missions/orienteering.js": [
+    "src/actors/animation/avatar-gait.js",
+    "src/actors/npc/named-actors.js",
+    "src/actors/npc/torch.js",
+    "src/narrative/characters/named-profiles.js",
+    "src/narrative/events/taunts.js",
+    "src/physics/movement/motion.js",
+    "src/world/map/layout.js",
+    "src/world/map/routes.js"
+  ],
+  "src/gameplay/missions/phone-hand.js": [
+    "src/actors/avatar/avatar-mesh.js",
+    "src/actors/rig/arm-reach.js"
+  ],
+  "src/gameplay/missions/props.js": [],
+  "src/gameplay/missions/race.js": [
+    "src/gameplay/missions/tracks.json",
+    "src/narrative/events/taunts.js",
+    "src/physics/movement/motion.js",
+    "src/vehicles/traffic/traffic.js",
+    "src/world/map/layout.js"
+  ],
+  "src/gameplay/missions/toys.js": [
+    "src/actors/avatar/avatar-mesh.js",
+    "src/actors/npc/torch.js",
+    "src/world/map/layout.js"
+  ],
+  "src/gameplay/missions/water-fight.js": [
+    "src/actors/avatar/avatar-mesh.js",
+    "src/actors/player/people.js",
+    "src/gameplay/missions/mission-scene.js",
+    "src/gameplay/missions/water-rules.js",
+    "src/narrative/events/taunts.js",
+    "src/world/map/layout.js"
+  ],
+  "src/gameplay/missions/water-rules.js": [],
   "src/gameplay/photography/album.js": [],
   "src/gameplay/photography/photography.css": [],
   "src/gameplay/photography/photography.js": [
@@ -396,17 +492,11 @@
   "src/gameplay/social/named-social.js": [
     "src/gameplay/social/named-social.css",
     "src/narrative/characters/named-profiles.js",
-    "src/narrative/events/banquet-rules.js"
+    "src/narrative/events/banquet-rules.js",
+    "src/narrative/events/jargon.js"
   ],
   "src/gameplay/social/student-union.js": [
     "src/gameplay/sports/club-games.js"
-  ],
-  "src/gameplay/sports/badminton.css": [],
-  "src/gameplay/sports/badminton.js": [
-    "src/actors/avatar/avatar-mesh.js",
-    "src/actors/player/people.js",
-    "src/gameplay/sports/badminton.css",
-    "src/vehicles/bicycle/cycling.js"
   ],
   "src/gameplay/sports/basketball.css": [],
   "src/gameplay/sports/basketball.js": [
@@ -415,18 +505,14 @@
     "src/shared/utils/basketball.js",
     "src/vehicles/bicycle/cycling.js"
   ],
-  "src/gameplay/sports/club-courts.js": [
-    "src/actors/avatar/avatar-mesh.js",
-    "src/actors/player/people.js",
-    "src/gameplay/sports/badminton.js",
-    "src/gameplay/sports/basketball.js"
-  ],
   "src/gameplay/sports/club-games.css": [],
   "src/gameplay/sports/club-games.js": [
-    "src/gameplay/sports/club-courts.js",
     "src/gameplay/sports/club-games.css",
     "src/gameplay/sports/club-meets.js",
-    "src/gameplay/sports/club-stories.js"
+    "src/gameplay/sports/club-stories.js",
+    "src/gameplay/sports/court/racket-match.js",
+    "src/gameplay/sports/court/street-ball.js",
+    "src/narrative/events/taunts.js"
   ],
   "src/gameplay/sports/club-meets.js": [
     "src/actors/player/people.js",
@@ -435,6 +521,33 @@
     "src/world/map/layout.js"
   ],
   "src/gameplay/sports/club-stories.js": [],
+  "src/gameplay/sports/court/ball-flight.js": [],
+  "src/gameplay/sports/court/court-pad.css": [],
+  "src/gameplay/sports/court/court-pad.js": [
+    "src/gameplay/sports/court/court-pad.css"
+  ],
+  "src/gameplay/sports/court/court-player.js": [
+    "src/actors/player/people.js",
+    "src/actors/rig/arm-reach.js",
+    "src/actors/wardrobe/character-look.js"
+  ],
+  "src/gameplay/sports/court/racket-match.js": [
+    "src/actors/avatar/avatar-mesh.js",
+    "src/gameplay/sports/court/ball-flight.js",
+    "src/gameplay/sports/court/court-pad.js",
+    "src/gameplay/sports/court/court-player.js",
+    "src/narrative/events/taunts.js",
+    "src/world/map/layout.js"
+  ],
+  "src/gameplay/sports/court/street-ball.js": [
+    "src/gameplay/sports/basketball.js",
+    "src/gameplay/sports/court/court-pad.js",
+    "src/gameplay/sports/court/court-player.js",
+    "src/gameplay/sports/court/street-rules.js",
+    "src/narrative/events/taunts.js",
+    "src/shared/utils/basketball.js"
+  ],
+  "src/gameplay/sports/court/street-rules.js": [],
   "src/gameplay/sports/dance-session.css": [],
   "src/gameplay/sports/dance-session.js": [
     "src/gameplay/sports/dance-session.css",
@@ -491,11 +604,14 @@
     "src/narrative/events/banquet-rules.js",
     "src/narrative/events/banquets.css"
   ],
+  "src/narrative/events/jargon.js": [],
   "src/narrative/events/medical-story.css": [],
   "src/narrative/events/medical-story.js": [
     "src/narrative/events/medical-story.css",
     "src/narrative/memories/encounters.js"
   ],
+  "src/narrative/events/taunts.js": [],
+  "src/narrative/events/unsigned-orders.js": [],
   "src/narrative/memories/encounters.js": [],
   "src/physics/collision/fleet-contacts.js": [
     "src/world/map/layout.js"
@@ -571,6 +687,20 @@
     "src/world/interiors/teaching-access.js",
     "src/world/map/layout.js"
   ],
+  "src/presentation/phone/manual.js": [],
+  "src/presentation/phone/phone-apps.js": [
+    "src/gameplay/missions/events.js",
+    "src/gameplay/missions/orders.js",
+    "src/gameplay/missions/orienteering.js",
+    "src/gameplay/missions/props.js",
+    "src/gameplay/missions/race.js",
+    "src/presentation/phone/manual.js",
+    "src/presentation/phone/phone.js"
+  ],
+  "src/presentation/phone/phone.css": [],
+  "src/presentation/phone/phone.js": [
+    "src/presentation/phone/phone.css"
+  ],
   "src/presentation/ui/building-labels.js": [
     "src/world/map/guide.js",
     "src/world/map/landmark-layout.js",
@@ -610,6 +740,7 @@
     "src/gameplay/study/medical-cards.js",
     "src/narrative/events/banquets.js",
     "src/narrative/events/medical-story.js",
+    "src/narrative/events/unsigned-orders.js",
     "src/narrative/memories/encounters.js",
     "src/presentation/audio/score.js",
     "src/presentation/ui/building-labels.js",
@@ -634,6 +765,7 @@
     "src/shared/utils/draw.js"
   ],
   "src/shared/utils/basketball.js": [],
+  "src/shared/utils/chinese-canvas.js": [],
   "src/shared/utils/draw.js": [],
   "src/shared/utils/placement.js": [
     "src/world/map/layout.js"
@@ -835,9 +967,11 @@
     "src/shared/utils/draw.js",
     "src/world/buildings/library.js",
     "src/world/interiors/residence-room.js",
+    "src/world/interiors/room-decor.js",
     "src/world/interiors/room-public.js",
     "src/world/interiors/room-reading.js",
     "src/world/interiors/room-shell.js",
+    "src/world/interiors/room-themes.js",
     "src/world/interiors/teaching-access.js",
     "src/world/interiors/teaching-interiors.js",
     "src/world/map/layout.js",
@@ -849,6 +983,10 @@
     "src/world/interiors/teaching-orientation.js",
     "src/world/map/layout.js"
   ],
+  "src/world/interiors/room-decor.js": [
+    "src/gameplay/missions/props.js",
+    "src/shared/utils/draw.js"
+  ],
   "src/world/interiors/room-public.js": [
     "src/shared/utils/draw.js",
     "src/world/map/places.js"
@@ -858,7 +996,11 @@
   ],
   "src/world/interiors/room-shell.js": [
     "src/shared/utils/draw.js",
+    "src/world/interiors/room-themes.js",
     "src/world/map/places.js"
+  ],
+  "src/world/interiors/room-themes.js": [
+    "src/shared/utils/draw.js"
   ],
   "src/world/interiors/stairwell.js": [
     "src/shared/utils/draw.js",

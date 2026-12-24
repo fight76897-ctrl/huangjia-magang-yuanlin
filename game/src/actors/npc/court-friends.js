@@ -65,12 +65,13 @@ function teammate(group,index){
     for(const hand of hands){
       const free=hand.side===dir
       const weight=hold*(free?1-tuck:1)
+      // Her hands are slimmer than his, so the palms start closer to the ball.
       // Support the rear hemisphere so an ascending pass clears both thumbs.
-      target.copy(anchor);target.x-=dir*.138;target.z+=hand.side*dir*(radius+.0505)
+      target.copy(anchor);target.x-=dir*.138;target.z+=hand.side*dir*(radius+(index===1?.0376:.0465))
       if(free)target.z+=.12*Math.sin(Math.PI*tuck)
       reach(hand,dir,weight,grip)
       if(free&&high){
-        target.set(root.position.x+dir*lerp(.239,.4525,meet),1.56+.046*meet,z+.18)
+        target.set(root.position.x+dir*lerp(.239,.4538,meet),1.56+.046*meet,z+.18)
         reach(hand,dir,high,slap)
       }
     }

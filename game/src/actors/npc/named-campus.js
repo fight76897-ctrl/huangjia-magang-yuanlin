@@ -14,7 +14,8 @@ const {clamp,damp}=MathUtils
 const wrap=a=>atan2(sin(a),cos(a))
 const free=state=>!state.quiet&&state.crowdDensity!==0
 const walking=state=>state.mode==='walk'&&!state.boat&&!state.swim&&!state.lookout&&!state.deck&&!state.inside?.stairTo&&!state.activity
-const matches=(stop,h)=>h?stop.site===h.site.id&&stop.room===h.room&&!h.stairTo:stop.site==null
+// Off duty there is no stop at all.
+const matches=(stop,h)=>!stop?false:h?stop.site===h.site.id&&stop.room===h.room&&!h.stairTo:stop.site==null
 
 function resident(profile,i){
   const root=new Group(),{appearance,height}=profile
@@ -26,7 +27,7 @@ function resident(profile,i){
 }
 
 // One persistent object per identity, even while a room is being disposed.
-export function namedCampus({scene,world,state,hero,camera,lens,clear,onLesson,invitations}){
+export function namedCampus({scene,world,state,hero,camera,lens,clear,onLesson,invitations,earn,spend}){
   const people=profiles.map(resident),indoor=new Group(),probe=new Capsule(new Vector3(),new Vector3(),.32)
   const target=new Vector3(),candidate=new Vector3(),viewRay=new Ray()
   const {pos}=state
@@ -76,7 +77,8 @@ export function namedCampus({scene,world,state,hero,camera,lens,clear,onLesson,i
       if(p.indoorRoom!==h){clearImpact(p);p.indoorRoom=h}
       if(p.flight)continue
       if(companion?.person===p||portrait?.person===p)continue
-      const now=routine(p.profile,state.hour,weather)
+      // Somebody who is out racing you cannot stand at their post as well.
+      const now=p.away?null:routine(p.profile,state.hour,weather)
       const stop=now&&matches(now.stop,h)?now.stop:null
       if(p.stop===stop&&(!stop||p.placed&&p.root.parent===(h?indoor:scene))&&p.activity===now?.activity)continue
       const localMove=!h&&p.placed&&p.root.parent===scene&&p.root.visible&&stop&&
@@ -96,7 +98,7 @@ export function namedCampus({scene,world,state,hero,camera,lens,clear,onLesson,i
     }
   }
 
-  const ui=social({state,camera,lens,hero,clear,stopFollowing,follow,photo,onLesson,invitations,getCompanion:()=>companion?.person})
+  const ui=social({state,camera,lens,hero,clear,stopFollowing,follow,photo,onLesson,invitations,earn,spend,getCompanion:()=>companion?.person})
   function stopFollowing(){
     if(!companion)return
     companion.person.returning=true;companion=null;clock=null;ui.companion(null)
@@ -276,5 +278,5 @@ export function namedCampus({scene,world,state,hero,camera,lens,clear,onLesson,i
       if(lineClear(at,pos))add(p.seated?p.home:at,2.75,`和${p.profile.name}交谈`,()=>ui.open(p))
     }
   }
-  return {people,offer,update,atPost,get companion(){return companion?.person??null}}
+  return {people,offer,update,atPost,talk:p=>ui.open(p),get companion(){return companion?.person??null}}
 }

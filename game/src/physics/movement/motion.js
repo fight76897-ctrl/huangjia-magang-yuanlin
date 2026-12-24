@@ -33,7 +33,7 @@ export function controller(velocity){
   // Contacts take speed away without touching the throttle or the steering.
   function scale(kept){speed*=kept;velocity.multiplyScalar(kept)}
   function rebound(kept){speed*=-kept;velocity.multiplyScalar(-kept)}
-  function advance({mode,x,z,yaw,heading,boost,brake,wet,surface,air,brisk=false,strafe=false},dt){
+  function advance({mode,x,z,yaw,heading,boost,brake,wet,surface,air,brisk=false,strafe=false,tune=1},dt){
     const foot=mode==='walk',water=mode==='boat'||mode==='swim',motor=mode==='car'||mode==='scooter'||mode==='tank'
     const running=foot&&boost&&z<-.05
     const p=speeds[running?'run':mode]
@@ -41,7 +41,8 @@ export function controller(velocity){
     const road=foot||water||mode==='tank'?1:surface==='grass'?(mode==='board'?.36:.64):surface==='stone'?.95:1
     const input=Math.min(1,Math.hypot(x,z))
     sprint=running?sprint+dt:0
-    const top=road*(foot?brisk&&!running?p.max:p.cruise+(p.max-p.cruise)*smoothstep(sprint,1.1,3.3):boost?p.max:p.cruise)
+    // Tuned motors and nitro raise the top speed and the pull together.
+    const top=(foot?1:tune)*road*(foot?brisk&&!running?p.max:p.cruise+(p.max-p.cruise)*smoothstep(sprint,1.1,3.3):boost?p.max:p.cruise)
     let braking=!!brake,rotation=0
     if(foot){
       goal.set(x,0,z).clampLength(0,1).applyAxisAngle(up,-yaw).multiplyScalar(top)
@@ -64,7 +65,7 @@ export function controller(velocity){
       braking=braking||opposing||Math.abs(target)>0&&Math.abs(speed)>Math.abs(target)+.15
       // Motors pull hardest from a standstill and run out of breath at the top.
       const pull=motor?1.2-.55*Math.min(1,Math.abs(speed)/p.max)**2:1
-      const rate=braking?p.brake:!target?p.coast:p.accel*pull
+      const rate=braking?p.brake:!target?p.coast:p.accel*pull*tune
       speed=approach(speed,brake||opposing?0:target,rate*grip*dt)
       if(motor){
         turn=damp(turn,clamp(x,-1,1),9*grip,dt)

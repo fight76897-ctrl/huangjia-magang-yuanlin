@@ -13,6 +13,10 @@
 | 修復衣服穿模 | [人物來源](../../art/characters/blender/)、[衣片](../../tools/blender/characters/tailor.py)、[服飾測試](../../tests/actors/garment-fit.mjs) | 先確認搭配與姿勢，區分權重、衣片幾何和可見層。保留手工修正。 |
 | 增加校園回憶 | [觸發條件](../../src/narrative/memories/encounters.js)、[事件](../../src/narrative/events/medical-story.js) | 確認事件 ID、時段與前置記錄，檢查自由選擇、退出、重試及載入。 |
 | 修改開場白 | [開場文字](../../index.html)、[開場控制](../../src/core/main.js) | `.welcome` 內改文案。`showWelcome()` 處理進入與略過，保留帶地點雜湊的直達入口。 |
+| 增加任務、賽事或活動 | [任務總控](../../src/gameplay/missions/missions.js)、[外賣](../../src/gameplay/missions/delivery.js)、[賽道](../../src/gameplay/missions/race.js)、[定向越野](../../src/gameplay/missions/orienteering.js)、[手機頁](../../src/presentation/phone/phone-apps.js) | 同時只進行一個任務，經 `kit.begin` / `kit.clear` 登記。提供 `goal`、`bar`、`caught`、`cancel`，並檢查鍵鼠與觸控。測試 `tests/gameplay/missions-rules.mjs` |
+| 調整四項球類 | [持拍對戰](../../src/gameplay/sports/court/racket-match.js)、[籃球](../../src/gameplay/sports/court/street-ball.js)、[球路](../../src/gameplay/sports/court/ball-flight.js) | 難度在各檔開頭的規則表。先跑 `tests/gameplay/court-rules.mjs`，再跑 `tests/gameplay/club-games.mjs` |
+| 調整校園情侶 | [人選、動作與台詞](../../src/actors/npc/campus-couples.js)、[散步與亭子](../../src/actors/npc/campus-social.js) | 比例在 `castOf`，坐姿間距在 `cuddle`。測試 `tests/actors/campus-social-people.mjs` |
+| 更換房間配色與擺設 | [配色與地面](../../src/world/interiors/room-themes.js)、[擺設](../../src/world/interiors/room-decor.js) | 按樓、樓層和名稱分配，保留門、座位與互動點的位置 |
 | 增加商店商品 | [商品表](../../src/gameplay/shopping/commerce-catalog.js)、[錢包](../../src/gameplay/economy/commerce-wallet.js) | 追加穩定 ID、分類和整數金額，檢查架位、結帳、餘額及物品持久化。 |
 | 修改建築 | [建築組裝](../../src/world/buildings/architecture.js)、[校園座標](../../src/world/map/layout.js)、[校園考證](../campus/Campus-evidence.md) | 從專屬建築檔調整外觀。核對入口、樓層、道路與可行走區。 |
 | 優化遊戲幀率 | [主循環](../../src/core/main.js)、[人流](../../src/actors/npc/crowds.js)、[角色陰影](../../src/presentation/lighting/character-shadows.js) | 在相同相機、天氣、人口及畫質下量測 `frame`、`resize` 和自動畫質，記錄裝置與解析度。 |

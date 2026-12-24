@@ -7,9 +7,10 @@ import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from visage import smooth, bump, srgb, triangles
+import signature
 
 CENTRE = np.array([0, .012, -.012])
-TONES = [srgb(c) for c in (0x2a2122, 0x312627, 0x382b2a, 0x2d2324, 0x3c2e2c)]
+TONES = [srgb(c) for c in (0x342523, 0x3d2c29, 0x45312d, 0x392927, 0x49352f)]
 ACROSS = np.array([-1, -.72, -.36, 0, .36, .72, 1, .5, -.5])
 RISE = np.array([0, .55, .90, 1, .90, .55, 0, -.42, -.42])
 
@@ -52,7 +53,7 @@ class Comb:
         t = np.linspace(0, length[-1], n)
         return np.stack([np.interp(t, length, out[:, j]) for j in range(3)], 1), length[-1]
 
-    def lock(self, points, width, thick=.30, tip=.42, shade=0., root=.6, n=None, wave=0., turns=1.5, phase=0., swing=None, blunt=0., keep=True):
+    def lock(self, points, width, thick=.30, tip=.42, shade=0., root=.6, n=None, wave=0., turns=1.5, phase=0., swing=None, blunt=0., soft=.5, core=None):
         """width in millimetres. wave bends the lock, swing: weight on the hair bone from 0 to 1 along it."""
         c, length = self.path(points, 40)
         n = n or int(np.clip(length/.0105, 8, 26))
@@ -60,6 +61,9 @@ class Comb:
         t = np.linspace(0, 1, n)
         # outward direction, from the crown to a vertical axis for the hanging part
         axis = np.stack([np.zeros(n), np.minimum(c[:, 1], CENTRE[1]+.03*smooth(c[:, 1], 0, .1)), np.full(n, CENTRE[2])], 1)
+        if core is not None:        # a tail wraps around its own middle line
+            k = np.linspace(0, 1, len(core))
+            axis = np.stack([np.interp(t, k, core[:, j]) for j in range(3)], 1)
         out = c-axis
         out /= np.linalg.norm(out, axis=1)[:, None]
         tangent = np.gradient(c, axis=0)
@@ -86,7 +90,7 @@ class Comb:
                 k = up[j]*(.55+.45*max(r, 0))+side[j]*u*.75 if r >= 0 else -up[j]
                 k = k/np.linalg.norm(k)
                 if r >= 0:      # locks share the broad light of the whole head
-                    k = .50*k+.50*out[j]
+                    k = (1-soft)*k+soft*out[j]
                     k /= np.linalg.norm(k)
                 self.p.append(p)
                 self.n.append(k)
@@ -123,7 +127,7 @@ class Comb:
                 self.p.append(q)
                 self.n.append(d)
                 self.c.append(TONES[tone]*(.74+.10*np.sin(i*1.2)))
-                self.uv.append((i/cols*3 % 1, t))
+                self.uv.append((.5, t))
                 self.move.append(0.)
                 if j:
                     a, b = at+(j-1)*cols+i, at+(j-1)*cols+(i+1) % cols
@@ -167,29 +171,6 @@ def sides(c, top=34, width=22, lift=8, low=-10, back=-44, wave=0., n=6, burn=-22
         c.both([(az-9, 36, 7), (az-4, 17, 7), (az, -2, 4.2), (az+2, end, 1.2)], w, tip=.6, shade=r.uniform(-.08, 0))
     c.both([(58, 38, 8), (66, 24, 8), (72, 10, 6), (76, -4, 3.4)], 20, tip=.5, shade=-.02)
     c.both([(72, 38, 8), (80, 24, 8), (87, 9, 6), (91, -8, 3.4)], 20, tip=.5, shade=-.05)
-
-
-def m01(c):
-    """Fluffy centre part that falls to the cheekbones."""
-    r = c.rng
-    c.cap(hairline(front=34))
-    sides(c, top=36, lift=7)
-    crown(c, n=6, lift=11, end=4, width=30)
-    for layer in (0, 1):
-        for s in (-1, 1):
-            for j in range(7):
-                k = (j+.5*layer)/6.5
-                phi = lerp(40, 98, k)
-                az, el = lerp(64, 128, k**.92), lerp(-17, -12, k)+r.uniform(-4, 4)
-                hi = lerp(20, 13, k)*(1 if layer == 0 else 1.14)
-                c.lock([(s*3, phi, 6), (s*lerp(20, 58, k), lerp(51, 70, k), hi), (s*lerp(43, 98, k), lerp(35, 38, k), hi*.95),
-                        (s*lerp(57, 122, k), lerp(12, 10, k), lerp(13, 9, k)), (s*az, el, 5+2*layer)],
-                       lerp(25, 31, k), tip=.42, shade=.03*layer+r.uniform(-.05, .05), wave=2.4, turns=1.1, phase=r.uniform(0, 6))
-    # Curtain fringe opens over the brow and turns out at the tips.
-    for s in (-1, 1):
-        for a0, a1, e1, w, up in ((11, 23, 12, 13, 24), (15, 31, 7, 18, 24), (19, 39, 3, 21, 22), (24, 48, -3, 23, 20), (29, 56, -11, 22, 17), (7, 15, 17, 8, 24), (17, 27, 5, 9, 25), (24, 42, -1, 11, 23)):
-            c.lock([(s*2.5, 40, 6), (s*a0*.62, 52, up), (s*a0*1.35, 38, up*.86), (s*lerp(a0, a1, .75), 21, 14), (s*(a1+5), e1+r.uniform(-2, 2), 9)],
-                   w, tip=.50, shade=r.uniform(-.04, .07), wave=2., turns=1., phase=s+a0*.1)
 
 
 def fringe(c, tips, width=17, sweep=8, lift=13, start=84, wave=0., part=0, shade=0.):
@@ -373,17 +354,6 @@ def tail(c, spine, radius, count=11, wave=0., width=22, fan=1.):
         c.lock(q, width, tip=.42, shade=r.uniform(-.07, .07), root=.55, n=20, wave=wave, turns=1.6, phase=a, swing=((0, .16, .7, 1), (.05, .35, .85, 1)))
 
 
-def f01(c):
-    """High ponytail, light fringe and face-framing strands."""
-    c.cap(hairline(front=38, temple=30, burn=-9))
-    tie = (0, .086, -.098)
-    gathered(c, tie, up=8, volume=8)
-    airbangs(c)
-    face_frame(c)
-    band(c, (0, .092, -.106), (0, .45, -1), radius=.0125)
-    tail(c, [(0, .088, -.098), (0, .114, -.130), (0, .088, -.166), (0, .004, -.172), (0, -.090, -.160), (0, -.166, -.156)], .029, count=13, wave=2.4, width=25)
-
-
 def f02(c):
     """Loose low ponytail and a side fringe."""
     c.cap(hairline(front=38, temple=30, burn=-9))
@@ -485,7 +455,7 @@ def f06(c):
     curtain(c, length=.010, part=16, wave=2.5)
 
 
-STYLES = {'M01': m01, 'M02': m02, 'M03': m03, 'M04': m04, 'M05': m05, 'M06': m06, 'F01': f01, 'F02': f02, 'F03': f03, 'F04': f04, 'F05': f05, 'F06': f06}
+STYLES = {'M01': signature.man, 'M02': m02, 'M03': m03, 'M04': m04, 'M05': m05, 'M06': m06, 'F01': signature.woman, 'F02': f02, 'F03': f03, 'F04': f04, 'F05': f05, 'F06': f06}
 
 
 def dress(head, code):

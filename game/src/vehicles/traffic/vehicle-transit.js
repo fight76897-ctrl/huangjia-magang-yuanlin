@@ -105,7 +105,7 @@ function armTo(rig,weight,sign,helmet){
     armAxis.crossVectors(dir,reachVector).normalize()
     const reach=dir.length(),gap=reachVector.length()
     const goal=Math.acos(clamp((gap*gap+reach*reach-span*span)/(2*gap*reach),-1,1))
-    const bend=clamp(dir.angleTo(reachVector)-goal,0,.89)*weight
+    const bend=clamp(dir.angleTo(reachVector)-goal,0,.95)*weight
     rotation.setFromAxisAngle(armAxis,bend)
     shoulder.copy(dir).applyQuaternion(rotation).add(pivot)
     orientation.premultiply(rotation)
@@ -170,7 +170,7 @@ export function boarding(root,from,to,delta,yaw,t,vehicle,summon=false,minApproa
   const entering=to!=='walk',mode=entering?to:from,car=mode==='car',board=mode==='board'
   const model=root.getObjectByName('CampusAvatar'),rig=capture(model)
   const near=delta.clone().multiplyScalar(entering?1:-1),side=car?-1:Math.sign(near.x)||-1
-  const width=vehicle.width/2,stand=new T.Vector3(side*(width+(board?.22:car?.445:.232)),0,car?.47:board?0:.076)
+  const width=vehicle.width/2,stand=new T.Vector3(side*(width+(board?.22:car?.445:.232)),0,car?.51:board?0:.076)
   const angle=Math.atan2(Math.sin(root.rotation.y+yaw),Math.cos(root.rotation.y+yaw))
   const anchor=new T.Vector3(),path=new T.Vector3(),start=near.clone()
   const hinge=car?root.getObjectByName('DriverDoor'):null
@@ -203,7 +203,7 @@ export function boarding(root,from,to,delta,yaw,t,vehicle,summon=false,minApproa
     const u=state.phase=clamp((elapsed-approach)/lengths[mode],0,1)
     const approachMix=ease(elapsed,0,approach)
     state.seat=car?ease(u,.36,.78):board?ease(u,.21,.89):ease(u,.31,.87)
-    state.door=car?envelope(u,.085,.33,.79,.985):0
+    state.door=car?envelope(u,.085,.37,.79,.985):0
     state.reach=car?envelope(u,.01,.115,.21,.35):ease(u,.02,.42)
     state.duck=car?envelope(u,.31,.47,.65,.81):0
     state.stepOver=board?envelope(u,.14,.37,.47,.62):envelope(u,.26,.48,.56,.78)

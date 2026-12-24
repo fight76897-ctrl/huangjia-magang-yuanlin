@@ -18,7 +18,7 @@
 - [南门原模型](../../src/world/buildings/residence-portals.js)的银行门把手中线约在局部横坐标 −8.92 米，可玛特招牌中心在 +11.28 米。`commerceDoors` 用 [ruyiPassage.at](../../src/world/map/layout.js) 把两处交互点变换到已有门廊前。7-Eleven 继续使用原 `shopDoor` 和原收银员。这些坐标用于模型配准，现场还需测量。
 - [自助银行](../../../media/deep/commerce-offline-bank.png)以两台机器和分隔板为主。等候座、排队带、宣传牌、电子叫号屏、人工咨询柜台、工作人员及 09:00 至 17:00 的牌面内容都是游戏补充。24 小时标志来自门面。两台机器共用本地虚拟钱包。机器按键、运转声、出钞和伸手动作用于表现交易。
 - [可玛特](../../../media/deep/commerce-offline-komart.png)有六组双面货架、后墙冷柜、入口购物篮、雪糕柜和收银台。[7-Eleven](../../../media/deep/commerce-offline-seven.png)沿用原中央柜台、侧架、保温柜与后墙冷柜。两店按货区设置价格牌和交互点。商品、单价、分区、灯光、自动玻璃门与购物学生均为模拟。[室内装配](../../src/gameplay/shopping/commerce-rooms.js)和[原便利店](../../src/gameplay/shopping/convenience.js)提供具体位置。
-- [钱包](../../src/gameplay/economy/commerce-wallet.js)初始银行余额 100000 元、现金 1000 元、校园卡 0 元。游戏以整数元记账。现金、校园卡和电子支付分别扣随身现金、校园卡和银行余额。可从银行向校园卡充值，每次自由补充增加 10000 元银行余额。全部交易在浏览器本地完成，无真实账号或支付接口。
+- [钱包](../../src/gameplay/economy/commerce-wallet.js)新存档的初始银行余额 2000 元、现金 200 元、校园卡 0 元，已有存档的余额不变。游戏以整数元记账。现金、校园卡和电子支付分别扣随身现金、校园卡和银行余额。可从银行向校园卡充值。三项合计不足 500 元时，可在 ATM 领取 500 元生活费。外卖、比赛和活动的奖金计入银行余额，手机商城依次从银行、校园卡和现金扣款。全部交易在浏览器本地完成，无真实账号或支付接口。
 - `smu:commerce:v1` 单独保存余额、两店独立的未结算购物篮、已购买物品和最近 50 条交易。受浏览器本地存储和文件路径影响。禁用存储时仍可使用本次内存中的钱包。饮食消耗数量，装备可重复使用。手持、佩戴状态与正在进行的动画只在本次游戏内生效。
 - [接口](../../src/gameplay/shopping/commerce.js)通过 `createCommerce` 提供 `use(point)`、`bag()` 和 `tick(t,dt,hero)`。后者在角色动画后执行。[道具](../../src/gameplay/shopping/commerce-props.js)负责同步 `state.handsBusy`。当前店铺有购物篮，或正在办理现金交易、手持物品、佩戴耳机时启用关节角色。其他店的已存购物篮不会一直占用角色双手。用餐另由 `state.eating` 控制。
 

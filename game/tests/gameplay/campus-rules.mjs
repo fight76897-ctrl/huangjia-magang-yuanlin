@@ -43,6 +43,16 @@ assert.equal(load().banned,29);assert.equal(memories().get('security:caught'),1)
 const legacy=memories();legacy.set('security:ban',0);legacy.set('security:wanted',true)
 assert.equal(load().officers,1)
 
+// A disguise works at a distance. Uncle Wang halves the ban for a friend.
+storage.clear();caught=false;distance=30;rules=load()
+assert.equal(rules.slip(),'none')
+for(let id=0;id<15;id++)rules.report(id,200)
+distance=9.9;rules.update(200,.05,{});assert.equal(rules.slip(),'near');assert(rules.wanted)
+distance=10;rules.update(200.1,.05,{});assert.equal(rules.slip(),'gone');assert(!rules.wanted)
+memories().set('unsigned:favor');rules=load();caught=true
+for(let id=0;id<15;id++)rules.report(id,210)
+assert(rules.update(210,.05,{}).caught);assert.equal(rules.banned,15)
+
 let summons=0
 const sequence=secretSequence(()=>assert.fail('Unexpected photo shortcut'),()=>summons++)
 for(const letter of 'PANZEXPANZER')sequence.press('Key'+letter)

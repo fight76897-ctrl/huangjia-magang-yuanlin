@@ -1,7 +1,8 @@
 import './named-social.css'
 import {Vector3} from 'three'
-import {createElement,Camera,Footprints,Hand,MessageCircle,MapPin,X,Clock3,BookOpen,Flag,ShoppingBag} from 'lucide'
+import {createElement,Camera,Footprints,Hand,MessageCircle,MapPin,X,Clock3,BookOpen,Flag,Gift,Hash,ShoppingBag,Sparkles} from 'lucide'
 import {stops} from '../../narrative/characters/named-profiles.js'
+import {challenge,titleOf,wrongWords} from '../../narrative/events/jargon.js'
 import {banquetBook} from '../../narrative/events/banquet-rules.js'
 
 const icon=glyph=>createElement(glyph,{'aria-hidden':'true'})
@@ -10,7 +11,7 @@ function clock(hour){
   return [Math.floor(m/60),m%60].map(n=>String(n).padStart(2,'0')).join(':')
 }
 
-export function social({state,camera,lens,hero,clear,follow,photo,stopFollowing,getCompanion,onLesson,invitations}){
+export function social({state,camera,lens,hero,clear,follow,photo,stopFollowing,getCompanion,onLesson,invitations,earn,spend}){
   const dialog=document.querySelector('#overlay'),modal=document.querySelector('#modal'),memory=state.memory
   const key=(p,action)=>`named:${p.id}:${action}`
   const count=(p,action)=>memory.get(key(p,action))||0
@@ -78,6 +79,38 @@ export function social({state,camera,lens,hero,clear,follow,photo,stopFollowing,
     action('chat',MessageCircle,'聊一聊',()=>{
       reply.textContent=profile.lines[count(p,'chat')%profile.lines.length];mark(p,'chat');p.talking=true
     }).classList.add('primary')
+    // Something only this person does.
+    const {extra}=profile
+    if(extra){
+      const b=action('extra',extra.icon==='gift'?Gift:Sparkles,extra.label+(extra.cost?` · ¥${extra.cost}`:''),()=>{
+        const n=count(p,'extra')
+        if(extra.cost&&!spend?.(extra.label,extra.cost)){reply.textContent='钱包里不够了。没事，心意到了就行。';return}
+        mark(p,'extra');p.talking=true;p.greet=n%3===2
+        if(extra.sets)memory.set(extra.sets)
+        const final=extra.after&&n+1===extra.after.count
+        if(final&&extra.after.gift)earn?.(extra.after.label,extra.after.gift)
+        reply.textContent=final?extra.after.text:extra.lines[n%extra.lines.length]
+      })
+      b.classList.add('primary')
+    }
+    // Say the phrase, pick what it means. Each phrase pays once.
+    action('code',Hash,'对暗号',()=>{
+      const n=memory.get('jargon:asked')||0,q=challenge(n),box=modal.querySelector('.named-code')??modal.insertBefore(document.createElement('div'),modal.querySelector('.named-place'))
+      box.className='named-code';memory.set('jargon:asked',n+1);p.talking=true
+      reply.textContent=`“${q.phrase}”，什么意思？`
+      box.replaceChildren(...q.answers.map(a=>{
+        const b=document.createElement('button');b.type='button';b.className='cmd';b.textContent=a.text
+        b.onclick=()=>{
+          box.replaceChildren();p.talking=true
+          if(!a.right){reply.textContent=wrongWords[n%wrongWords.length]+` “${q.phrase}”是：${q.answers.find(v=>v.right).text}。`;return}
+          const id='jargon:'+q.index,fresh=!memory.get(id);memory.set(id)
+          let known=0;for(let i=0;i<20;i++)known+=+!!memory.get('jargon:'+i)
+          if(fresh)earn?.('对上暗号 · '+q.phrase,8)
+          reply.textContent=`对上了！${q.after}${fresh?` （+¥8 · 暗号 ${known}/20 · ${titleOf(known)}）`:''}`
+        }
+        return b
+      }))
+    })
     for(const [kind,title,ask] of invitations?.(p)??[])action(kind,Flag,title,ask)
     if(p.id==='prof-bi'&&onLesson)action('lesson',BookOpen,memory.get('med:anatomy-pass')?'换一科抽问':'解剖课随堂问答',()=>{
       mark(p,'lesson');onLesson()

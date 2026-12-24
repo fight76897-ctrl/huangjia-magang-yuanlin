@@ -32,6 +32,10 @@
 | 景湖跳水與游泳 | [兩岸與橋墩判定](../../src/physics/movement/lake-entry.js) | [岸線](../../tests/physics/lake-entry.mjs)、[實機](../../tests/integration/jing-lake.mjs) |
 | 校園日記中的地標翻牌、花雨節拍與校園拼影 | [小遊戲](../../src/gameplay/social/campus-arcade.js) | [計分、重玩、存檔與觸控](../../tests/gameplay/campus-arcade.mjs) |
 | 社團邀約與學生會 | [比賽](../../src/gameplay/sports/club-games.js)、[策劃](../../src/gameplay/social/student-union.js) | [勝負和重賽](../../tests/gameplay/club-games.mjs)、[現場對話](../../tests/integration/semester.mjs) |
+| 篮球、羽毛球、乒乓球、网球 | [球的飞行与计分](../../src/gameplay/sports/court/ball-flight.js)、[隔网对战](../../src/gameplay/sports/court/racket-match.js)、[半场单挑](../../src/gameplay/sports/court/street-ball.js) | [规则](../../tests/gameplay/court-rules.mjs)、[勝負和重賽](../../tests/gameplay/club-games.mjs) |
+| 手机、外卖、赛车、水枪、定向越野、道具 | [任务管理](../../src/gameplay/missions/missions.js)、[手机应用](../../src/presentation/phone/phone-apps.js) | [规则与存档](../../tests/gameplay/missions-rules.mjs) |
+| 情侣、固定人物、医学生黑话 | [情侣](../../src/actors/npc/campus-couples.js)、[人物](../../src/narrative/characters/named-profiles.js)、[黑话](../../src/narrative/events/jargon.js) | [情侣与日程](../../tests/actors/campus-social-people.mjs)、[规则](../../tests/gameplay/court-rules.mjs) |
+| 房间配色与摆设 | [配色](../../src/world/interiors/room-themes.js)、[摆设](../../src/world/interiors/room-decor.js) | [规则](../../tests/gameplay/court-rules.mjs) |
 | 医学复习 | [题库和导入说明](../architecture/medical-cards.md) | [原题校验与进度](../../tests/gameplay/medical-practice.mjs)、[毕老师和错题复习](../../tests/gameplay/medical-browser.mjs) |
 | 饭局与毕业册 | [剧情](../../src/narrative/events/banquets.json)、[座位和解锁](../../src/narrative/events/banquet-rules.js)、[互动](../../src/narrative/events/banquets.js) | [全部排法与结局](../../tests/narrative/banquets.mjs)、[离线流程](../../tests/integration/banquets.mjs) |
 | 原创配乐 | [曲目清单](../../src/presentation/audio/audio.json)、[播放与淡入淡出](../../src/presentation/audio/score.js) | [声音设置](../../tests/presentation/environment.mjs)、[离线音频](../../tests/integration/banquets.mjs) |

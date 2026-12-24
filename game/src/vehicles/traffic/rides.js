@@ -252,6 +252,12 @@ export function parking(scene,root,world,studentVehicles=[]){
       if(done){loose.delete(id);save()}
     }
   }
+  function repaint(mode,color){
+    const v=inventory.get(mode);if(!v)return
+    v.color=color??colors[mode]
+    if(active===v)visuals.mount(v)
+    else if(fleet.has(v.id)){visuals.park(v);visuals.update(root.position)}
+  }
   const reach=new Capsule(new T.Vector3(),new T.Vector3(),.28)
   let nextHandoff=0
   function handoffSide(person,pos,t){
@@ -335,7 +341,7 @@ export function parking(scene,root,world,studentVehicles=[]){
     contacts.dispose();visuals.dispose();tracked?.dispose()
     if(world)setParkingContacts(null)
   }
-  return {parked,fleet,shove,settle,get active(){return active},get tank(){return active===tank?tracked:null},change,animate,busy,nearest:contacts.nearest,save,dispose,drop,
+  return {parked,fleet,shove,settle,get active(){return active},get tank(){return active===tank?tracked:null},change,repaint,animate,busy,nearest:contacts.nearest,save,dispose,drop,
     owns:id=>saved.has(id),handoffSide,
     fits:(x,z,yaw)=>contacts.freeAt(x,z,yaw,active??inventory.get('car')),
     // Older callers disperse after change. Atomic swaps already picked a clear spot.

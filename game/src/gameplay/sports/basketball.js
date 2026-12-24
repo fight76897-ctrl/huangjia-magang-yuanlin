@@ -64,9 +64,10 @@ export function flight(scene,ball,chime){
   const board=new T.Box3(new T.Vector3(rim.x+.339,2.95,-.9),new T.Vector3(rim.x+.411,4,.9))
   const p=ball.position,velocity=new T.Vector3(),normal=new T.Vector3(),nearest=new T.Vector3()
   let contact,settled,elapsed
-  function launch(error){
-    const time=1.12,miss=error*(.38+3.7*Math.abs(error))
-    velocity.copy(rim).sub(p);velocity.x+=miss;velocity.z+=miss*.33
+  // `side` turns part of a miss to the left or the right of the rim.
+  function launch(error,{time=1.12,side=.33}={}){
+    const miss=error*(.38+3.7*Math.abs(error))
+    velocity.copy(rim).sub(p);velocity.x+=miss;velocity.z+=miss*side
     velocity.divideScalar(time);velocity.y+=gravity*time/2
     contact=settled=false;elapsed=0
     chime(175,.09,.05,85)
@@ -106,7 +107,7 @@ export function flight(scene,ball,chime){
     const stretch=.24*Math.sin(Math.PI*clamp(age/.35,0,1))
     net.scale.y=scale.y*(1+stretch);net.position.y=home.y-.205*stretch
   }
-  return {launch,step,swish}
+  return {launch,step,swish,velocity,rim,net:()=>elapsed}
 }
 
 const icon=name=>createElement(name,{'aria-hidden':'true'})

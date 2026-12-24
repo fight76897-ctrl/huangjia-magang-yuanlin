@@ -7,6 +7,7 @@ from pathlib import Path
 from collections import defaultdict, deque
 import gzip
 import numpy as np
+from likeness import Likeness, SHEET, globe
 
 HERE = Path(__file__).resolve().parent
 
@@ -151,9 +152,9 @@ RECIPE = {
           'mouth-scale-vert-decr': .15, 'neck-scale-horiz-decr': .35}}
 FORM = {
     'F': dict(scale=(.1065, .1165, .112), z0=.445, lower=.905, crown=.1215, eye=1.31, out=.0014, drop=.0012, back=.0042,
-              taper=.05, cheek=.972, iris=.0082, gaze=.0003, neck=.0350, jaw=0.),
+              taper=.05, cheek=.972, iris=.0094, gaze=.0006, look=.0316, neck=.0362, jaw=0.),
     'M': dict(scale=(.1010, .1115, .106), z0=.44, lower=.94, crown=.1215, eye=1.19, out=.0012, drop=.0004, back=.0024,
-              taper=.045, cheek=.985, iris=.0069, gaze=.0004, neck=.0418, jaw=-.006)}
+              taper=.045, cheek=.985, iris=.0085, gaze=.0004, look=.0332, neck=.0462, jaw=0.)}
 
 
 def frame(v, sex):
@@ -175,8 +176,10 @@ class Form:
         self.eye[:, 1] = 0
         ball = p[indices('helper-l-eye')]
         self.radius = (ball[:, 1].max()-ball[:, 1].min())/2
-        self.centre = np.array([self._eyes(e[None])[0] for e in self.eye])
-        self.globe = self.radius*self.f['eye']
+        self.like = None
+        self.like = Likeness(sex, self(p), TOPO)
+        x, z, self.globe = globe(sex)
+        self.centre = np.array([[s*x, 0, z] for s in (-1, 1)])
 
     def _eyes(self, p):
         f, q = self.f, p.copy()
@@ -204,15 +207,16 @@ class Form:
         # A shallower side plane: ears and jaw corners come forward.
         a = np.abs(x)
         z = z+.0085*smooth(a, .040, .066)*smooth(z, -.075, -.02)*(1-smooth(z, .012, .055))*smooth(y, -.115, -.06)*(1-smooth(y, .03, .07))
-        return np.stack([x, y, z], 1)
+        q = np.stack([x, y, z], 1)
+        return self.like(q) if self.like else q
 
 
-# Lower edge of the mandible from the chin to the ear, then the skull base.
-JAW = np.array([(-.10, -.062), (-.070, -.058), (-.035, -.050), (-.006, -.054), (.006, -.066), (.018, -.082), (.036, -.097), (.060, -.106), (.13, -.108)])
 
 
 def jaw_line(z, sex):
-    return np.interp(z, JAW[:, 0], JAW[:, 1])+FORM[sex]['jaw']
+    """Lower edge of the mandible from the chin to the ear, then the skull base."""
+    jaw = np.array(SHEET[sex]['jaw'])
+    return np.interp(z, jaw[:, 0], jaw[:, 1])
 
 
 def throat(y, sex):
@@ -357,7 +361,10 @@ class Head:
         eye = np.minimum(self.lidR, self.lidL)
         nose = bump(x, .021)*smooth(z, .082, .096)*smooth(y, -.058, -.047)*(1-smooth(y, -.02, .0))
         hold = np.maximum.reduce([1-smooth(eye, 6, 10), 1-smooth(self.lip, 8, 11), np.clip(nose*1.6, 0, 1), self.ear])
-        self.p = relax(p, near, (1-hold)*.9, 18 if self.sex == 'F' else 9)
+        p = relax(p, near, (1-hold)*.9, 18 if self.sex == 'F' else 14)
+        # The red of the lips is one rounded form from corner to corner.
+        lips = smooth(self.lip, 1.5, 3)*(1-smooth(self.lip, 8, 11))
+        self.p = relax(p, near, lips*.7, 5)
 
     def _slim(self):
         """Pull everything below the mandible onto the neck column. The step
@@ -404,11 +411,31 @@ class Head:
         self.hm = np.concatenate([self.hm, np.full(extra, -1)])
         for key, far in (('lip', 99.), ('lidR', 99.), ('lidL', 99.), ('ear', 0.)):
             setattr(self, key, np.concatenate([getattr(self, key), np.full(extra, far)]))
+        self._neck()
         # Ease the join without pulling on the jaw or the collar edge.
         near = neighbours(self.faces, len(self.p))
         x, y, z = self.p.T
         zone = smooth(jaw_line(z, self.sex)-y, .008, .022)*smooth(y, LOW+.001, LOW+.03)
         self.p = relax(self.p, near, zone*.9, 12)
+
+    def _neck(self):
+        """Sternomastoid from behind the ear to the pit of the throat, the hollow
+        between its two ends, the larynx and the trapezius at the back."""
+        p, man = self.p, self.sex == 'M'
+        x, y, z = p.T
+        c, a, b = throat(y, self.sex)
+        turn = np.degrees(np.arctan2(np.abs(x)/a, (z-c)/b))
+        on = smooth(jaw_line(z, self.sex)-y, .004, .020)
+        t = np.clip((-.075-y)/.145, 0, 1)
+        line = 118-100*t**.85           # mastoid to sternum
+        muscle = bump(turn-line, 15)*smooth(t, 0, .2)
+        hollow = bump(turn, 13)*smooth(-y, .165, .205)
+        larynx = bump(turn, 15)*bump(y+(.130 if man else .118), .016 if man else .020)
+        flat = bump(turn-52, 20)*smooth(-y, .10, .13)*(1-smooth(-y, .19, .22))
+        nape = bump(turn-158, 16)*smooth(-y, .06, .12)
+        push = (.0034 if man else .0020)*muscle-(.0034 if man else .0026)*hollow+(.0040 if man else .0008)*larynx-(.0016 if man else .0010)*flat+(.0022 if man else .001)*nape
+        d = np.stack([np.sin(np.arctan2(x/a, (z-c)/b)), np.zeros(len(x)), np.cos(np.arctan2(x/a, (z-c)/b))], 1)
+        self.p = p+d*(push*on)[:, None]
 
     def _shade(self):
         """Lighting normals follow broad planes, so the toon ramp draws one clean
@@ -557,7 +584,7 @@ def eyes(head):
         rows = np.array([0, .16, .30, .39, .43, .50, .60, .70, .78, .84, .90, .955, 1])
         n = 48
         ang = np.linspace(0, 2*np.pi, n, endpoint=False)
-        mx, my = c[0]-side*.0002, c[1]+f['gaze']
+        mx, my = side*f['look'], c[1]+f['gaze']
         px, py = mx+r0*np.outer(rows, np.cos(ang)), my+r0*np.outer(rows, np.sin(ang))
         pz = head.globe(lid, px, py, .00022)
         glow = smooth(-np.sin(ang), -.55, 1)[None]*np.ones((len(rows), 1))
@@ -569,7 +596,7 @@ def eyes(head):
         col = mix(col, col*.30, shade)
         part.grid(np.stack([px, py, pz], -1), col, {'Eye'+label: 1}, close=True, flip=True)
         # Catchlights sit on the same screen side in both eyes.
-        for dx, dy, rx, ry, k in ((.34, .36, .205, .245, 1), (-.36, -.40, .105, .115, .86)):
+        for dx, dy, rx, ry, k in ((-.30, .36, .175, .20, 1), (.38, .22, .085, .075, .80)):
             m = 14
             q = np.linspace(0, 2*np.pi, m, endpoint=False)
             ring = np.array([0, 1])

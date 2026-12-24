@@ -10,6 +10,10 @@ from cutting import tops,bottoms,shoes
 from portrait import portrait
 from coiffure import dress
 from visage import EYE_LEVEL
+from figure import refine
+
+# Size of the head against the shared skeleton
+HEAD={'M':.965,'F':1.02}
 
 def clamp(x):return max(0,min(1,x))
 def ease(x,a,b):
@@ -189,7 +193,7 @@ def crowd_meshes(g,sex):
         copies[0].name=copies[0].data.name='CampusLOD'+str(detail)+sex
     lod_mesh(g,'Face'+sex,'Profile'+sex,.34)
     for code,_,style in g['parts']['hairStyles'][sex]:
-        fit_hair(g,lod_mesh(g,'Hair'+code,'Cut'+code,.174),1.056 if sex=='F' else 1.)
+        fit_hair(g,lod_mesh(g,'Hair'+code,'Cut'+code,.174),HEAD[sex])
 
 def close_grip(ob):
     # In the wrist bind frame the handle axis runs along Z. Curl each finger
@@ -247,18 +251,19 @@ def assemble(g,sex):
                     p.co.x*=.94;p.co.z+=.005*ease(y,1.401,1.435)
                     p.co.y-=.013*ease(z,.04,.128)
         mesh.update()
+    refine(g,sex)
     for ob in [arms,hand]:close_grip(ob)
-    if f:
-        for ob in list(g['scene'].objects):
-            if ob.type!='MESH':continue
-            if not (ob.name in ['FaceF','NecklineF','GlassesF','BudsF','CapF','MaskF','BrowF','GazeF','LidsF','LipsF'] or ob.name.startswith('HairF')):continue
-            origin=Vector((0,.019,1.545))
-            for v in ob.data.vertices:
-                delta=(v.co-origin)*.056
-                if ob.name in ('FaceF','NecklineF'):delta*=ease(v.co.z,1.43,1.505)
-                if ob.data.shape_keys:
-                    for key in ob.data.shape_keys.key_blocks:key.data[v.index].co+=delta
-                v.co+=delta
-            ob.data.update()
+    # Seven heads tall, measured over the hair
+    for ob in list(g['scene'].objects):
+        if ob.type!='MESH':continue
+        if not (ob.name in [n+sex for n in ('Face','Neckline','Glasses','Buds','Cap','Mask','Brow','Gaze','Lids','Lips')] or ob.name.startswith('Hair'+sex)):continue
+        origin=Vector((0,.019,1.545))
+        for v in ob.data.vertices:
+            delta=(v.co-origin)*(HEAD[sex]-1)
+            if ob.name[:-1] in ('Face','Neckline'):delta*=ease(v.co.z,1.43,1.505)
+            if ob.data.shape_keys:
+                for key in ob.data.shape_keys.key_blocks:key.data[v.index].co+=delta
+            v.co+=delta
+        ob.data.update()
     crowd_meshes(g,sex)
     return bpy.data.objects['Student'+sex]

@@ -34,6 +34,8 @@ node tests/physics/impact-video.mjs --final
 
 手臂與手掌以 MakeHuman HM08 的 CC0 幾何及形態資料為基礎，見 `tools/blender/characters/hm08.obj` 檔頭與 `tools/blender/characters/base`。`tools/blender/characters/couture.py` 和 `tools/blender/characters/tailor.py` 負責肢體、衣物及配件。`tools/blender/characters/avatar.py` 建立骨架與動畫關鍵幀。動作使用自製曲線、姿態混合、接觸約束及即時 IK，未引入外部動捕。遊戲使用 `src/actors/wardrobe/character-look.js` 的光照及 `src/actors/avatar/avatar-runtime.js` 的配件控制。通用 GLB 檢視器可能同時顯示多套衣服、兩個角色與 LOD，請用 Blender 專案或遊戲衣櫃檢視預設穿搭。Blender 兩個檔案共享同一套資源，分別預先顯示 A、B。切換材質預覽可查看面部貼圖。
 
+v1.02 之後的主角在同一流程上加了四個檔案。`likeness.py` 把基礎頭型拉到設計圖的正面與側面，`face_plate.py` 從設計圖取出乾淨的半臉膚色，`signature.py` 逐綹繪製兩人的頭髮，`figure.py` 調整肩、胸、腰、臀與腿的比例。`skin_paint.py` 把臉、耳、頸畫在同一張皮膚上，並在 GLB 的 `extras.tone` 寫入供手臂和衣領取用的膚色。`tests/actors/skin-tone.mjs` 量測臉、頸、手臂的色差。
+
 ## 重新建置
 
 實測環境為 Windows、Node 26、Blender 5.3.1、Python、NumPy、Pillow、SciPy、Chrome、FFmpeg 與 FFprobe。遊戲執行不需安裝開發工具。已有 GLB、WebP 與 PNG 時只需安裝鎖定的 npm 套件並執行建置。若要重造角色，依下列順序執行。

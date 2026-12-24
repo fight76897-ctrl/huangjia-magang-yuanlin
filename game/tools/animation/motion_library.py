@@ -397,6 +397,72 @@ def pack(mixamo, extra, target):
     print(len(data), 'clips', len(raw)//1024, 'kB raw')
 
 
+def stand_tall(clip, keep=.2):
+    """The recorded idle waits in a ready stance. Straighten the knees and lift
+    the hips by what the legs gain, so that the shoes stay on the ground."""
+    thigh, shin = .416, .385
+    q, n = clip['q'], len(clip['hip'])
+    def height():
+        down = np.zeros(n)
+        for k in 'LR':
+            up = mul(q['Pelvis'], q[k+'Thigh'])
+            low = mul(up, q[k+'Shin'])
+            down += -(rot(up, np.tile(-Y, (n, 1)))[:, 1]*thigh+rot(low, np.tile(-Y, (n, 1)))[:, 1]*shin)/2
+        return down
+    before = height()
+    for k in 'LR':
+        for bone, w in (('Thigh', keep+.14), ('Shin', keep), ('Ankle', keep+.16)):
+            q[k+bone] = scale_turn(q[k+bone], w)
+    # Hips over the ankles, not behind them. The shoes keep their direction.
+    lift = height()-before
+    for k, goal in (('L', .05), ('R', .022)):
+        up = q[k+'Thigh']
+        low = mul(up, q[k+'Shin'])
+        at = rot(up, np.tile(-Y, (n, 1)))*thigh+rot(low, np.tile(-Y, (n, 1)))*shin
+        back = np.arctan2(at[:, 2].mean(), -at[:, 1].mean())-np.arctan2(goal, thigh+shin)
+        r = turn(X, np.full(n, back))
+        q[k+'Ankle'] = mul(inv(mul(r, low)), mul(low, q[k+'Ankle']))
+        q[k+'Thigh'] = mul(r, up)
+    # Both soles flat on the ground, only the heading of the shoes stays.
+    for k in 'LR':
+        leg = mul(mul(q['Pelvis'], q[k+'Thigh']), q[k+'Shin'])
+        world = mul(leg, q[k+'Ankle'])
+        ahead = rot(world, np.tile(-Z, (n, 1)))
+        level = turn(Y, np.arctan2(-ahead[:, 0], -ahead[:, 2]))
+        q[k+'Ankle'] = mul(inv(leg), mul(level, scale_turn(mul(inv(level), world), .2)))
+    clip['hip'][:, 1] += lift+.006                # the soles are 6 mm thick below the origin
+    clip['hip'][:, 2] -= .04
+    return clip
+
+
+def relax_arms(clips):
+    """The recorded walk marches: long straight arms and open hands. A student at
+    ease swings them less, evenly on both sides, with a soft elbow."""
+    for name, swing, bend in (('Walk', .62, .17), ('Slow Walk', .74, .12), ('Fast Walk', .70, .24)):
+        q = clips[name]['q']
+        n = len(q['LArm'])-1
+        half = n//2
+        for bone in ('Arm', 'Forearm', 'Palm'):
+            l, r = (q[k+bone][:-1] for k in 'LR')
+            # Half a cycle later the other arm does the same thing in the mirror.
+            flip = np.array([1, -1, -1, 1.])
+            for k, own, other in (('L', l, r), ('R', r, l)):
+                late = np.roll(other, half, 0)*flip
+                late = late*np.where((late*own).sum(1) < 0, -1, 1)[:, None]
+                both = unit(own+late)
+                mean = unit((both*np.where((both@both[0]) < 0, -1, 1)[:, None]).sum(0))
+                if bone != 'Palm':
+                    both = mul(mean, scale_turn(mul(inv(mean), both), swing if bone == 'Arm' else .8))
+                if bone == 'Forearm':
+                    both = mul(turn(X, np.full(n, bend)), both)
+                q[k+bone] = np.concatenate([both, both[:1]])
+        for s, k in ((-1, 'L'), (1, 'R')):
+            q[k+'Arm'] = mul(turn(Z, np.full(n+1, -s*np.radians(1.5))), q[k+'Arm'])
+            for d, w in enumerate((.80, .98, 1.08, 1.16, .56)):
+                q[f'{k}Digit{d}'] = mul(turn(X, np.full(n+1, .017)), turn(Z, np.full(n+1, -s*np.radians(30)*w)))
+    return clips
+
+
 def load(path=DEFAULT_LIBRARY):
     path = Path(path)
     if not path.exists():
@@ -404,8 +470,13 @@ def load(path=DEFAULT_LIBRARY):
             f'Missing {path}. Place the packed motion library in local/mixamo/motion-library.json.gz '
             '(kept out of Git per Mixamo terms) or run motion_library.py with local FBX samples.')
     d = json.loads(gzip.decompress(path.read_bytes()))
-    return {n: dict(frames=c['frames'], hip=np.array(c['hip']), q={b: unit(np.frombuffer(base64.b64decode(q), '<i2').reshape(-1, 4)/32767) for b, q in c['q'].items()})
-            for n, c in d['clips'].items()}
+    clips = relax_arms({n: dict(frames=c['frames'], hip=np.array(c['hip']), q={b: unit(np.frombuffer(base64.b64decode(q), '<i2').reshape(-1, 4)/32767) for b, q in c['q'].items()})
+                       for n, c in d['clips'].items()})
+    stand_tall(clips['Idle'])
+    for k, s in (('L', -1), ('R', 1)):     # arms rest at the seams of the trousers
+        q = clips['Idle']['q']
+        q[k+'Arm'] = mul(turn(Z, np.full(len(q[k+'Arm']), -s*np.radians(4.5))), q[k+'Arm'])
+    return clips
 
 
 if __name__ == '__main__':

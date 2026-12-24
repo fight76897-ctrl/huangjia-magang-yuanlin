@@ -137,7 +137,7 @@ async function run(width,height){
     await press('#roomTools');await page.locator('#modal button').filter({hasText:'收银台'}).first().click()
     await press('#cm-next');await press('#pay-bank');await shot('receipt')
     const wallet=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),saveKey)
-    const purchase=await wallet();assert.equal(purchase.bag.fish,1);assert(purchase.bank<100000)
+    const purchase=await wallet();assert.equal(purchase.bag.fish,1);assert(purchase.bank<2000)
     await press('#close');await closed()
     await page.evaluate(bank=>qa.enter(qa.sites[24],bank),bank);await tick(3)
     await press('#roomTools');await page.locator('#modal button').filter({hasText:'ATM · 取款'}).first().click()

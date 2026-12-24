@@ -8,7 +8,8 @@ import {Scooter,CarFront,Route,GraduationCap,Zap,PersonStanding,CircleStop,Slide
 import {openClassroom} from '../../gameplay/study/classroom.js'
 import {medicalNotebook} from '../../gameplay/study/medical-cards.js'
 import {banquets} from '../../narrative/events/banquets.js'
-import {Utensils,Lightbulb,LockKeyhole} from 'lucide'
+import {Utensils,Lightbulb,LockKeyhole,Soup,HandHelping,PackageOpen,Gift,Trophy,Droplets,Radar} from 'lucide'
+import {journalLine} from '../../narrative/events/unsigned-orders.js'
 import {studentLife} from '../../gameplay/social/student-union.js'
 import {arcadeMenu,playArcade} from '../../gameplay/social/campus-arcade.js'
 import {clubActivities} from '../../gameplay/sports/club-games.js'
@@ -39,7 +40,7 @@ const icons={Utensils,Lightbulb,LockKeyhole,Layers,MapPin,Map:MapIcon,VolumeX,Vo
   X,Check,ChevronLeft,ChevronRight,Flag,Download,Navigation,LocateFixed,Play,RotateCcw,Images,Expand,Shrink,ImageIcon,Ruler,Undo2,Trash2,NotebookPen,FolderOpen,ExternalLink}
 const $=s=>document.querySelector(s)
 const gardenName=fieldViews.garden[0]
-Object.assign(icons,{Scooter,CarFront,Route,GraduationCap,Zap,PersonStanding,CircleStop,SlidersHorizontal,Timer,Orbit,Sprout,KeyRound,ShieldAlert,PartyPopper,Waves})
+Object.assign(icons,{Soup,HandHelping,PackageOpen,Gift,Trophy,Droplets,Radar,Scooter,CarFront,Route,GraduationCap,Zap,PersonStanding,CircleStop,SlidersHorizontal,Timer,Orbit,Sprout,KeyRound,ShieldAlert,PartyPopper,Waves})
 function icon(name){return createElement(icons[name],{'aria-hidden':'true'})}
 function decorate(){
   document.querySelectorAll('[data-i]').forEach(e=>e.replaceWith(icon(e.dataset.i)))
@@ -175,6 +176,13 @@ export function interfaceFor(trees,state,api){
     entry('garden:count',gardenName,`已经给食堂送了 ${m.get('garden:count')} 批蔬菜。`)
     entry('rides:taken','路上的插曲',`抢过 ${m.get('rides:taken')} 次同学的车。车主还在身后喊我。`)
     entry('security:caught','北门值勤岗',`被保安带回值勤岗 ${m.get('security:caught')} 次。经过人群时记得先刹车。`)
+    entry('delivery:done','马岗外卖',`送出 ${m.get('delivery:done')} 单，赚了 ¥${m.get('delivery:earned')||0}。鞋底又薄了一点。`)
+    const letters=journalLine(m.get('unsigned:chapter'))
+    if(letters)entries.push(['没有署名的订单',letters])
+    entry('race:runs','环校赛',`跑了 ${m.get('race:runs')} 场，拿过 ${m.get('race:wins')||0} 次第一。`)
+    entry('water:plays','水枪大战',`打了 ${m.get('water:plays')} 场，赢 ${m.get('water:wins')||0} 场，最多一场淋透 ${m.get('water:best')||0} 人。`)
+    entry('capsules','时光胶囊',`挖到 ${m.get('capsules')} / 8 封旧信。写信的人都已经毕业了。`)
+    entry('calm:done','安全驾驶','九百米，一个人都没碰着。王叔说，这才像个大学生。')
     entry('card','一张画着篮球的饭卡',m.get('returned')?'阿岑拿回了饭卡，说要请我去如意坊吃饭。':'图书馆的书里夹着阿岑的饭卡。背面有综合馆主球场的预约单。')
     entry('model','秋实堂的模型','面对心脏模型，图的左边是身体的右边。')
     entry('med:anatomy-pass','毕老师的粉笔','我第一次不用看书就讲清了血液在心脏里怎么走。毕老师说，下次我来当小老师。')
@@ -638,13 +646,13 @@ export function interfaceFor(trees,state,api){
     document.body.classList.toggle('lookout',state.lookout)
     const action=$('#interact');action.hidden=!near
     if(near&&action.dataset.label!==near.label){
-      const glyph=near.rider?(near.rider.mode==='bike'?'Bike':'Scooter'):
-        /播种|浇水|收获|小白菜|胡萝卜|番茄/.test(near.label)?'Sprout':near.seat||near.label==='自助选座'?'BookOpen':/交谈|阿姨/.test(near.label)?'MessageCircle':near.label.includes('许愿')?'Tags':near.label.includes('船')||boat?'Ship':'DoorOpen'
+      const glyph=near.icon||(near.rider?(near.rider.mode==='bike'?'Bike':'Scooter'):
+        /播种|浇水|收获|小白菜|胡萝卜|番茄/.test(near.label)?'Sprout':near.seat||near.label==='自助选座'?'BookOpen':/交谈|阿姨/.test(near.label)?'MessageCircle':near.label.includes('许愿')?'Tags':near.label.includes('船')||boat?'Ship':'DoorOpen')
       action.dataset.label=near.label;action.replaceChildren(icon(glyph),near.label)
     }
     document.body.classList.toggle('indoor',!!inside)
     document.body.classList.toggle('onDeck',!!state.deck)
     audio.step(t,speed,state.mode!=='walk')
   }
-  return {notice,clearNotice,seeds,swans,life,invite,lesson,towerWind,hideWind,shortcut,update,talk,visitor,guard,directory,selectSeat,wish,auntie,campus,story,dinner,closed,chime:audio.chime,audio,soundtrack,interactAt,classroom,roomTools,commerce,hudControls}
+  return {panel,cmd,close,activities,notice,clearNotice,seeds,swans,life,invite,lesson,towerWind,hideWind,shortcut,update,talk,visitor,guard,directory,selectSeat,wish,auntie,campus,story,dinner,closed,chime:audio.chime,audio,soundtrack,interactAt,classroom,roomTools,commerce,hudControls}
 }

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {paint} from '../../shared/utils/draw.js'
 import {photo} from '../map/places.js'
+import {floorMap} from './room-themes.js'
 
 export function switchable(controls,id,label,active,change){
   const item={id,label,active,get value(){return item.active},set(value){
@@ -17,7 +18,13 @@ const tones={office:0x5c7167,library:0x883f33,clinic:0x38818a,gym:0x235473,staff
   food:0xa34b32,shop:0x397267,class:0x865446,lab:0x376875,rotunda:0x983d2e,tower:0x803c33,hall:0x733635}
 
 // Tile size, joinery and window sightlines are scenic estimates.
-function floorFinish(k,width,depth,wood,wet){
+function floorFinish(k,width,depth,wood,wet,theme){
+  if(theme&&!wet){
+    const {map,size,rough}=floorMap(theme);map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(width*2/size,depth*2/size)
+    const material=new T.MeshStandardMaterial({map,roughness:rough})
+    k.mesh(new T.PlaneGeometry(width*2,depth*2).rotateX(-Math.PI/2),material,0,0,0,false).name='Room flooring'
+    return material
+  }
   const map=paint(512,512,(c,w,h)=>{
     c.fillStyle=wood?'#a98056':'#afa99d';c.fillRect(0,0,w,h)
     const palette=wood?['#deb885','#d4ae7d','#e3bc8b','#d4a875']:wet?['#c6d7d4','#c0d3d1']:['#e2dcd1','#e4e0d8','#dedad2']
@@ -65,12 +72,12 @@ function floorContacts(k,material,width,depth){
 }
 
 export function shell(k,ctx){
-  const {scene,site,room,width,depth,ceiling,bath,dorm,library,court,teaching,windows,controls,updates}=ctx
-  const small=ceiling<3.4,trim=tones[site.type]??[0x527c70,0x57728a,0x92624e,0x778253][site.id%4]
+  const {scene,site,room,width,depth,ceiling,bath,dorm,library,court,teaching,windows,controls,updates,theme,panes=[]}=ctx
+  const small=ceiling<3.4,trim=theme?.trim??tones[site.type]??[0x527c70,0x57728a,0x92624e,0x778253][site.id%4]
   const wet=bath||site.id===38||room==='学生厨房'
   const wood=!!(room&&(/报告厅|形体|舞房|活动室|会议|交流|休息|展厅|圆厅/.test(room)||site.type==='staff'))
   const solid=(color,x,z,w,d,h)=>{box(color,x,h/2,z,w,h,d);wall(x,z,w,d,h)}
-  const flooring=floorFinish(k,width,depth,wood,wet)
+  const flooring=floorFinish(k,width,depth,wood,wet,theme)
   if(!court&&!ctx.shop)floorContacts(k,flooring,width,depth)
   const {box,cyl,wall,mesh,sign}=k
   const key=new T.DirectionalLight(0xfff2da,1.4),sky=new T.HemisphereLight(0xf5faff,0xffe8d1,2.44)
@@ -80,7 +87,8 @@ export function shell(k,ctx){
   key.shadow.camera.updateProjectionMatrix();key.shadow.mapSize.set(1024,1024);key.shadow.normalBias=.018
   scene.background=new T.Color(0xc2d9e9);scene.add(key,sky)
   for(const s of sides){
-    const plaster=wet?0xe6efef:library?0xf3ebdb:0xeeeae2
+    const plaster=theme&&!wet?theme.plaster:wet?0xe6efef:library?0xf3ebdb:0xeeeae2
+    if(theme&&!wet){box(theme.dado,0,.52,s*(depth-.088),width*2-.17,.86,.014,null,false);box(theme.dado,s*(width-.088),.52,0,.014,.86,depth*2-.17,null,false)}
     // Perimeter and ceiling would block all light in the shadow pass.
     box(plaster,0,ceiling/2,s*depth,width*2+.16,ceiling,.16,null,false)
     box(plaster,s*width,ceiling/2,0,.16,ceiling,depth*2,null,false)
@@ -119,6 +127,7 @@ export function shell(k,ctx){
   }
   const panels=[],shades=[],leaves=[],views=new Map()
   function windowPane(x,y,z,w,h,angle=0){
+    panes.push({x,y,z,w,h})
     const viewsByUse={library:['lake','plaza'],food:['spring','bridge'],shop:['spring','gate'],office:['gate','plaza'],
       gym:['aerial','spring'],clinic:['lake','bridge'],staff:['bridge','lake'],tower:['aerial','lake']}
     const view=bath?'':dorm?(site.id%2?'spring':'library'):(viewsByUse[site.type]??['bridge','lake'])[x>0?1:0]

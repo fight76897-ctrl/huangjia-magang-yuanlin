@@ -57,7 +57,8 @@ function wheel({line,add},motor,r){
   }
 }
 
-function rider(scene,i){
+// One rider on a scooter or a bicycle. Races borrow the same model.
+export function rider(scene,i){
   const {mode:kind,color:coat}=roadVehicles[i],motor=kind==='scooter',shirt=shirts[(i>>1)%shirts.length]
   const root=joint(scene,'Traffic_'+kind+'_'+i),frame=joint(root,'Lean')
   root.visible=false

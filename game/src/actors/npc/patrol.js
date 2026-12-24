@@ -5,6 +5,7 @@ import {ground,canStep} from '../../world/map/layout.js'
 import {footprint} from '../../shared/utils/placement.js'
 import {enableImpact,advanceImpact} from '../../physics/impact/resident-impact.js'
 import {vehicleThreat,dash,alertness} from './evade.js'
+import {torch} from './torch.js'
 
 // Fictional posts and foot patrols for the game, independent of map survey data.
 export const posts=[{x:12.6,z:17.1,name:'北门值勤岗',route:[[8.9,19],[8.9,38]]},
@@ -47,9 +48,8 @@ export function patrol(scene,world){
     enableImpact(guard,world)
     const band=new T.Mesh(new T.CylinderGeometry(.066,.064,.071,16),new T.MeshStandardMaterial({color:0xe3ed89,emissive:0x393a18}))
     band.position.y=.18;band.name='PatrolBand'
-    const cone=new T.Mesh(new T.CircleGeometry(1,32),new T.MeshBasicMaterial({color:0xfff2ba,transparent:true,opacity:.43,depthWrite:false}))
-    cone.name='PatrolBeam';cone.rotation.x=-Math.PI/2;cone.position.set(-.3,.055,-1.74);cone.scale.set(.52,1.12,1);guard.root.add(cone)
-    return Object.assign(guard,{a,b,len:Math.hypot(b[0]-a[0],b[1]-a[1]),cone,band,delay:0,run:{x:0,z:0},alarm:0})
+    const light=torch(scene,'PatrolTorch'+i);light.hide()
+    return Object.assign(guard,{a,b,len:Math.hypot(b[0]-a[0],b[1]-a[1]),light,band,delay:0,run:{x:0,z:0},alarm:0})
   })
   function update(t,state){
     const night=state.hour>=19||state.hour<6
@@ -64,7 +64,7 @@ export function patrol(scene,world){
       g.alarm=threat?.side?Math.min(1,g.alarm+dt*7):Math.max(0,g.alarm-dt*1.1)
       if(reacting||g.rejoining||rush>.3)g.delay+=elapsed
       const phase=((t-g.delay)*1.21/len+i*.53)%2,u=phase<1?phase:2-phase
-      if(!reacting&&!night&&!posts[i]){root.visible=false;g.rejoining=false;continue}
+      if(!reacting&&!night&&!posts[i]){root.visible=false;g.light.hide();g.rejoining=false;continue}
       if(rush>.3&&wasVisible){
         const x=pos.x+g.run.x*dt,z=pos.z+g.run.z*dt
         if(canStep(pos.x,pos.z,x,z))pos.set(x,ground(x,z),z)
@@ -89,10 +89,14 @@ export function patrol(scene,world){
       }
       const range=Math.hypot(state.pos.x-pos.x,state.pos.z-pos.z)
       root.visible=!state.quiet&&state.crowdDensity!==0&&!state.aerial&&!state.inside&&range<65
-      if(!root.visible)continue
-      g.cone.visible=night&&!g.down;g.cone.position.x=-.29+.12*Math.sin(t*2)
+      if(!root.visible){g.light.hide();continue}
       g.pose(t,night?'patrol':'guard',range,state.raining)
       if(g.model&&!g.band.parent)g.model.skin.getObjectByName('LArm').add(g.band)
+      // He shines at whoever is still out, and has a word with them once.
+      if(night&&!g.down){
+        const caught=g.light.update(t,dt,g,ground,state.pos)
+        if(caught&&range<6&&(state.hour>=23||state.hour<5)&&t-(g.scolded??-1e3)>150){g.scolded=t;state.onTorch?.(g)}
+      }else g.light.hide()
     }
   }
   return {guards,update}

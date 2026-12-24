@@ -37,6 +37,10 @@ export const stops={
   patrol:outside('北门内侧巡逻道',5.3,18.8,Math.PI,[5.3,37.2]),
   tao:outside('陶然轩南门',351.4,-425.1,0),
   lunch:room('陶然轩 · 一楼自选餐厅',14,'一楼自选餐厅',4.17,-2.63),
+  honors:{...room('图书馆 · 自习室第二排',1,'自习室',-6.05,1.62,1.52),seat:'B01'},
+  ward:outside('秋实堂一栋旁草坪',-124.6,-283.2,-1.46),
+  wall:outside('如意坊路口',441.5,-433.2,.3),
+  night:outside('田径场夜跑道',...trackPoint(-52,-15),Math.PI,trackPoint(-52,15)),
   checkout:room('可玛特超市 · 收银台',24,market,-2.96,3.92),
   aisles:room('可玛特超市 · 日用品区',24,market,-4.95,-1.9,1.57),
   parking:outside('西广场停车场',201.5,-56.3,1.6),
@@ -144,17 +148,89 @@ export const profiles=[
     appearance:look(20,false,7,2,1,0x343f4b,0xdca17d,21,1.01,'headphones'),
     day:[[15,'voice','listen'],[18,'ruyi','listen','voice','listen'],[21]],
     hello:'骆子言，广播站剪片的。耳机里喊我阿洛的，是上一届的师姐。她留了段试音给我。',rain:'雨声太密，今晚就在语音室把这段剪完。',
-    lines:['试音的时候师姐说，喂，阿洛，听唔听到？有时我戴上耳机，还会应她一声。','如意坊南门那扇门，推开吱一声，关上又是另一个调。上周的片头就用了这两声。','剪采访最难的是留多久的停顿。有个人想了好几秒，才说舍不得。我把那几秒都留下了。']}
+    lines:['试音的时候师姐说，喂，阿洛，听唔听到？有时我戴上耳机，还会应她一声。','如意坊南门那扇门，推开吱一声，关上又是另一个调。上周的片头就用了这两声。','剪采访最难的是留多久的停顿。有个人想了好几秒，才说舍不得。我把那几秒都留下了。']},
+  {id:'ouyang',name:'欧阳',role:'临床八年制 · 年级第一',trait:'天天学习，连走路都在背书',speed:1.38,height:1.66,tint:0xf4f1ea,
+    appearance:look(21,true,3,2,3,0x2b3550,0xf3cdb2,20,.95,'glasses','watch'),
+    day:[[6,'chunhua','read','borrowing','read'],[7.3,'honors','read'],[11.8,'lunch','notes'],[12.4,'honors','read'],[17.6,'square','read','borrowing','read'],[18.4,'honors','read'],[23.2,'chuncao','read','reading','read'],[23.9]],
+    hello:'欧阳，复姓。你有三分钟吗？我正好背完一节，可以换气。',rain:'下雨好，操场没人，图书馆有座。',
+    lines:['我没有在卷。我只是六点起床，顺便把下学期的也看了。','你问我周末干什么？周末当然是把工作日没学完的学完。','蓝色生死恋我收齐了，九本，摞起来到我膝盖。哦，说的是人卫版教材。','上次绩点 3.98。扣的 0.02 我想了一个月，是体育课的太极拳。','别人谈恋爱，我谈“心动周期”。等容收缩期，最让我心动。',
+      '室友说我睡觉在背十二对脑神经。我问她，我背对了吗？','学不完的。学医就像往漏斗里倒水，你得倒得比它漏得快。','你要是也睡不着，凌晨两点我在群里发思维导图。']},
+  {id:'xiaoqiu',name:'小邱',role:'美食家 · 常年减肥中',trait:'嘴上说减肥，手里没空过',speed:1.09,height:1.74,tint:0xf2a03d,
+    appearance:look(17,false,5,3,2,0x6a5a44,0xf1c4a4,21,1.13,'watch'),
+    day:[[7,'drinks','snack'],[8.6,'ruyi','snack','drinks','snack'],[10.8,'tao','snack','lunch','snack'],[13,'square','snack','drinks','snack'],[15,'aisles','snack'],[16.8,'lunch','snack'],[18.8,'ruyi','snack','drinks','snack'],[21,'snacks','snack'],[23.4]],
+    hello:'小邱，校园美食博主，目前正在减肥。这个？这个不算，这是昨天剩的。',rain:'下雨天和火锅最配。但我减肥，所以只吃清汤的，两份。',
+    lines:['我从明天开始减肥，真的。今天先把冰箱清空，这叫术前准备。','你看我是不是瘦了？别看手里这包，这是低脂的，我多吃了两包而已。','医生让我管住嘴、迈开腿。我每天迈开腿走去二楼小吃街，做到一半了。','陶然轩一楼的叉烧，肥瘦三比七，这个比例写进教材都不过分。',
+      '体脂率？别问。问就是能量储备充足，抗应激能力强。','我给自己下了医嘱：烧烤 prn，奶茶 qd，宵夜必要时加服一次。','我减肥三年了，成果显著，胖了八斤。','BMI 这个东西，它不懂得欣赏一个人的内涵。']},
+  {id:'laobai',name:'老白',role:'大五实习生 · 刚下夜班',trait:'黑眼圈比白大褂显眼',speed:.98,height:1.79,tint:0xf7f9fa,
+    appearance:look(22,false,1,5,1,null,0xe8c4a6,24,.98,'scope','badge'),
+    day:[[7.6,'drinks','tea'],[8.6,'ward','tea','practice','notes'],[11.6,'tao','tea','lunch','tea'],[14.5,'ward','tea','practice','notes'],[18.2,'ruyi','tea','drinks','tea'],[20.5]],
+    hello:'老白，刚下夜班。别跟我说“今天挺闲的”，这四个字在我们科是禁语。',rain:'下雨天急诊反而少，但我不能说，说了就来。',
+    lines:['值班室不能放芒果，放了就忙。旺旺也不行，一晚上病人旺旺旺。','昨晚写了十四份病程记录。写到最后，主诉我差点填“我想睡觉”。','上级医师问我有什么想法。我的想法是，能不能先坐下。','听诊器别揣冰箱旁边，早上往病人身上一放，两个人一起醒。',
+      '四证合一听过吗？听完那天，我头发少了四分之一。','发际线？那叫颅骨外露，择期修补。','劝人学医天打雷劈。你要是已经学了，那我劝你多吃点。','你知道什么叫“夜班之神”吗？他一来，半个城市都胸闷。']},
+  {id:'xu-duoduo',name:'许多多',role:'校园墙墙主',trait:'消息比 Wi-Fi 快',speed:1.33,height:1.61,tint:0xe87f9b,
+    appearance:look(23,true,8,3,0,0x8c5a78,0xf6d3bd,20,.97,'headphones'),
+    day:[[8.8,'wall','watch'],[11.4,'tao','notes','lunch','notes'],[13.5,'chunhua','notes'],[16,'wall','watch'],[19,'square','watch'],[22]],
+    hello:'嘘，我是校园墙的墙主多多。你有瓜吗？没有也行，我有。',rain:'下雨天投稿特别多，全是捡到伞和丢了伞的。',
+    lines:['昨晚墙上有人捞一个“穿白衣服、戴眼镜、在图书馆学习的男生”。这不等于没说吗？','有人投稿问，解剖课吃完午饭去还是空腹去。底下三百条回复，吵成两派。','听说牡丹亭那张长椅，坐过的情侣都成了。坐中间的那位也成了，成名了。','小邱昨天发誓减肥，墙上开了盘。没人押他能撑过下午茶。',
+      '欧阳上墙最多，全是求笔记的，没有一个求微信的。','最近在传，半夜有人开坦克绕湖。是不是你？']},
+  {id:'afei',name:'夜跑阿飞',role:'夜跑团团长',trait:'天一黑就精神',speed:1.62,height:1.81,tint:0xc6e63a,
+    appearance:look(24,false,2,4,2,null,0xd49f78,23,1.02,'watch','headphones'),
+    day:[[0,'night','jog'],[1.2],[19.2,'night','jog','arena','stretch'],[23.9,'night','jog']],
+    hello:'阿飞，夜跑团的。荧光衣显眼吧？保安手电一照，我就是移动路标。',rain:'下雨改在综合馆拉伸。膝盖比雨金贵。',
+    lines:['跑到第三圈脑子就空了，生化循环一个都想不起来，爽。','心率一百六，血乳酸四。别人看风景，我看数据。','跟我跑一圈？输的请喝电解质水，不许拿奶茶顶。','昨晚跑到一半，旁边超过去一辆单车，骑车的人在背药理。']}
 ]
 
-const sayings={
-  'lin-zhixia':'生理生化必有一挂？我和室友约好了，一人讲生理，一人讲生化。谁也别挂。',
-  'zhou-yuan':'病理病生九死一生。病理看“变成了什么样”，病生追问“为什么会这样”。',
-  'chen-yuhang':'今天背臂丛，明天打篮球。每次投篮都在想，是谁在支配我的三头肌？',
-  'su-qing':'室友问我有没有对象。我说有，明天早八，研究对象是心动周期。',
-  'lu-jingming':'一到期末，图书馆里最常听到的不是翻书声，是“这也要背？”'
+// Medical school slang. Everybody has a line or two of it.
+const extras={
+  ouyang:{label:'借她的笔记',icon:'note',sets:'study',lines:['给，三种颜色。红的必考，蓝的常考，黑的是我写累了。','拿去。明天早八之前还我，我六点要用。','第 214 页折角了，那里别跳过，会考。你的眼神告诉我，你会跳过。','笔记可以借，时间不行。我还有四十分钟的计划。'],
+    after:{count:5,text:'你都借第五次了。行，这本送你，封面写了你的名字。……不是特意写的，是顺手。',gift:40,label:'欧阳夹在笔记里的饭票'}},
+  xiaoqiu:{label:'请他吃一口',icon:'gift',cost:6,lines:['不行不行，我在减肥……是什么口味的？','就一口。（他吃完了。）','热量守恒定律：你买的，所以算你的。','我刚才在心里拒绝了三次，嘴没听见。','吃完这个我就去跑步。……你看，外面风有点大。'],
+    after:{count:6,text:'兄弟，这顿我记着呢。来，如意坊老板送我的券，折现给你。我？我明天开始减肥。',gift:66,label:'小邱的美食券'}},
+  laobai:{label:'请他喝杯咖啡',icon:'gift',cost:9,lines:['救命之恩。这杯下去，我还能再写三份病历。','你是好人，愿你值班的时候没有人说“今天真闲”。','（他端着杯子站着睡了四秒。）啊？几床？','热的。上一杯热咖啡，还是上个月的事。'],
+    after:{count:4,text:'给你个护身符，听诊器上剪下来的一小截胶管。挂书包上，考试周保平安。',gift:30,label:'老白塞给你的红包'}},
+  'xu-duoduo':{label:'打听八卦',icon:'note',lines:['小道消息：湖边那对情侣，上周还在图书馆抢同一个座位。','有人看见小邱半夜在可玛特门口，对着烤肠说“最后一次”。','欧阳被表白过，她回了一句“先把第八版教材看完再说”。','陈宇航投丢罚球那天，校园墙浏览量破了一万。','听说北门保安王叔年轻时是短跑冠军。你最好别试。','有个送外卖的，最近满校园跑，长得还挺像你。']}
 }
-for(const person of profiles)if(sayings[person.id])person.lines.unshift(sayings[person.id])
+for(const person of profiles)if(extras[person.id])person.extra=extras[person.id]
+const sayings={
+  'lin-zhixia':['生理生化必有一挂？我和室友约好了，一人讲生理，一人讲生化。谁也别挂。','我这不叫熬夜，叫主动延长工作记忆的编码时间。'],
+  'zhou-yuan':['病理病生九死一生。病理看“变成了什么样”，病生追问“为什么会这样”。','早八综合征，主诉困倦三年，加重一学期。治疗：放假。'],
+  'chen-yuhang':['今天背臂丛，明天打篮球。每次投篮都在想，是谁在支配我的三头肌？','昨天崴了脚，全队围过来，八个人给出九种诊断。'],
+  'su-qing':['室友问我有没有对象。我说有，明天早八，研究对象是心动周期。','练静脉穿刺先扎橡皮管，再扎室友。所以我室友对我特别好。'],
+  'liang-jiawen':['给解剖课拍合照，喊“三二一”，全班喊的是“尺桡骨”。'],
+  'he-yutong':['我摸蛋挞的时候会顺手触诊，肝肋下未及，很健康。'],
+  'huang-zixuan':['我静息心率五十二。学医的室友非要给我开心电图，说是练手。'],
+  'xu-xinyi':['编舞的时候室友在旁边背书，结果我这段叫《三羧酸循环》，转八圈。'],
+  'lu-jingming':['一到期末，图书馆里最常听到的不是翻书声，是“这也要背？”','养细胞比养对象难。对象会说话，细胞说死就死。','Western Blot 跑了三个月，条带终于出来了，是我的泪痕。'],
+  'fang-xiaotong':['珍珠奶茶算什么？我们寝室管它叫高渗糖溶液，口服，立即。'],
+  'prof-chen':['上课睡觉的同学，我一般不叫醒。我会讲“昏迷评分”，讲到你自己醒。'],
+  'prof-li':['实验报告写“结果与理论一致”的，我都会问一句，那你做实验了吗？'],
+  'wang':['凌晨两点还亮灯的，不是医学院就是网吧。你们学校没有网吧。'],
+  'fang-auntie':['学医的娃打饭都不一样，问我“阿姨，这个猪肝是哪一叶”。'],
+  'lin-clerk':['考试周卖得最好的是咖啡、风油精，还有纸巾。考完那天，是啤酒。'],
+  'jie':['医学生修车最有意思，进门先问“它哪里不舒服，多久了”。'],
+  'prof-bi':['背不下来就画。画不出来就摸自己。千万别摸同桌。'],
+  'tan-sui':['毕业册里医学院那几页最好认，发量是递减的。'],
+  'luo-ziyan':['有人点歌送给大体老师，备注写“谢谢您没有嫌我手抖”。那期我没剪，原样播的。']
+}
+for(const person of profiles)if(sayings[person.id])person.lines.unshift(...sayings[person.id])
+
+// Everybody who has a name also has clothes of their own: top, trousers or
+// skirt, shoes and hair colour. Nobody else on campus wears the same set.
+const wear={
+  'lin-zhixia':{layer:7,lower:3,tint:0xb1bfab,pants:0x6b5b4e,shoe:2},'chen-yuhang':{layer:4,lower:2,tint:0xc43d35,pants:0x1c2333,shoe:3},
+  'zhou-yuan':{layer:7,lower:1,tint:0x4a5d7a,pants:0xc9b795,shoe:2},'su-qing':{layer:6,lower:1,tint:0x87bdbb,pants:0xefe9df,shoe:0},
+  'liang-jiawen':{layer:8,lower:0,tint:0x5b7a9d,pants:0x3b3a38,shoe:1},'he-yutong':{layer:3,lower:3,tint:0xdeafa1,pants:0x8b6f5c,shoe:1},
+  'huang-zixuan':{layer:4,lower:2,tint:0x248a85,pants:0x10171c,shoe:3},'xu-xinyi':{layer:4,lower:4,tint:0xb6a2ce,pants:0x23232c,shoe:3,hairTint:2},
+  'lu-jingming':{layer:5,lower:1,tint:0xf3f7fc,pants:0x4a5160,shoe:2},'fang-xiaotong':{layer:9,lower:3,tint:0xe6b66c,pants:0xf3ead8,shoe:1,hairTint:2},
+  'prof-chen':{layer:2,lower:1,tint:0x7f9fb7,pants:0x4c4a45,shoe:2},'prof-li':{layer:5,lower:1,tint:0xe8edef,pants:0x2f3b46,shoe:2},
+  'wang':{layer:2,lower:1,tint:0x325577,pants:0x18222e,shoe:2},'fang-auntie':{layer:6,lower:1,tint:0xd88059,pants:0x4a3b38,shoe:0},
+  'lin-clerk':{layer:6,lower:1,tint:0x268276,pants:0x23282c,shoe:0},'jie':{layer:1,lower:0,tint:0x93643c,pants:0x33465c,shoe:0},
+  'prof-bi':{layer:5,lower:1,tint:0xf4f5ee,pants:0x5a4b3c,shoe:2},'tan-sui':{layer:8,lower:0,tint:0xd68b72,pants:0xdfe4ea,shoe:1,hairTint:2},
+  'luo-ziyan':{layer:3,lower:0,tint:0x487e98,pants:0x25282d,shoe:1},'ouyang':{layer:2,lower:3,tint:0xf6f3ec,pants:0x26304a,shoe:2},
+  'xiaoqiu':{layer:3,lower:2,tint:0xf2a03d,pants:0x6a6f52,shoe:1},'laobai':{layer:5,lower:1,tint:0xf7f9fa,pants:0x3c7a80,shoe:0},
+  'xu-duoduo':{layer:3,lower:0,tint:0xe87f9b,pants:0x4b6a8c,shoe:0,hairTint:2},'afei':{layer:4,lower:2,tint:0xc6e63a,pants:0x1b1f24,shoe:3}
+}
+for(const person of profiles)if(wear[person.id]){const {tint,...clothes}=wear[person.id];person.tint=tint;Object.assign(person.appearance,clothes)}
 
 export function routine(profile,hour,raining){
   let slot
