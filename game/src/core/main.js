@@ -74,6 +74,7 @@ import {nightEntries,windowSession,closedLibrary} from '../gameplay/interaction/
 import {patrol,posts,postView} from '../actors/npc/patrol.js'
 import {createPursuit} from '../actors/npc/pursuit.js'
 import {createInteractions} from '../gameplay/social/interactions.js'
+import {createChat} from '../gameplay/social/chat.js'
 import {createWeapons} from '../gameplay/weapons/weapons.js'
 import {detentionScene} from '../presentation/camera/detention-scene.js'
 import {campusRules,secretSequence} from '../gameplay/interaction/campus-rules.js'
@@ -713,7 +714,7 @@ async function boot(){
   const shadows=characterShadows({renderer,scene,state,hero,floorAt})
   for(const person of named.people)shadows.register(person)
   const aerial=overview({state,renderer,scene,camera,hero,world,clear,travel,sites,launch:lens.launch})
-  let mp,party,social,weapons
+  let mp,party,social,weapons,chat
   const ui=interfaceFor(trees,state,{clear,jump,travel,pose,photo:lens.open,overview:()=>aerial.open(),resize,enter,leave,sail,hangWish,crossGallery,changeMode,gender,hair,dress,look,applyLook,start,rest,climb,eat,sit,wear,rooftop,rooftops,freePlay,openStop,cats:cats.cats,multiplayer:()=>mp?.open(),party:()=>party?.open(),
     dinnerBlocked:()=>!!(named.companion||lens.active||rules.wanted||session||detention||dive),
     goDinner({site,room,floor,x,z}){
@@ -786,6 +787,7 @@ async function boot(){
   party=createParty({mp,notice:ui.notice,chime:ui.chime,launch:partyLaunch,compete:contestLaunch,finish,ready:partyReady,
     look:()=>({...look(),female:!!memory.get('female')}),name:()=>mp.room.name})
   mp.session.party=()=>{ui.close();party.open()}
+  chat=createChat({mp,ui})
   // Left click and R use what is in the hand; so far that is always the fists.
   weapons=createWeapons({fists:()=>social.click()})
   // Carried in a friend's arms: the legs are not this player's for the moment.
@@ -826,7 +828,7 @@ async function boot(){
     clear();pos.set(x,ground(x,z),z);state.yaw=heading=yaw;pitch=Math.min(pitch,.2)
     eyeFloor=pos.y;hero.root.rotation.y=-heading;lastHud=-1
   }
-  quests=missions({scene,world,state,hero,camera,named,actors,ui,garage,rules,place,api:{clear,changeMode,travel,enter,openStop,
+  quests=missions({scene,world,state,hero,camera,named,actors,ui,garage,rules,place,chat,api:{clear,changeMode,travel,enter,openStop,
     turn(x,y){if(state.paused)return;state.yaw+=x;pitch=clamp(pitch+y,-.8,.94)},
     bump(kept){motion.scale(kept);shake(.35,'thud')},
     free:(x,z)=>state.mode==='car'?fitsCar(x,z,heading):canStep(pos.x,pos.z,x,z)}})
@@ -866,6 +868,10 @@ async function boot(){
       return
     }
     if(state.wheelOpen||state.aerial)return
+    // In a room, Enter opens a line to everyone in it, party games included.
+    if(e.code==='Enter'&&mp.active&&(!session||session.own)&&!state.paused&&!lens.active&&!e.repeat&&!e.isComposing&&!e.target.closest?.('input,textarea,select,button,dialog')){
+      e.preventDefault();chat.quick();return
+    }
     if(session){
       // Party games read their own keys.
       if(session.own){if(e.code==='Escape'){e.preventDefault();if(!e.repeat)finish()}return}

@@ -330,6 +330,7 @@
     "src/gameplay/photography/poses.js",
     "src/gameplay/shopping/commerce.js",
     "src/gameplay/shopping/convenience.js",
+    "src/gameplay/social/chat.js",
     "src/gameplay/social/interactions.js",
     "src/gameplay/social/student-union.js",
     "src/gameplay/sports/basketball.js",
@@ -674,6 +675,12 @@
   "src/gameplay/social/campus-arcade.css": [],
   "src/gameplay/social/campus-arcade.js": [
     "src/gameplay/social/campus-arcade.css"
+  ],
+  "src/gameplay/social/chat.css": [],
+  "src/gameplay/social/chat.js": [
+    "src/gameplay/multiplayer/room-view.js",
+    "src/gameplay/social/chat.css",
+    "src/presentation/phone/phone.js"
   ],
   "src/gameplay/social/comic-club.css": [],
   "src/gameplay/social/comic-club.js": [

@@ -1,5 +1,5 @@
 // What the apps on the player's phone show. The rules live in gameplay/missions.
-import {MessageCircle,Soup,Trophy,CalendarDays,ShoppingBag,Wallet,BookMarked,Map as MapIcon,NotebookPen,Camera,Backpack,CloudSun,PackageOpen,Droplets,Gift,CloudRain,Radar,
+import {MessageCircle,MessagesSquare,Soup,Trophy,CalendarDays,ShoppingBag,Wallet,BookMarked,Map as MapIcon,NotebookPen,Camera,Backpack,CloudSun,PackageOpen,Droplets,Gift,CloudRain,Radar,
   Gamepad2,PartyPopper,ShieldCheck,MousePointerClick,Megaphone,Package,Rabbit,Gauge,Rainbow,Zap,Droplet,Sparkles,HatGlasses,Bike,Scooter,CarFront,Bell,Shirt,Play,Compass,Lightbulb,Footprints,Flashlight,Bird,Bone,Coffee,WandSparkles,Sofa} from 'lucide'
 import {el,glyph} from './phone.js'
 import {manual} from './manual.js'
@@ -190,6 +190,7 @@ export function phoneApps(kit){
     {id:'orders',name:'马岗外卖',icon:Soup,colors:['#f08a3c','#d1492c'],dock:true,render:orders},
     {id:'races',name:'赛事',icon:Trophy,colors:['#f2b53a','#c4771c'],dock:true,render:racesApp},
     {...launch('map','地图',MapIcon,['#59a7c9','#2b6c93'],()=>ui.shortcut('map')),dock:true},
+    {id:'chat',name:'聊天',icon:MessagesSquare,colors:['#3fa7d6','#2065a8'],badge:()=>kit.chat?.unread||0,render:ctx=>kit.chat.render(ctx)},
     {id:'events',name:'活动',icon:CalendarDays,colors:['#ee6a63','#b83a47'],badge:()=>eventList.filter(e=>e.id!=='surge'&&e.id!=='calm'&&e.id!=='balloons'&&events.status(e.id).on).length,render:eventsApp},
     {id:'shop',name:'商城',icon:ShoppingBag,colors:['#a07be0','#6340b0'],render:shop},
     {id:'wallet',name:'钱包',icon:Wallet,colors:['#3f9d8f','#1e5f5a'],render:purse},

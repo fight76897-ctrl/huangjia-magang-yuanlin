@@ -95,6 +95,27 @@ export function createRemotePlayers({scene,world,effects={}}){
     a.bubble.visible=false
     group.add(a.bubble)
     a.bubbleUntil=now+5.5
+    a.typing=''
+  }
+
+  // What a friend is typing, the newest end of it, over their head.
+  function showTyping(id,name,text,now){
+    const a=actors.get(id)
+    if(!a)return
+    if(!text){
+      if(a.typing){drop(a.bubble);a.bubble=null;a.typing=''}
+      return
+    }
+    const words='⌨ '+(text.length>20?'…'+text.slice(-19):text)
+    if(a.typing!==words){
+      setName(id,name)
+      drop(a.bubble)
+      a.bubble=makeTextSprite(words,'rgba(222,241,236,0.92)','#1d4a43',22,16,9)
+      a.bubble.visible=false
+      group.add(a.bubble)
+      a.typing=words
+    }
+    a.bubbleUntil=now+7
   }
 
   function wear(a,look){
@@ -381,6 +402,6 @@ export function createRemotePlayers({scene,world,effects={}}){
     for(const id of ids){hidden.add(id);const a=actors.get(id);if(a)hide(a)}
   }
 
-  return {group,applySnapshot,showChat,setName,remove,clear,update,seatAll,punch,fall,vehicleOf,setHidden,
+  return {group,applySnapshot,showChat,showTyping,setName,remove,clear,update,seatAll,punch,fall,vehicleOf,setHidden,
     get(id){return actors.get(id)},list:()=>[...actors.values()],get count(){return actors.size}}
 }

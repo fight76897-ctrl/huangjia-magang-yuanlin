@@ -21,7 +21,7 @@ import './missions.css'
 
 const icon=glyph=>createElement(glyph,{'aria-hidden':'true'})
 const marks={Soup,Trophy,Gift,Radar,PartyPopper,ShieldCheck,Droplets,Compass,Bell}
-export function missions({scene,world,state,hero,camera,named,actors,ui,api,garage,rules,place}){
+export function missions({scene,world,state,hero,camera,named,actors,ui,api,garage,rules,place,chat}){
   const {memory}=state,account=ui.commerce.account,gear=gearStore(),box=inbox()
   const light=beacon(scene),arrows=trailMarks(scene),bag=deliveryBox(hero),arches=gates(scene),ribbon=rainbow(scene),dust=sparks(scene,420,.26),show=fireworks(scene,{chime:ui.chime,event:ui.audio.event})
   const route=routes(),target={x:0,z:0}
@@ -85,7 +85,9 @@ export function missions({scene,world,state,hero,camera,named,actors,ui,api,gara
   const delivery=kit.delivery=deliveries(kit)
   const race=kit.race=racing(kit),events=kit.events=campusEvents(kit),fight=kit.fight=waterFight(kit),orient=kit.orient=orienteering(kit),toybox=kit.toys=toys(kit),street=encounters(kit)
   const hand=phoneHand({hero,camera,world,state,scene})
-  phone=createPhone({state,box,hand,apps:phoneApps(kit),clear:api.clear,chime:hz=>ui.chime(hz,.09,.05),place:()=>document.querySelector('#place').textContent})
+  kit.chat=chat
+  phone=createPhone({state,box,hand,apps:phoneApps(kit),clear:api.clear,chime:hz=>ui.chime(hz,.09,.05),place:()=>document.querySelector('#place').textContent,extra:()=>chat?.unread??0})
+  chat?.attach(phone)
   for(const mode of ['scooter','car'])if(gear.data.wrap[mode])garage.repaint(mode,wraps[gear.data.wrap[mode]][1])
   if(gear.data.body!=='mini')garage.restyle(carModel(gear.data.body))
 

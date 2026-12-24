@@ -4,7 +4,7 @@ import {createElement,Users,Check,LogOut,Gamepad2} from 'lucide'
 
 export const escapeHtml=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 
-async function copyText(text){
+export async function copyText(text){
   try{await navigator.clipboard.writeText(text);return true}catch{}
   const el=document.createElement('textarea')
   el.value=text;el.style.position='fixed';el.style.opacity='0'
