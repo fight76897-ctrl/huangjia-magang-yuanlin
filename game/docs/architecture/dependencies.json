@@ -50,6 +50,9 @@
     "src/actors/animation/avatar-gait.js",
     "src/actors/avatar/avatar-runtime.js"
   ],
+  "src/actors/animation/pair-poses.js": [
+    "src/actors/animation/upper-body.js"
+  ],
   "src/actors/animation/pet-contact.js": [
     "src/actors/animation/social-poses.js",
     "src/vehicles/bicycle/cycling.js"
@@ -327,6 +330,7 @@
     "src/gameplay/photography/poses.js",
     "src/gameplay/shopping/commerce.js",
     "src/gameplay/shopping/convenience.js",
+    "src/gameplay/social/interactions.js",
     "src/gameplay/social/student-union.js",
     "src/gameplay/sports/basketball.js",
     "src/gameplay/sports/club-games.js",
@@ -337,6 +341,7 @@
     "src/gameplay/sports/outdoor-sports.js",
     "src/gameplay/study/classroom.js",
     "src/gameplay/study/study.js",
+    "src/gameplay/weapons/weapons.js",
     "src/narrative/characters/named-profiles.js",
     "src/narrative/memories/encounters.js",
     "src/physics/collision/life.js",
@@ -508,6 +513,7 @@
   ],
   "src/gameplay/multiplayer/remote-players.js": [
     "src/actors/animation/avatar-gait.js",
+    "src/actors/animation/pair-poses.js",
     "src/actors/animation/upper-body.js",
     "src/actors/avatar/avatar-mesh.js",
     "src/actors/player/people.js",
@@ -673,6 +679,12 @@
   "src/gameplay/social/comic-club.js": [
     "src/gameplay/social/comic-club.css"
   ],
+  "src/gameplay/social/interactions.css": [],
+  "src/gameplay/social/interactions.js": [
+    "src/actors/animation/pair-poses.js",
+    "src/actors/animation/upper-body.js",
+    "src/gameplay/social/interactions.css"
+  ],
   "src/gameplay/social/named-social.css": [],
   "src/gameplay/social/named-social.js": [
     "src/gameplay/social/named-social.css",
@@ -810,6 +822,10 @@
     "src/gameplay/study/medical-cards.css"
   ],
   "src/gameplay/study/study.js": [],
+  "src/gameplay/weapons/weapons.css": [],
+  "src/gameplay/weapons/weapons.js": [
+    "src/gameplay/weapons/weapons.css"
+  ],
   "src/narrative/characters/named-profiles.js": [
     "src/actors/wardrobe/hair-styles.js",
     "src/gameplay/shopping/commerce-catalog.js",

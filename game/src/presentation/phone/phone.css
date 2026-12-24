@@ -147,6 +147,7 @@ button.ph-card:hover{background:#f7faf4}
 #game:has(#gadgets:not([hidden])):has(#speed:not([hidden])) #interact{bottom:calc(var(--hud-bottom) + var(--hud-scale)*164px)}
 :is(.playing,.ov-active,.photographing,.studying,.choosing-ride,.fps) #gadgets{display:none!important}
 /* key cap on the action prompt, desktop only */
+body:not(.hud-touch) #interact[data-ride]:after{content:'F'}
 body:not(.hud-touch) #interact:after{content:'E';margin-left:10px;padding:0 8px;border-radius:7px;border:1px solid #ffffff80;border-bottom-width:3px;font:700 12px/20px system-ui,sans-serif}
 /* a phone held sideways: the device turns with it */
 @media(max-height:520px){

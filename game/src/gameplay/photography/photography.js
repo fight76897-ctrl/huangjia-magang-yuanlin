@@ -420,7 +420,7 @@ export function photography({renderer,camera,scene,state,hero,world,clear,npcs=(
       if(!e.repeat)setOrbit(!orbit)
       return
     }
-    if(code==='KeyF'){
+    if(code==='KeyZ'||code==='KeyF'){
       if(!e.repeat)open(mode==='flight'?'photo':'flight')
       return
     }

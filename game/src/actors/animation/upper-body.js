@@ -36,6 +36,29 @@ function face(root){
   ahead.set(-Math.sin(ry),0,-Math.cos(ry));right.set(Math.cos(ry),0,-Math.sin(ry))
 }
 
+// Point one bone of a posed model along a direction given in world space.
+export function aimBone(model,name,child,x,y,z,w=1){
+  const bone=model.getObjectByName(name),end=model.getObjectByName(child)
+  if(bone&&end&&w>0)point(bone,end,other.set(x,y,z).normalize(),w)
+}
+// Upper arm and forearm as the body sees them: [forward, outward, up].
+export function aimArm(model,root,side,upper,lower,w=1){
+  face(root)
+  const out=side==='R'?1:-1
+  mix(dir,upper[0],upper[1]*out,upper[2])
+  aimBone(model,side+'Arm',side+'Forearm',dir.x,dir.y,dir.z,w)
+  mix(dir,lower[0],lower[1]*out,lower[2])
+  aimBone(model,side+'Forearm',side+'Palm',dir.x,dir.y,dir.z,w)
+}
+// Bow forward by "pitch" and lean to the body's right by "roll".
+export function tilt(model,root,name,pitch,roll=0,w=1){
+  const bone=model.getObjectByName(name)
+  if(!bone||w<=0)return
+  face(root);bone.updateWorldMatrix(true,false)
+  turn.setFromAxisAngle(right,-pitch);apply(bone,w)
+  if(roll){turn.setFromAxisAngle(ahead,roll);apply(bone,w)}
+}
+
 // side is 'R' or 'L'; w blends the whole guard in, k extends the punching arm.
 export function punchPose(model,root,side,w,k){
   if(!model||w<=0)return

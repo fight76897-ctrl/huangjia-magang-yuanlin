@@ -81,11 +81,11 @@ export function createStage(kit,game,config,net,done){
   S.touch=touch
   const action=(id,name,key,code,main)=>({id,name,key:game.keyNames?.[id]??key,code:game.codes?.[id]??code,main,button:game.mouse?.[id]})
   const pad=courtPad([
-    action('punch',game.buttons?.punch??'出拳',touch?'J':'左键 / J',['KeyJ','KeyZ','KeyF'],true),
+    action('punch',game.buttons?.punch??'出拳',touch?'J':'左键 / R',['KeyR','KeyJ'],true),
     action('jump',game.buttons?.jump??'跳','空格',['Space']),
-    ...(game.buttons?.special?[action('special',game.buttons.special,touch?'K':'右键 / K',['KeyK','KeyX'])]:[]),
+    ...(game.buttons?.special?[action('special',game.buttons.special,touch?'K':'右键 / F',['KeyF','KeyK'])]:[]),
     ...(dashes?[action('dash','冲刺','Shift',['ShiftLeft','ShiftRight','KeyL'])]:[])
-  ],{hint:{keys:(game.keys??'WASD 移动 · 空格 跳 · 左键朝鼠标处出拳 · Shift 冲刺扑人，扑空会踉跄 · 右键拖动或 Q/E 转视角').split(' · ').join('\n'),
+  ],{hint:{keys:(game.keys??'WASD 移动 · 空格 跳 · 左键或 R 朝鼠标处出拳 · Shift 冲刺扑人，扑空会踉跄 · 右键拖动或 Q/E 转视角').split(' · ').join('\n'),
     touch:game.touch??'摇杆移动 · 拖动画面转视角'}})
   pad.listen(id=>press(id),id=>release(id))
   pad.show(true)

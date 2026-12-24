@@ -1,0 +1,8 @@
+/* The weapon slots, under the toolbar for a moment after a number key. */
+#weaponBar {position:absolute;z-index:6;top:calc(var(--hud-edge,16px) + var(--hud-scale,1)*56px);right:var(--hud-side,16px);display:flex;gap:6px;pointer-events:none}
+#weaponBar span {display:grid;justify-items:center;gap:3px;min-width:56px;padding:6px 8px 7px;border-radius:10px;background:#122f2ecc;border:1px solid #ffffff2e;color:#fff;font:600 13px/1.2 system-ui,'PingFang SC','Microsoft YaHei',sans-serif}
+#weaponBar kbd {font:700 11px/16px system-ui,sans-serif;min-width:16px;padding:0 3px;border-radius:5px;border:1px solid #ffffff66}
+#weaponBar .on {background:#e8b64a;border-color:#ffe3a3;color:#2b1d02}
+#weaponBar .on kbd {border-color:#2b1d0266}
+#weaponBar .empty {opacity:.55}
+#weaponBar .empty.picked {opacity:.9;border-style:dashed;border-color:#fff9}

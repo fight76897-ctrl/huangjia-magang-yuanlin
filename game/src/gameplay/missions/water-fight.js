@@ -232,7 +232,7 @@ export function waterFight(kit){
       gauge.style.setProperty('--v',Math.max(0,me.tank/tankSize*100)+'%');layer.classList.toggle('dry',me.tank<=0)
       ball.querySelector('em').textContent=kit.gear.count('balloon');ball.hidden=!kit.touch()||!kit.gear.count('balloon')
       const locked=document.pointerLockElement===canvas
-      hint.textContent=kit.touch()||locked?(me.tank<=0?'没水了！跑到蓝色水桶旁边补水':''):'点一下画面开始瞄准 · 左键喷水 · Q 投水气球 · Esc 放开鼠标'
+      hint.textContent=kit.touch()||locked?(me.tank<=0?'没水了！跑到蓝色水桶旁边补水':''):'点一下画面开始瞄准 · 左键喷水 · Q 或 G 投水气球 · Esc 放开鼠标'
     }
     const lock=()=>{if(!kit.touch()&&document.pointerLockElement!==canvas)canvas.requestPointerLock?.()?.catch?.(()=>{})}
     const listeners=[
@@ -299,7 +299,7 @@ export function waterFight(kit){
       },
       prompt:()=>null,
       key(code,t){
-        if(code==='KeyQ')return throwBalloon(t)
+        if(code==='KeyQ'||code==='KeyG')return throwBalloon(t)
         return false
       },
       cancel(){end();ui.notice('已离开水枪大战。')},caught(){end()}}

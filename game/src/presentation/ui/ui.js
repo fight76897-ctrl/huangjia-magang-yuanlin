@@ -176,6 +176,7 @@ export function interfaceFor(trees,state,api){
     entry('garden:count',gardenName,`已经给食堂送了 ${m.get('garden:count')} 批蔬菜。`)
     entry('rides:taken','路上的插曲',`抢过 ${m.get('rides:taken')} 次同学的车。车主还在身后喊我。`)
     entry('security:caught','北门值勤岗',`被保安带回值勤岗 ${m.get('security:caught')} 次。经过人群时记得先刹车。`)
+    entry('security:fought','打架登记',`因为打架被带去登记过 ${m.get('security:fought')} 次，罚款单还夹在本子里。`)
     entry('delivery:done','马岗外卖',`送出 ${m.get('delivery:done')} 单，赚了 ¥${m.get('delivery:earned')||0}。鞋底又薄了一点。`)
     const letters=journalLine(m.get('unsigned:chapter'))
     if(letters)entries.push(['没有署名的订单',letters])
@@ -649,6 +650,8 @@ export function interfaceFor(trees,state,api){
       const glyph=near.icon||(near.rider?(near.rider.mode==='bike'?'Bike':'Scooter'):
         /播种|浇水|收获|小白菜|胡萝卜|番茄/.test(near.label)?'Sprout':near.seat||near.label==='自助选座'?'BookOpen':/交谈|阿姨/.test(near.label)?'MessageCircle':near.label.includes('许愿')?'Tags':near.label.includes('船')||boat?'Ship':'DoorOpen')
       action.dataset.label=near.label;action.replaceChildren(icon(glyph),near.label)
+      // Anything with wheels answers to F, the rest to E.
+      action.toggleAttribute('data-ride',!!near.ride)
     }
     document.body.classList.toggle('indoor',!!inside)
     document.body.classList.toggle('onDeck',!!state.deck)

@@ -18,8 +18,8 @@ export default {
   buttons:{punch:'加速',jump:'跳',special:'漂移'},
   // No body to lunge with; the mouse buttons boost and drift.
   dash:false,mouse:{punch:0,special:2},
-  codes:{punch:['KeyJ','KeyZ','KeyF','ShiftLeft','ShiftRight']},keyNames:{punch:'左键 / Shift',special:'右键 / K'},
-  keys:'W 前进 · S 刹车/倒车 · A D 转向 · 左键或 Shift 加速 · 空格 跳，空中再按翻滚 · 右键或 K 漂移 · C 切换球镜头',
+  codes:{punch:['KeyR','KeyJ','ShiftLeft','ShiftRight']},keyNames:{punch:'左键 / Shift',special:'右键 / F'},
+  keys:'W 前进 · S 刹车/倒车 · A D 转向 · 左键或 Shift 加速 · 空格 跳，空中再按翻滚 · 右键或 F 漂移 · V 切换球镜头',
   touch:'摇杆推前开车、左右转向',
   options:[{id:'size',label:'人数',values:[['4','2 对 2'],['2','1 对 1'],['6','3 对 3']]}],
   create(S){
@@ -47,7 +47,7 @@ export default {
     const shadow=art.disc(BALL,new T.MeshBasicMaterial({color:0,transparent:true,opacity:.28,depthWrite:false}),mid.x,.03,mid.z)
     const ball={x:mid.x,y:BALL,z:mid.z,vx:0,vy:0,vz:0}
     let score=[0,0],clock=TIME,golden=false,freeze=0,ballCam=true,lastTouch=null
-    const key=e=>{if(e.code==='KeyC'&&!e.repeat){ballCam=!ballCam;S.shout(ballCam?'球镜头':'车后镜头','','small')}}
+    const key=e=>{if((e.code==='KeyV'||e.code==='KeyC')&&!e.repeat){ballCam=!ballCam;S.shout(ballCam?'球镜头':'车后镜头','','small')}}
     window.addEventListener('keydown',key)
 
     const euler=new T.Euler(),spin=new T.Quaternion()

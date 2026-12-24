@@ -11,7 +11,7 @@ export default {
   id:'brawl',name:'落水大乱斗',ref:'Party Animals · Gang Beasts',players:8,
   brief:'湖面浮台上互殴：打晕、冲撞、抓起来扔进水里。浮台会一块块掉下去。',
   buttons:{punch:'出拳',jump:'跳',special:'抓/扔'},
-  keys:'左键朝鼠标处出拳 · 右键或 K 抓起/朝鼠标方向扔 · Shift 冲撞 · 空格 跳 · 右键拖动或 Q/E 转视角',
+  keys:'左键或 R 朝鼠标处出拳 · 右键或 F 抓起/朝鼠标方向扔 · Shift 冲撞 · 空格 跳 · 右键拖动或 Q/E 转视角',
   create(S){
     const art=S.art
     const raft=sectors(art,{x:C.x,z:C.z,top:TOP,inner:INNER,outer:R,count:12,colors:[0xd9a066,0xc98a4b],start:SHRINK,gap:3.4,random:S.rng})
@@ -133,7 +133,7 @@ export default {
       apply(ev,a){
         if(ev.e==='grab'){
           held.set(ev.by,{id:a.id,since:0});a.held=true;a.data.struggle=0;a.down=0
-          if(a.isSelf)S.shout('被抓住了！','狂按 J 或空格挣脱','bad')
+          if(a.isSelf)S.shout('被抓住了！','狂按 R 或空格挣脱','bad')
           S.chime(300,.1,.08,500)
         }else if(ev.e==='free'){
           held.delete(ev.by);a.held=false

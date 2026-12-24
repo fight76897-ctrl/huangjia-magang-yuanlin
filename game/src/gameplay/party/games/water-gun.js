@@ -31,8 +31,10 @@ export default {
   id:'water',name:'水枪大战',ref:'水枪 · Splash 对战',players:6,
   brief:'鼠标指哪喷哪，躲在箱子后面，水没了去水龙头接。',
   buttons:{punch:'喷水',jump:'跳',special:'水球'},
+  // The balloon is GTA's grenade key.
+  codes:{special:['KeyG','KeyF','KeyK']},keyNames:{special:'右键 / G'},
   dash:'dodge',
-  keys:'鼠标瞄准，按住左键喷水 · 右键或 K 朝准星扔水球 · Shift 翻身躲开 · WASD 移动 · 右键拖动或 Q/E 转视角',
+  keys:'鼠标瞄准，按住左键喷水 · 右键或 G 朝准星扔水球 · Shift 翻身躲开 · WASD 移动 · 右键拖动或 Q/E 转视角',
   touch:'摇杆移动 · 按住"喷水" · 拖动画面瞄准',
   options:[{id:'mode',label:'模式',values:[['ffa','个人混战'],['2v2','2 对 2'],['1v1','1 对 1 单挑']]}],
   size:o=>o?.mode==='1v1'?2:o?.mode==='2v2'?4:6,

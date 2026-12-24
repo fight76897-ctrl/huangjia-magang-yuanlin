@@ -1,0 +1,21 @@
+/* The fist and the hug: offered only when somebody is within arm's reach. */
+#socialBar,#socialMenu,#socialAsk,#struggle{position:absolute;left:50%;translate:-50%;z-index:4;display:flex;align-items:center;gap:8px;
+  padding:6px;border:1px solid #ffffff55;border-radius:40px;background:#0c2027d9;color:#fff8e6;box-shadow:0 4px 16px #00131b40;
+  backdrop-filter:blur(10px);white-space:nowrap;max-width:calc(100vw - 24px)}
+#socialBar,#socialMenu{bottom:max(18px,env(safe-area-inset-bottom))}
+:is(#socialBar,#socialMenu,#socialAsk,#struggle) button{height:38px;padding:0 14px;border:0;border-radius:30px;background:#ffffff1c;color:inherit;
+  font-weight:600;font-size:14px;display:flex;align-items:center;gap:7px;cursor:pointer}
+:is(#socialBar,#socialMenu,#socialAsk,#struggle) button:active{background:#e7b84ecc;color:#22170a}
+:is(#socialBar,#socialMenu,#socialAsk) kbd{font:600 11px/1 ui-monospace,monospace;padding:3px 5px;border-radius:4px;border:1px solid #ffffff66;color:#ffe39a}
+#socialAsk{top:21%;padding:8px 8px 8px 18px;font-weight:600}
+#socialAsk button[data-answer=yes]{background:#177364}
+#struggle{top:57%;flex-direction:column;gap:6px;padding:14px 22px;border-radius:18px;border-color:#ffb08a;z-index:6}
+#struggle b{font-size:17px;color:#ffb08a}
+#struggle span{font-size:13px}
+#struggle progress{width:220px;height:12px;accent-color:#ffd34d}
+#struggle button{background:#c4492c;padding:0 34px;touch-action:manipulation;user-select:none}
+@media(pointer:coarse){:is(#socialBar,#socialMenu,#socialAsk) kbd{display:none}
+  #socialBar,#socialMenu{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 4px)}}
+@media(max-width:560px){#socialMenu{gap:4px}#socialMenu button{padding:0 9px}#socialMenu kbd{display:none}
+  #socialAsk{flex-wrap:wrap;justify-content:center;white-space:normal;width:max-content;border-radius:18px;padding:10px 14px}}
+body.photographing :is(#socialBar,#socialMenu,#socialAsk,#struggle){display:none}

@@ -4,6 +4,7 @@ import * as T from 'three'
 import {student} from '../../actors/player/people.js'
 import {gaitPhase} from '../../actors/animation/avatar-gait.js'
 import {punchPhase,punchPose,gunPose,punchTime} from '../../actors/animation/upper-body.js'
+import {pairActs,pairPose,lieInArms,carriedPose} from '../../actors/animation/pair-poses.js'
 import {sanitize} from '../../actors/wardrobe/character-editor.js'
 import {part} from '../../actors/avatar/avatar-mesh.js'
 import {playerCar} from '../../vehicles/car/player-car.js'
@@ -23,6 +24,7 @@ const sizes={bike:[1.8,.57,1.15],car:[3.36,1.66,1.63],board:[.97,.26,.15],scoote
 const paints={bike:0xf3aa26,car:0x25b8a0,board:0x13998a,scooter:0x13998a}
 const num=(v,fallback=0)=>Number.isFinite(v)?v:fallback
 const up=new T.Vector3(0,1,0)
+const held=a=>a.info.em?.[0]==='carry'&&a.info.em[1]==='b'
 
 export function makeTextSprite(text,bg,fg,fontSize=30,padX=22,padY=12){
   const canvas=document.createElement('canvas')
@@ -126,7 +128,10 @@ export function createRemotePlayers({scene,world,effects={}}){
       ve:Array.isArray(msg.ve)?msg.ve:null,
       pa:Array.isArray(msg.pa)?[String(msg.pa[0]),num(msg.pa[1])]:null,
       gun:Array.isArray(msg.gun)?[num(msg.gun[0]),!!msg.gun[1]]:null,
-      dr:!!msg.dr,ni:!!msg.ni}
+      dr:!!msg.dr,ni:!!msg.ni,
+      // What this friend is doing with somebody: act, role, seconds in, with whom.
+      em:Array.isArray(msg.em)&&Object.hasOwn(pairActs,msg.em[0])?[msg.em[0],msg.em[1]==='b'?'b':'a',num(msg.em[2]),String(msg.em[3]||'')]:null}
+    a.emAt=now
     if(!a.ready){
       a.root.position.copy(a.target)
       a.yaw=a.root.rotation.y=a.ry
@@ -233,6 +238,7 @@ export function createRemotePlayers({scene,world,effects={}}){
 
   function move(a,t,dt,env,now){
     const {root}=a
+    if(a.shown==='held'){root.rotation.set(0,a.yaw,0);root.userData.stow=false;a.shown=''}
     if(a.fall){
       putAway(a);root.visible=true;a.shown=''
       if(a.fall.reaction.update(t,dt)){a.fall=null;root.position.copy(a.target);a.yaw=root.rotation.y=a.ry}
@@ -250,6 +256,21 @@ export function createRemotePlayers({scene,world,effects={}}){
     const speed=dt>0?Math.min(step/dt,a.speed+2):0
     a.odo+=a.info.rv?-step:step
     pose(a,t,dt,env,step,speed)
+  }
+
+  // Somebody in another player's arms goes exactly where those arms are.
+  function cradle(a,t,dt,env,now){
+    const holder=env.holderOf(a.info.em[3])
+    if(!holder?.parent)return move(a,t,dt,env,now)
+    const {person,root}=a
+    if(a.shown!=='held'){putAway(a);a.shown='held'}
+    a.fall=null;root.visible=true;root.userData.stow=true
+    root.rotation.set(0,holder.rotation.y,0)
+    person.animate(t,0,0,false,0,false,false,false,null,{forward:1,lateral:0})
+    lieInArms(root,holder.position,holder.rotation.y)
+    carriedPose(person.avatar?.model,holder.rotation.y)
+    a.target.copy(root.position);a.vel.setScalar(0);a.yaw=holder.rotation.y
+    if(a.shade)a.shade.visible=false
   }
 
   // Passengers are placed from the driver's ride on this screen, so they never lag behind it.
@@ -293,6 +314,7 @@ export function createRemotePlayers({scene,world,effects={}}){
         effects.stream?.(muzzle,aim)
       }
     }else if(a.gun)a.gun.visible=false
+    if(i.em&&!held(a)&&a.shown==='walk'&&!a.fall)pairPose(model,root,i.em[0],i.em[1],i.em[2]+(performance.now()-a.emAt)/1000)
     if(i.dr&&a.mode==='car')effects.drift?.(root.position,-a.yaw)
     if(i.ni&&(a.mode==='car'||a.mode==='scooter'))effects.nitro?.(root.position,-a.yaw,a.mode)
   }
@@ -302,6 +324,9 @@ export function createRemotePlayers({scene,world,effects={}}){
     const driver=a.shown==='seat'&&env.vehicleOf(a.info.pa[0])
     let h=a.shown==='tank'?2.95:a.shown==='car'?2.12:1.98,at=a.root.position
     if(driver){at=driver.root.position;h=(driver.kind==='tank'?2.95:isCar(driver.kind)?2.12:1.98)+.25*(a.info.pa[1]+1)}
+    // In someone's arms: the name stacks above the carrier's.
+    const holder=a.shown==='held'&&env.holderOf(a.info.em?.[3])
+    if(holder){at=holder.position;h=2.24}
     a.label.visible=env.names!==false
     a.label.position.copy(at);a.label.position.y+=h
     if(a.bubble){
@@ -311,6 +336,7 @@ export function createRemotePlayers({scene,world,effects={}}){
   }
 
   function hide(a){
+    if(a.shown==='held'){a.root.rotation.set(0,a.yaw,0);a.root.userData.stow=false}
     putAway(a);a.shown='';a.root.visible=false;a.label.visible=false
     if(a.bubble)a.bubble.visible=false
   }
@@ -322,9 +348,11 @@ export function createRemotePlayers({scene,world,effects={}}){
     if(group.parent!==env.scene)env.scene.add(group)
     const now=performance.now()
     for(const a of actors.values()){
-      if(!!a.info.pa!==seated)continue
+      // Those who ride on someone else are placed after everyone who moves.
+      if((!!a.info.pa||held(a))!==seated)continue
       if(!a.ready||hidden.has(a.id)||a.inside!==env.roomKey||env.eye&&a.target.distanceToSquared(env.eye)>240*240){hide(a);continue}
-      if(seated)carry(a,t,dt,env,now)
+      if(seated&&held(a))cradle(a,t,dt,env,now)
+      else if(seated)carry(a,t,dt,env,now)
       else{
         a.root.userData.stow=a.mode==='scooter'&&env.pillion(a.id)
         move(a,t,dt,env,now)

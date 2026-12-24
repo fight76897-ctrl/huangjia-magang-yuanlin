@@ -22,8 +22,8 @@ export function streetBall({scene,hero,camera,chime,activity:{npcName},memory,ri
   const players=people.map(make),[me,it]=players
   const ring=(color,r)=>{const m=new T.Mesh(new T.RingGeometry(r*.82,r,40).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color,transparent:true,opacity:.8,depthWrite:false}));m.renderOrder=3;scene.add(m);return m}
   const feet=ring(0xffd257,.46),drop=ring(0x7be0ad,.42)
-  const pad=courtPad([{id:'shoot',name:'投篮',key:'左键 / 空格',code:['KeyJ','Space'],button:0,main:true},{id:'power',name:'突破',key:'右键 / K',code:['KeyK'],button:2},{id:'soft',name:'变向',key:'中键 / L',code:['KeyL'],button:1}],{hint:''})
-  const hints=[{keys:'进攻　按住 左键/空格 投篮，到绿色松开；轻点是假动作\n右键/K 突破　中键/L 变向　没进就自己跑到绿圈抢篮板',touch:'进攻　按住投篮，到绿色松开；轻点是假动作'},{keys:'防守　自己站到他和篮筐之间，左键/空格 起跳封盖\n右键/K 抢断　按住 L 压低重心（慢一点，但难被晃开）',touch:'防守　站在他和篮筐之间，看他举球就起跳'}]
+  const pad=courtPad([{id:'shoot',name:'投篮',key:'左键 / 空格',code:['KeyJ','Space'],button:0,main:true},{id:'power',name:'突破',key:'右键 / F',code:['KeyF','KeyK'],button:2},{id:'soft',name:'变向',key:'中键 / C',code:['KeyC','KeyL'],button:1}],{hint:''})
+  const hints=[{keys:'进攻　按住 左键/空格 投篮，到绿色松开；轻点是假动作\n右键/F 突破　中键/C 变向　没进就自己跑到绿圈抢篮板',touch:'进攻　按住投篮，到绿色松开；轻点是假动作'},{keys:'防守　自己站到他和篮筐之间，左键/空格 起跳封盖\n右键/F 抢断　按住 C 压低重心（慢一点，但难被晃开）',touch:'防守　站在他和篮筐之间，看他举球就起跳'}]
   let points,phase,age,owner,start,clock,clear,bonus,stolen,blocked,streak,over,made,shooter,guard,range,plan,live=false,seen,eyeX=0,eyeZ=0,shake=9,told
   const level=()=>clamp(.66+.06*(memory?.get('court:basket:wins')||0),.66,.96)
   const hopOf=p=>{const u=(time-p.hop)/hopTime;return u>0&&u<1?4*hopHeight*u*(1-u):0}

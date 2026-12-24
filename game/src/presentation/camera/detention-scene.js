@@ -53,7 +53,7 @@ function arrange(world,base,out){
   return best
 }
 
-export function detentionScene({state,hero,officer,guards,garage,camera,world,post,dismount,ui}){
+export function detentionScene({state,hero,officer,guards,garage,camera,world,post,dismount,ui,verdict}){
   const actor=hero.root,lead=officer.root,vehicle=garage.active,tank=!!state.tank
   const origin=actor.position.clone(),initial=lead.position.clone(),heading=actor.rotation.y
   const outward=vehicle?new Vector3(-1,0,0).applyAxisAngle(up,heading):initial.clone().sub(origin).setY(0).normalize()
@@ -194,6 +194,7 @@ export function detentionScene({state,hero,officer,guards,garage,camera,world,po
       if(u>=3.92)return true
       overlay.fade(1-ease(u,0,.34)+ease(u,3.68,3.91))
       if(u<1.95)cue('post',post.name,'到岗登记，请在这里等一下。')
+      else if(verdict)cue('release',post.name+' · '+verdict.title,verdict.line)
       else cue('release',post.name+' · 禁驾 30 秒','已经登记。接下来请步行，注意同学安全。')
       const arrival=ease(u,-.36,1.94),apart=ease(u,1.78,2.58)
       const headingIn=Math.atan2(-postForward.x,-postForward.z)

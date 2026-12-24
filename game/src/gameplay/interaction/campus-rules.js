@@ -1,5 +1,7 @@
 const warningAt=10,pursuitAt=15,backupEvery=2,maxOfficers=5
 const staffing=count=>count<pursuitAt?0:Math.min(maxOfficers,1+Math.floor((count-pursuitAt)/backupEvery))
+// Fists warn a punch sooner, and bring a squad that can close a ring.
+const brawlWarningAt=9,brawlSquad=3
 
 // Only the lead-up uses a rolling window. Once dispatched, officers stay on
 // the case until the whole team loses the player or makes a capture.
@@ -7,6 +9,9 @@ export function campusRules(memory,pursuit,notice){
   const incidents=new Map()
   let wanted=!!memory.get('security:wanted'),far=0,ban=memory.get('security:ban')||0
   let nearest=Infinity
+  // Whether the case is about a fight; one chance per chase to wriggle free.
+  let fist=!!memory.get('security:fist'),holding=false,struggled=false,grace=0
+  const squad=()=>{const n=staffing(count);return fist&&n?Math.max(brawlSquad,n):n}
   let count=wanted?Math.max(pursuitAt,memory.get('security:count')||0):0
   function expire(t){
     if(wanted)return
@@ -20,6 +25,7 @@ export function campusRules(memory,pursuit,notice){
     incidents.set(person,t)
     far=0
     if(repeat)return
+    fist=false
     count++
     if(count===warningAt)notice('请立即减速！再撞飞 5 名同学将触发追捕。')
     if(count<pursuitAt)return
@@ -29,15 +35,38 @@ export function campusRules(memory,pursuit,notice){
       notice('校卫出动！请靠边停车。')
     }else if(staffing(count)>staffing(count-1))notice(`增援赶到，已有 ${staffing(count)} 名保安参与追捕。`)
   }
+  // Unlike a bumper, a fist counts every time, on the same classmate too.
+  function brawl(weight,t){
+    expire(t)
+    const before=count,squadBefore=squad()
+    for(let i=0;i<weight;i++)incidents.set({},t)
+    count=wanted?count+weight:incidents.size
+    far=0;fist=true;memory.set('security:fist',true)
+    if(count<pursuitAt){
+      if(before<brawlWarningAt&&count>=brawlWarningAt)notice('再动手就要叫保安了！')
+      return
+    }
+    memory.set('security:count',count)
+    if(!wanted){
+      wanted=true;memory.set('security:wanted',true)
+      notice('打架被看见了，保安出动！快跑！')
+    }else if(squad()>squadBefore)notice(`增援赶到，已有 ${squad()} 名保安在围堵。`)
+  }
   function settle(caught){
     incidents.clear();wanted=false;far=count=0
+    holding=struggled=false
+    const fought=fist
+    fist=false;memory.set('security:fist',false)
     memory.set('security:wanted',false);memory.set('security:count',0)
     if(caught){
       // Save the penalty immediately. The cutscene owns the actors and pauses
       // the simulation clock for the ban until control returns at the post.
       // Uncle Wang signs a friend out in half the time.
-      ban=memory.get('unsigned:favor')?15:30;memory.set('security:ban',ban)
-      memory.set('security:caught',(memory.get('security:caught')||0)+1)
+      // A fight costs a fine instead of the right to drive.
+      if(!fought){
+        ban=memory.get('unsigned:favor')?15:30;memory.set('security:ban',ban)
+        memory.set('security:caught',(memory.get('security:caught')||0)+1)
+      }else memory.set('security:fought',(memory.get('security:fought')||0)+1)
     }else{
       pursuit.reset();notice('已脱离追捕。经过人群时请慢行。')
     }
@@ -49,15 +78,20 @@ export function campusRules(memory,pursuit,notice){
       if(!ban)notice('禁驾结束，可以使用载具了。')
     }
     if(!wanted){
+      if(fist&&count>=brawlWarningAt)return {label:'校卫警告 · 打架被盯上了',warning:true}
       if(count>=warningAt)return {label:`校卫警告 · 已撞飞 ${count}/${pursuitAt} 人`,warning:true}
       return {label:ban?`暂时禁驾 · ${Math.ceil(ban)} 秒`:''}
     }
-    const officers=staffing(count)
+    const officers=squad()
     const {caught,distance,officer,grabbing=0}=pursuit.update(t,dt,state,officers)
     nearest=distance
-    if(caught&&!state.air&&!state.fall&&!state.ride){
-      const result={caught:true,officer,count,officers,label:''}
-      settle(true);return result
+    if(holding)return {label:'被保安抓住了！',warning:true}
+    if(caught&&t>=grace&&!state.air&&!state.fall&&!state.ride){
+      if(!struggled&&state.mode==='walk'){
+        struggled=holding=true
+        return {grab:true,officer,label:'被保安抓住了！',warning:true}
+      }
+      return arrest(officer)
     }
     far=Number.isFinite(distance)&&distance>28?far+dt:0
     if(far>=8){settle(false);return {label:''}}
@@ -65,13 +99,19 @@ export function campusRules(memory,pursuit,notice){
     const detail=far?`脱离还需 ${Math.ceil(8-far)} 秒`:Number.isFinite(distance)?`最近 ${Math.ceil(distance)} 米`:'正在搜寻'
     return {label:`${officers} 名保安追捕 · ${detail}`}
   }
+  function arrest(officer){
+    const result={caught:true,officer,count,officers:squad(),fist,label:''}
+    settle(true);return result
+  }
+  // Out of the officer's grip: a moment's head start, and no second chance.
+  function breakFree(t){holding=false;grace=t+2.5;far=0}
   // A disguise only works when nobody stands close enough to look under it.
   function slip(){
     if(!wanted)return 'none'
     if(nearest<10)return 'near'
     settle(false);return 'gone'
   }
-  return {report,update,slip,get banned(){return Math.ceil(ban)},get wanted(){return wanted},get count(){return count},get officers(){return staffing(count)}}
+  return {report,brawl,update,slip,arrest,breakFree,get banned(){return Math.ceil(ban)},get wanted(){return wanted},get count(){return count},get officers(){return squad()}}
 }
 
 // P doubles as the camera key. Hold that shortcut briefly until a second letter disambiguates it.

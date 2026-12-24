@@ -124,6 +124,7 @@ export function createMultiplayer({scene,world,hero,state,look,ui,bridge,getLift
       in:roomKeyOf(current.inside),
       ...bridge.snapshot(),
       ...(ride?{pa:[ride.driver,ride.seat]}:{}),
+      ...(current.emote?{em:[current.emote.act,current.emote.role,+Math.max(0,clock-current.emote.start).toFixed(2),current.emote.with]}:{}),
       ...(includeLook?{a:curLook}:{})
     }
   }
@@ -138,7 +139,8 @@ export function createMultiplayer({scene,world,hero,state,look,ui,bridge,getLift
   let tag=null,tagged=''
   const above=new T.Vector3()
   function nameSelf(curState){
-    if(!named(curState)||curState.first||curState.aerial||curState.activity||!hero.root.visible){
+    const cradled=curState.emote?.act==='carry'&&curState.emote.role==='b'
+    if(!named(curState)||cradled||curState.first||curState.aerial||curState.activity||!hero.root.visible){
       if(tag)tag.visible=false
       return
     }
@@ -159,13 +161,14 @@ export function createMultiplayer({scene,world,hero,state,look,ui,bridge,getLift
     env.names=named(curState)
     env.roomKey=roomKeyOf(curState.inside);env.inside=curState.inside;env.eye=hero.root.position
     env.scene=curState.inside?.scene||scene;env.night=curState.night;env.raining=curState.raining
-    env.vehicleOf=vehicleOf;env.pillion=pillion
+    env.vehicleOf=vehicleOf;env.pillion=pillion;env.holderOf=holderOf
     return env
   }
   // Somebody on the back of this scooter: the driver's backpack has to come off.
   const pillion=id=>id===room.selfId?carpool.passengers.length>0
     :current?.ride?.driver===id||remotes.list().some(o=>o.info.pa?.[0]===id)
   const vehicleOf=id=>id===room.selfId?bridge.ownVehicle():remotes.vehicleOf(id)
+  const holderOf=id=>id===room.selfId?hero.root:remotes.get(id)?.root
 
   // Once per frame, before the local camera and after the local vehicle moved.
   function update(t,dt,curState){

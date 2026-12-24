@@ -56,13 +56,13 @@ function table({block,line}){
 const rules={
   badminton:{equip:'court:badminton',length:.5,draw:strung(0xf0b13c,0x17333f,1),foe:strung(0x3f8fd6,0x402a2a,1),run:5.4,base:3.9,front:.7,back:7.6,side:3.5,arm:.86,top:2.62,low:.22,stand:.80,camera:[3.75,9.4,61],look:[.6,-.7],chase:[.66,.32],
     depth:{hit:[3,6.3],power:[2.5,5.8],soft:[.8,2.2]},mark:.46,
-    names:['高远球','杀球','网前吊球'],actions:['击球','杀球','吊球'],hint:{keys:'WASD 自己跑到绿圈，鼠标指向对面瞄准落点\n左键/空格 击球　右键/K 杀球　L 吊球\n落点圈收拢时出手，按早了会打歪',touch:'摇杆跑位，按住方向决定落点\n圆圈收拢时出手'}},
+    names:['高远球','杀球','网前吊球'],actions:['击球','杀球','吊球'],hint:{keys:'WASD 自己跑到绿圈，鼠标指向对面瞄准落点\n左键/空格 击球　右键/F 杀球　中键/C 吊球\n落点圈收拢时出手，按早了会打歪',touch:'摇杆跑位，按住方向决定落点\n圆圈收拢时出手'}},
   table:{equip:'court:table',length:.205,draw:paddle(0xc8322b),foe:paddle(0x2456a8),run:3.0,base:1.98,front:1.5,back:3.35,side:1.55,arm:.66,top:1.75,low:.62,stand:.46,camera:[2.75,4.05,50],look:[.74,-.15],shift:-.5,chase:[.37,.30],
     depth:{hit:[.55,1.22],power:[.7,1.28],soft:[.2,.65]},mark:.085,
-    names:['推挡','弧圈抢攻','搓短球'],actions:['推挡','抢攻','搓球'],hint:{keys:'WASD 自己跑位，鼠标指向对面瞄准落点\n左键/空格 推挡　右键/K 抢攻　L 搓短球\n落点圈收拢时出手，按早了会打歪',touch:'摇杆跑位，按住方向决定落点\n圆圈收拢时出手'}},
+    names:['推挡','弧圈抢攻','搓短球'],actions:['推挡','抢攻','搓球'],hint:{keys:'WASD 自己跑位，鼠标指向对面瞄准落点\n左键/空格 推挡　右键/F 抢攻　中键/C 搓短球\n落点圈收拢时出手，按早了会打歪',touch:'摇杆跑位，按住方向决定落点\n圆圈收拢时出手'}},
   tennis:{equip:'court:tennis',length:.55,draw:strung(0xe8553d,0x22272c,1.18,true),foe:strung(0x3f6fd6,0x22272c,1.18,true),run:6.6,base:12.3,front:1.1,back:16.2,side:6.6,arm:.92,top:2.85,low:.2,stand:.96,camera:[5.6,9.2,38],look:[1.0,-8],chase:[.64,.32],
     depth:{hit:[5,11.4],power:[5,11.2],soft:[1.5,5.5]},mark:.7,
-    names:['上旋球','重击','放小球'],actions:['击球','重击','小球'],hint:{keys:'WASD 自己跑位，鼠标指向对面瞄准落点\n左键/空格 击球　右键/K 重击　L 小球/挑高\n落点圈收拢时出手，按早了会打歪',touch:'摇杆跑位，按住方向决定落点\n圆圈收拢时出手'}}
+    names:['上旋球','重击','放小球'],actions:['击球','重击','小球'],hint:{keys:'WASD 自己跑位，鼠标指向对面瞄准落点\n左键/空格 击球　右键/F 重击　中键/C 小球/挑高\n落点圈收拢时出手，按早了会打歪',touch:'摇杆跑位，按住方向决定落点\n圆圈收拢时出手'}}
 }
 // The same rackets for whoever plays on a court without a match.
 export const rackets=Object.fromEntries(Object.entries(rules).map(([kind,{length,draw,equip}])=>[kind,{length,draw,equip}]))
@@ -98,7 +98,7 @@ function match({scene,hero,camera,chime,activity,memory,rival:inviter},sport,{x:
   const count=16,trailAt=new Float32Array(count*3),trailColor=new Float32Array(count*4),trailShape=new T.BufferGeometry()
   trailShape.setAttribute('position',new T.BufferAttribute(trailAt,3));trailShape.setAttribute('color',new T.BufferAttribute(trailColor,4))
   const trail=new T.Points(trailShape,new T.PointsMaterial({size:s.radius*(sport==='table'?3:4.4),vertexColors:true,transparent:true,depthWrite:false}));trail.frustumCulled=false;court.add(trail)
-  const pad=courtPad([{id:'hit',name:r.actions[0],key:'左键 / 空格',code:['KeyJ'],button:0,main:true},{id:'power',name:r.actions[1],key:'右键 / K',code:['KeyK'],button:2},{id:'soft',name:r.actions[2],key:'中键 / L',code:['KeyL'],button:1}],{hint:r.hint})
+  const pad=courtPad([{id:'hit',name:r.actions[0],key:'左键 / 空格',code:['KeyJ'],button:0,main:true},{id:'power',name:r.actions[1],key:'右键 / F',code:['KeyF','KeyK'],button:2},{id:'soft',name:r.actions[2],key:'中键 / C',code:['KeyC','KeyL'],button:1}],{hint:r.hint})
   const players=[hero,foe].map((person,i)=>{
     const body=courtPlayer(person,{own:!i})
     const arm=racketArm(body,{kind:sport,draw:()=>{const m=part(scene,r.equip+i,i?r.foe:r.draw);m.name=i?'RivalRacket':'PlayerRacket';m.castShadow=true;return m},parent:scene})

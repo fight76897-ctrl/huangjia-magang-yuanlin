@@ -151,6 +151,15 @@ export function campusLife(scene,world,owned=()=>false){
         return true
       }
     }
+    // A punch puts a walker down the same way a bumper does.
+    walker.knockDown=(t,side,hit)=>{
+      if(!walker.root.visible||walker.down||walker.riding||walker.departed!=null||t<walker.protectedUntil)return false
+      walker.down=true;walker.slip.set(0,0,0);walker.run.x=walker.run.z=0
+      walker.reaction=knockdown(walker,world,hit.normal,hit.force,side,hit)
+      walker.protectedUntil=t+walker.reaction.duration+.3
+      walker.delay+=walker.reaction.duration
+      return true
+    }
     return walker
   })
   const probe=new Capsule(new Vector3(),new Vector3(),.3)

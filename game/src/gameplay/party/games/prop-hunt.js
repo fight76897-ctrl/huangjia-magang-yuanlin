@@ -27,7 +27,7 @@ export default {
   brief:'躲的人变成路上的东西，抓的人限时把他们打出来。打错会被自己震晕。',
   buttons:{punch:'打/叫',jump:'跳',special:'变身'},
   dash:'dodge',
-  keys:'左键朝鼠标处打（抓的人）/ 怪叫（躲的人） · 右键或 K 变身 · Shift 冲刺 · 右键拖动或 Q/E 转视角',
+  keys:'左键或 R 朝鼠标处打（抓的人）/ 怪叫（躲的人） · 右键或 F 变身 · Shift 冲刺 · 右键拖动或 Q/E 转视角',
   options:[{id:'role',label:'我来',values:[['','随机'],['hide','躲'],['seek','抓']]}],
   create(S){
     const art=S.art
@@ -60,7 +60,7 @@ export default {
       return best
     }
     const G={
-      rules:'躲的人：靠近道具按 K 变成它，别乱动；偶尔会发出声音暴露位置。\n抓的人：前 14 秒蒙眼，然后打出藏起来的人（要打两下），打错会晕一下。\n时间到还有人没被找到，躲的一方赢。',
+      rules:'躲的人：靠近道具按 F 变成它，别乱动；偶尔会发出声音暴露位置。\n抓的人：前 14 秒蒙眼，然后打出藏起来的人（要打两下），打错会晕一下。\n时间到还有人没被找到，躲的一方赢。',
       camDist:8.5,pitch:.5,reach:2,
       spawn(i){
         const a=S.actors[i],mine=(a.data.role==='hunter'?hunters():hiders()).indexOf(a)

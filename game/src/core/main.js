@@ -73,6 +73,8 @@ import {boardScooter} from '../vehicles/scooter/board-scooter.js'
 import {nightEntries,windowSession,closedLibrary} from '../gameplay/interaction/night-entry.js'
 import {patrol,posts,postView} from '../actors/npc/patrol.js'
 import {createPursuit} from '../actors/npc/pursuit.js'
+import {createInteractions} from '../gameplay/social/interactions.js'
+import {createWeapons} from '../gameplay/weapons/weapons.js'
 import {detentionScene} from '../presentation/camera/detention-scene.js'
 import {campusRules,secretSequence} from '../gameplay/interaction/campus-rules.js'
 import {kitchenGarden} from '../gameplay/interaction/kitchen-garden.js'
@@ -225,7 +227,7 @@ async function boot(){
   }
   const pursuit=createPursuit(scene,world),rules=campusRules(memory,pursuit,text=>{
     ui.notice(text)
-    if(rules.count>=10)ui.audio.event(rules.wanted?'radio':'whistle')
+    if(rules.count>=9)ui.audio.event(rules.wanted?'radio':'whistle')
   })
   state.onStudentHit=actor=>rules.report(actor.student?.id!=null?actor.student:actor,t)
   state.fieldCats=cats.cats
@@ -263,6 +265,10 @@ async function boot(){
     if(mode!=='walk'&&(state.inside||state.boat||state.swim||dive||state.lookout||state.deck||state.fall||session||lift>0))return false
     if(mode===state.mode)return true
     if(state.ride&&!forced){ui.notice('先下车。');return false}
+    if(mode!=='walk'){
+      if(state.grabbed||cradled())return false
+      social?.cancel()
+    }
     if(!id&&!summon&&mode==='car'&&state.mode==='walk'&&!fitsCar(pos.x,pos.z,state.yaw))return false
     if(forced&&mode==='walk')garage.drop(pos,heading)
     else if(!garage.change(state.mode,mode,pos,summon?state.yaw:heading,t,id,summon,rider))return false
@@ -322,6 +328,7 @@ async function boot(){
   function partyReady(){return !(session||detention||dive||state.fall||rules.wanted)}
   function partyLaunch(make){
     if(!partyReady())return null
+    social.cancel()
     const overlay=document.querySelector('#overlay')
     if(overlay.open)overlay.close()
     ui.hudControls.close();lens.close();wheel.close()
@@ -363,6 +370,7 @@ async function boot(){
     }
     // A contest between friends needs no host of the club standing by.
     if(!versus&&isClubGame(kind)&&!atVenue(clubActivities.find(a=>a.kind===kind),object))return
+    social.cancel()
     ui.clearNotice()
     getUp();state.pose=null;changeMode('walk');clear();vertical=lift=0
     restore={pos:pos.clone(),yaw:state.yaw,heading,pitch,camDist,fov:camera.fov}
@@ -411,6 +419,7 @@ async function boot(){
   }
   function contestLaunch(sport,versus){
     if(!partyReady())return null
+    social.cancel()
     const overlay=document.querySelector('#overlay')
     if(overlay.open)overlay.close()
     ui.hudControls.close();lens.close();wheel.close()
@@ -613,6 +622,7 @@ async function boot(){
     invulnerableUntil=t+.7;interpolate=false;fromStep.copy(pos)
   }
   function travel(p){
+    social?.cancel()
     mp?.carpool.getOff(true)
     outdoors()
     clear()
@@ -649,7 +659,7 @@ async function boot(){
     lecture:[17,'4102 教室',1],computer:[3,'2F 计算机实验室',2],anatomy:[20,'2F 局解实验室',2],lab:[4,'1F 物理实验室',1],dance:[3,danceRoom,1]}
   resize()
   function jump(){
-    if(state.hold||state.paused||state.fall||state.rest||state.seat||session||lift>0||dive||state.mode!=='walk'||state.boat||state.swim||state.lookout||state.deck)return
+    if(state.emote||state.grabbed||state.hold||state.paused||state.fall||state.rest||state.seat||session||lift>0||dive||state.mode!=='walk'||state.boat||state.swim||state.lookout||state.deck)return
     state.pose=null;vertical=state.spring?7.2:4.85
     if(state.spring)ui.chime(260,.24,.07,620)
     if(state.inside)return
@@ -703,7 +713,7 @@ async function boot(){
   const shadows=characterShadows({renderer,scene,state,hero,floorAt})
   for(const person of named.people)shadows.register(person)
   const aerial=overview({state,renderer,scene,camera,hero,world,clear,travel,sites,launch:lens.launch})
-  let mp,party
+  let mp,party,social,weapons
   const ui=interfaceFor(trees,state,{clear,jump,travel,pose,photo:lens.open,overview:()=>aerial.open(),resize,enter,leave,sail,hangWish,crossGallery,changeMode,gender,hair,dress,look,applyLook,start,rest,climb,eat,sit,wear,rooftop,rooftops,freePlay,openStop,cats:cats.cats,multiplayer:()=>mp?.open(),party:()=>party?.open(),
     dinnerBlocked:()=>!!(named.companion||lens.active||rules.wanted||session||detention||dive),
     goDinner({site,room,floor,x,z}){
@@ -776,6 +786,41 @@ async function boot(){
   party=createParty({mp,notice:ui.notice,chime:ui.chime,launch:partyLaunch,compete:contestLaunch,finish,ready:partyReady,
     look:()=>({...look(),female:!!memory.get('female')}),name:()=>mp.room.name})
   mp.session.party=()=>{ui.close();party.open()}
+  // Left click and R use what is in the hand; so far that is always the fists.
+  weapons=createWeapons({fists:()=>social.click()})
+  // Carried in a friend's arms: the legs are not this player's for the moment.
+  const cradled=()=>state.emote?.act==='carry'&&state.emote.role==='b'
+  // What keeps two people together. A photo or a menu may be opened meanwhile.
+  const together=()=>state.mode==='walk'&&!state.activity&&!state.fall&&!state.seat&&!state.rest&&!state.swim&&!state.boat&&
+    !state.lookout&&!state.ride&&!session&&!dive&&!detention
+  social=createInteractions({state,hero,scene,mp,rules,people:()=>[actors,crowd.people,residents.people],api:{
+    notice:ui.notice,chime:ui.chime,sound:(kind,at)=>ui.audio.event(kind,at),
+    shake:amount=>{jolt=Math.max(jolt,amount)},knockOver:fallOver,
+    isGuard:p=>security.guards.includes(p)||pursuit.guards.includes(p),
+    holds:together,
+    // Free to start something: also standing, empty-handed and not looking at anything else.
+    free:()=>together()&&!state.paused&&!state.eating&&!state.hold&&!state.air&&!state.aerial&&!state.wheelOpen&&!lens.active&&!lift&&!quests.current?.fps,
+    moving:()=>['KeyW','KeyA','KeyS','KeyD'].some(k=>keys.has(k))||Math.hypot(joyX,joyZ)>.2,
+    // Turn to "yaw" and step to (x,z) if nothing is in the way.
+    stand(x,z,yaw){
+      if(Math.hypot(x-pos.x,z-pos.z)<2.4&&(state.inside||state.deck||canStep(pos.x,pos.z,x,z))){
+        pos.x=x;pos.z=z
+        if(!state.inside&&!state.deck)pos.y=ground(x,z)
+      }
+      heading=-yaw;hero.root.rotation.y=yaw;motion.reset();lastHud=-1
+    },
+    // Back on one's feet at (x,z), or where the carrier stands if that is blocked.
+    land(x,z,from,yaw){
+      const clear=state.inside||state.deck||canStep(from.x,from.z,x,z)
+      pos.x=clear?x:from.x;pos.z=clear?z:from.z
+      pos.y=!state.inside&&!state.deck?ground(pos.x,pos.z):from.y
+      heading=-yaw;hero.root.rotation.set(0,yaw,0);lift=vertical=0;motion.reset();previousPos.copy(pos);lastHud=-1
+    },
+    push(dx,dz){
+      const x=pos.x+dx,z=pos.z+dz
+      if(state.inside||state.deck||canStep(pos.x,pos.z,x,z)){pos.x=x;pos.z=z}
+    }
+  }})
   // Moves the player and whatever he rides, without the reset of a map journey.
   function place(x,z,yaw){
     clear();pos.set(x,ground(x,z),z);state.yaw=heading=yaw;pitch=Math.min(pitch,.2)
@@ -814,7 +859,7 @@ async function boot(){
   addEventListener('hashchange',()=>openStop(location.hash.slice(1)))
   addEventListener('resize',resize);addEventListener('blur',clear)
   document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()})
-  const shortcuts={KeyH:'overview',KeyM:'map',KeyJ:'journal',KeyP:'snap',Escape:'pause',Space:'jump',KeyT:'time',KeyE:'interact',KeyG:'directory',KeyR:'weather',KeyV:'view',KeyI:'bag'}
+  const shortcuts={KeyH:'overview',KeyM:'map',KeyJ:'journal',KeyP:'snap',Escape:'pause',Space:'jump',KeyT:'time',KeyE:'interact',KeyG:'directory',KeyO:'weather',KeyV:'view',KeyI:'bag'}
   addEventListener('keydown',e=>{
     if(detention){
       if(e.code==='Escape'&&!e.repeat)detention.skip()
@@ -845,22 +890,31 @@ async function boot(){
     if(e.altKey||e.ctrlKey||e.metaKey||e.isComposing)return
     if(!state.paused&&!e.repeat&&quests.current?.fps&&quests.key(e.code)){e.preventDefault();return}
     if(!state.paused&&!e.repeat&&!lens.active&&sequence.press(e.code)){e.preventDefault();return}
+    if(!state.paused&&!lens.active&&social.key(e.code,e.repeat)){e.preventDefault();return}
     if(!state.paused&&!e.repeat&&!lens.active&&quests.key(e.code)){e.preventDefault();return}
+    if(!state.paused&&!lens.active&&e.code==='KeyR'){if(!e.repeat)weapons.attack();return}
+    // Arrows still turn the view where the player cannot walk.
+    if(!state.paused&&!lens.active&&e.code==='ArrowUp'&&!state.ride&&!cradled()){e.preventDefault();if(!e.repeat)quests.key('KeyU');return}
     if(!e.repeat&&state.tank&&e.code==='KeyX'){fire();return}
     if(!state.paused&&!e.repeat&&['car','scooter'].includes(state.mode)){
-      if(e.code==='KeyL'){state.headlights=!(state.headlights??state.night>.3);return}
+      if(e.code==='KeyL'||e.code==='KeyH'){state.headlights=!(state.headlights??state.night>.3);return}
       if(e.code==='KeyO'&&state.mode==='car'&&!state.tank&&state.speed<.12){state.driverDoor=!state.driverDoor;return}
     }
     if(state.rest&&!state.paused&&['Escape','Space','KeyA','KeyW','KeyD','KeyS'].includes(e.code)){e.preventDefault();getUp();return}
-    if(state.ride&&['KeyF','KeyQ','Space'].includes(e.code)){e.preventDefault();return}
-    if(!state.paused&&!e.repeat&&e.code==='KeyF'){lens.open('flight');return}
-    if(!state.paused&&!e.repeat&&e.code==='KeyQ'){pose();return}
-    if(!state.paused&&e.code==='Space'&&(state.boat||state.mode!=='walk')){e.preventDefault();keys.add(e.code);return}
-    if(!state.paused&&!state.aerial&&!e.repeat&&/^Digit[1-5]$/.test(e.code)){
-      const mode=['walk','board','bike','scooter','car'][Number(e.key)-1]
-      if(mode&&!changeMode(mode)&&mode==='car'&&!state.inside&&!state.deck&&!state.boat&&!state.lookout&&!state.fall)ui.shortcut('transport')
+    // F gets in or out of whatever has wheels.
+    if(!state.paused&&e.code==='KeyF'){
+      e.preventDefault()
+      if(e.repeat)return
+      if(state.near?.ride)state.near.act()
+      else if(state.mode!=='walk')changeMode('walk')
       return
     }
+    if(state.ride&&['KeyQ','Space'].includes(e.code)){e.preventDefault();return}
+    if(!state.paused&&!e.repeat&&e.code==='KeyZ'){lens.open('flight');return}
+    if(!state.paused&&!e.repeat&&e.code==='KeyQ'){pose();return}
+    if(!state.paused&&e.code==='Space'&&(state.boat||state.mode!=='walk')){e.preventDefault();keys.add(e.code);return}
+    // Number keys choose a weapon, as in GTA. Rides are on F and the wheel.
+    if(!state.paused&&!state.aerial&&!e.repeat&&/^Digit[1-9]$/.test(e.code)){weapons.select(Number(e.code.slice(5))-1);return}
     if(e.code==='Escape'&&state.paused)return
     if(shortcuts[e.code]){
       if(e.code==='Space'&&e.target instanceof HTMLButtonElement)return
@@ -886,7 +940,7 @@ async function boot(){
     drag.x=e.clientX;drag.y=e.clientY
   }
   canvas.onpointerup=e=>{
-    if(drag?.id===e.pointerId&&e.pointerType==='mouse'&&e.button===0&&!drag.moved)fire()
+    if(drag?.id===e.pointerId&&e.pointerType==='mouse'&&e.button===0&&!drag.moved&&!weapons.attack())fire()
     if(drag?.id===e.pointerId)drag=null
   }
   canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(drag?.id===e.pointerId)drag=null}
@@ -944,6 +998,12 @@ async function boot(){
       state.fall=null;lastHud=-1
     }
     if(state.seat){desk.tick();hero.animate(t,0,0,false,0,false,false,true);return 0}
+    if(cradled()){
+      const key=k=>+keys.has(k)
+      state.yaw+=(key('ArrowRight')-key('ArrowLeft'))*dt*2.19
+      pitch=clamp(pitch+(key('ArrowDown')-key('ArrowUp'))*dt*1.24,-.36,.94)
+      return 0
+    }
     if(state.ride){
       const key=k=>+keys.has(k)
       state.yaw+=(key('ArrowRight')-key('ArrowLeft'))*dt*2.19
@@ -962,7 +1022,7 @@ async function boot(){
     const boarding=garage.busy(t)
     const boost=!boarding&&(state.run||key('ShiftLeft')||key('ShiftRight'))
     const driving=state.mode==='car',motor=driving||state.mode==='scooter',board=state.mode==='board'
-    const held=boarding||state.hold,xInput=held?0:key('KeyD')-key('KeyA')+joyX,zInput=held?0:key('KeyS')-key('KeyW')+joyZ
+    const held=boarding||state.hold||state.grabbed||state.emote?.lock,xInput=held?0:key('KeyD')-key('KeyA')+joyX,zInput=held?0:key('KeyS')-key('KeyW')+joyZ
     const throttle=Math.min(1,motor?Math.abs(zInput):Math.hypot(xInput,zInput))
     if(xInput||zInput)state.pose=null
     state.surface=state.swim?'water':surfaceAt(state,sites)
@@ -1077,7 +1137,7 @@ async function boot(){
   // Resolve collisions on the authoritative position. Render only the last pair of samples.
   function advance(dt){
     wallImpact=0
-    if(state.fall||state.rest||state.seat||state.lookout||state.ride){residue=0;interpolate=drawWalk=false;return walk(dt)}
+    if(state.fall||state.rest||state.seat||state.lookout||state.ride||cradled()){residue=0;interpolate=drawWalk=false;return walk(dt)}
     residue=Math.min(residue+dt,physicsStep*10)
     const count=Math.floor(residue/physicsStep)
     for(let i=0;i<count;i++){
@@ -1107,7 +1167,7 @@ async function boot(){
       hero.root.visible=!state.tank;camera.fov=68;camera.updateProjectionMatrix()
       if(state.tank)camera.position.set(0,2.22,-.71).applyAxisAngle(T.Object3D.DEFAULT_UP,-state.yaw).add(pos)
       else camera.position.set(-.344,1.27,.077).applyQuaternion(hero.root.quaternion).add(pos)
-      camera.rotation.set(state.tank?.21-pitch:-pitch,-state.yaw,0,'YXZ');return
+      camera.rotation.set(state.tank?.21-pitch:-pitch,keys.has('KeyC')?-heading-pi:-state.yaw,0,'YXZ');return
     }
     if(state.ride&&state.first){
       hero.root.visible=false
@@ -1129,7 +1189,8 @@ async function boot(){
     // Orbit the camera independently of the steering direction when watching the crank.
     const side=state.bike&&state.sideView
     const fall=state.fall?Math.sin(pi*clamp((t-state.fall.start)/state.fall.reaction.duration,0,1)):0
-    const yaw=side?heading-pi/2:state.yaw,tilt=side?.038:pitch+fall*.16
+    const back=(driving||state.mode==='scooter')&&keys.has('KeyC')
+    const yaw=back?heading+pi:side?heading-pi/2:state.yaw,tilt=side?.038:pitch+fall*.16
     cameraBoost=T.MathUtils.damp(cameraBoost,state.cameraMotion?T.MathUtils.smoothstep(state.speed||0,2.4,driving?16:8):0,4,dt)
     const shoulder=state.shoulder&&!side&&!state.first&&state.mode==='walk'&&!state.swim&&!state.boat
     shoulderOffset=T.MathUtils.damp(shoulderOffset,shoulder?.46:0,8,dt)
@@ -1214,7 +1275,9 @@ async function boot(){
     state.canSail=!state.inside&&!state.boat&&!state.swim&&!state.deck&&!state.lookout&&(Math.hypot(pos.x-dock.x,pos.z-dock.z)<4.6||onLakeSteps(pos.x,pos.z)?.sign===1)
     if(dive){state.canSail=false;return}
     if(state.seat||state.fall)return
-    if(state.ride){state.near={label:'下车',act:()=>mp.carpool.getOff()};return}
+    const holding=social.prompt()
+    if(holding){state.near={...holding,icon:'Heart'};return}
+    if(state.ride){state.near={label:'下车',act:()=>mp.carpool.getOff(),ride:true};return}
     if(state.eating){state.near={label:'结束用餐',act:clearMeal};return}
     if(state.rest){
       const meal=state.meal&&state.rest.point.kind==='seat'
@@ -1354,10 +1417,10 @@ async function boot(){
       if(!state.near)crowd.people.forEach(s=>{if(s.root.visible&&!s.down&&!s.riding)offer(s.root.position,2.7,s.visitor!=null?'和国际访客交谈':'交谈',()=>s.visitor!=null?ui.visitor(s.visitor):ui.talk(s.role))})
       if(state.mode==='walk'){
         const v=garage.nearest(pos)
-        if(v)state.near={label:v.label,act:()=>changeMode(v.mode,v.id)}
+        if(v)state.near={label:v.label,act:()=>changeMode(v.mode,v.id),ride:true}
         // A friend's ride wins over taking a classmate's.
         const friend=mp.carpool.nearby(pos),ride=friend&&(!v||friend.distance<Math.hypot(pos.x-v.x,pos.z-v.z))
-        if(ride)state.near={label:friend.label,act:()=>mp.carpool.ask(friend.id)}
+        if(ride)state.near={label:friend.label,act:()=>mp.carpool.ask(friend.id),ride:true}
         if(!ride&&!rules.banned&&!state.air&&!garage.busy(t)){
           let distance=v?Math.hypot(pos.x-v.x,pos.z-v.z):nearest
           for(const p of world.impactObstacles){
@@ -1365,10 +1428,10 @@ async function boot(){
             const d=pos.distanceTo(p.root.position)
             if(d>=distance||d>2.65||!garage.handoffSide(p,pos,t))continue
             distance=d
-            state.near={label:p.mode==='bike'?'抢自行车':'抢电动车',rider:p,act:()=>takeRide(p)}
+            state.near={label:p.mode==='bike'?'抢自行车':'抢电动车',rider:p,act:()=>takeRide(p),ride:true}
           }
         }
-      }else state.near={label:'下车',act:()=>changeMode('walk')}
+      }else state.near={label:'下车',act:()=>changeMode('walk'),ride:true}
     }
   }
   let sampleTime=0,frames=0,headroom=0,lookoutTime=0,windAt=0
@@ -1386,7 +1449,13 @@ async function boot(){
     if(headroom>=5&&level<3){state.quality++;resize();headroom=0}
     sampleTime=frames=0
   }
-  function beginDetention(officer){
+  // A vehicle case costs the right to drive; a fight costs a fine.
+  let fine=0
+  function beginDetention(officer,fought){
+    social.cancel()
+    const account=ui.commerce.account
+    fine=fought?Math.min(50,account.total()):0
+    if(fine)account.spend('打架罚款',fine)
     quests.caught()
     ui.hudControls.close();ui.clearNotice();ui.hideWind();wheel.close();lens.close();sequence.reset()
     clear();clearMeal();getUp();standUp()
@@ -1394,15 +1463,16 @@ async function boot(){
     head.visible=true;hero.root.visible=!state.tank
     document.body.classList.add('playing')
     detention=detentionScene({state,hero,officer,guards:pursuit.guards,garage,camera,world,post:postView(0),ui,
-      dismount:()=>changeMode('walk')})
+      dismount:()=>changeMode('walk'),
+      verdict:fought&&{title:`打架登记 · 罚款 ¥${fine}`,line:'罚款从账户里扣了。以后有话好好说，别动手。'}})
   }
   function endDetention(){
     detention.dispose();detention=null;state.activity=null;pursuit.reset()
     document.body.classList.remove('playing')
     travel(postView(0));state.first=false;hero.root.visible=true
     hero.animate(t,0,0,false,0,false,false,false,ground,{forward:0,lateral:0})
-    state.securityLabel=`暂时禁驾 · ${rules.banned} 秒`
-    ui.notice(`已在北门值勤岗登记，暂停使用车辆 ${rules.banned} 秒。`)
+    state.securityLabel=rules.banned?`暂时禁驾 · ${rules.banned} 秒`:''
+    ui.notice(rules.banned?`已在北门值勤岗登记，暂停使用车辆 ${rules.banned} 秒。`:`打架登记在案，罚款 ¥${fine}。`)
   }
   function frame(now){
     if(!load.hidden&&load.classList.contains('ready')){prev=now;return}
@@ -1453,6 +1523,9 @@ async function boot(){
       }
       renderer.render(state.inside?.scene||scene,camera);return
     }
+    // The officer whose grip held: off to the post.
+    const officer=social.update(t,dt)
+    if(officer){beginDetention(officer,rules.arrest(officer).fist);return}
     previousPos.copy(pos)
     state.footContact??=false
     const speed=state.speed=advance(dt)
@@ -1505,8 +1578,9 @@ async function boot(){
     const enforcement=rules.update(t,dt,state)
     state.securityLabel=enforcement.label
     state.securityWarning=enforcement.warning
+    if(enforcement.grab)social.grab(enforcement.officer)
     if(enforcement.caught){
-      beginDetention(enforcement.officer)
+      beginDetention(enforcement.officer,enforcement.fist)
       return
     }
     if(!state.inside){swans.update(t,state);cats.update(t,state);herd.update(t,state);security.update(t,state)}
@@ -1539,6 +1613,7 @@ async function boot(){
     const blend=interpolate&&!state.fall&&fromStep.distanceToSquared(pos)<.09
     if(blend){simulation.copy(pos);pos.lerpVectors(fromStep,simulation,residue/physicsStep)}
     mp.after(t,dt,state)
+    social.after(t)
     follow(dt);quests.hand.frame()
     state.saluteReady=garage.tank?.ready(t)
     if(t-lastHud>.047){
