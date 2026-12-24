@@ -4,11 +4,11 @@ import {limits} from './crowds-routes.js'
 import {npcStudent} from '../animation/npc-motion.js'
 import {elbowFor,gripProp} from '../animation/social-poses.js'
 import {ground} from '../../world/map/layout.js'
+import {outfitFor} from '../wardrobe/cloth-design.js'
 
 const white=0xffffff,ink=0x202934,hair=[0x251e27,0x362b29,0x161a25,0x4d302b]
 const skin=[0xf4d0b8,0xe6b797,0xfbdfd0,0xedc4a8]
-const tops=[0xd96149,0x44808b,0xe8eada,0xf7be54,0x759de2,0x425270,0xb66d83,0x8fa779,0xfaf5ee,0xa2d5c6,0xc04347,0xd7c3ae]
-const trousers=[0x263346,0x49668a,0x2b3331,0xb3a78e,0x546679,0x42404c]
+const tops=[0xd0503f,0x3f7a86,0xf1ede0,0xf0b550,0x7a9fd6,0x3a4b6b,0xc48a98,0x8fa779,0xfaf5ee,0xa9d3c2,0x8b3a48,0xd9c4ab]
 const bags=[0x335860,0x873939,0xedc18b,0x263452,0x5c4556,0x68754d]
 const parasols=[0xe2b760,0x1d706c,0x395897,0xa93945,0xb2cfde,0x51465b]
 const sides=[-1,1]
@@ -215,8 +215,12 @@ export function crowdModel(group){
     const {x,y,z}=root.position,scale=p.height,width=p.width,cut=style%12
     const active=Math.min(1,speed/.85),run=Math.max(0,Math.min(1,(speed-1.8)/1.15))
     const swing=Math.sin(phase)*active,clock=p.poseTime+id*5.1
-    const pants=trousers[style%trousers.length],tone=skin[style%4],lab=kind==='lab'&&id%3!==0
+    const tone=skin[style%4],lab=kind==='lab'&&id%3!==0
     const tint=lab?white:tops[(style>>3)%tops.length],dress=!lab&&kind!=='sport'&&cut%2===1&&style%9<2
+    const layer=lab?5:kind==='sport'?4:[1,2,3,6,0,0][style%6],lower=dress?3:kind==='sport'?2:style%2
+    // One outfit for every distance.
+    if(p.dressed!==style+kind){p.dressed=style+kind;p.outfit=outfitFor(style,!!(cut%2),layer,lower,tint)}
+    const pants=p.outfit.pants
     const pack=kind!=='sport'&&style%5?bags[(style>>4)%bags.length]:null
     base.copy(transform(null,x,y+.17*Math.abs(lean),z,0,root.rotation.y,lean,width,scale,width))
     if(p.skinned){
@@ -229,10 +233,12 @@ export function crowdModel(group){
         model.position.copy(root.position);model.rotation.set(0,root.rotation.y,0)
         model.scale.set(width*.97,scale*.95,width*.97)
         p.appearance??={female:!!(cut%2),hair:cut>>1,face:style%23,skin:tone,bag:pack,
-          layer:lab?5:kind==='sport'?4:[1,2,3,6,0,0][style%6],lower:dress?3:kind==='sport'?2:style%2,
+          layer,lower,...p.outfit,
           accessories:cut===2||cut===5?['glasses','watch']:['watch']}
-        if(!p.down&&p.alpha===1||p.range<8)p.detail=p.range<(p.detail===0?9:8)?0:1
+        if(!p.down&&p.alpha===1||p.range<8)p.detail=p.range<(p.near??8)+(p.detail===0?1:0)?0:1
         rig.update(p,tint)
+        // Whoever plays a game moves the arms after the stride.
+        if(p.gesture&&!p.down)p.gesture(model,p)
         if(carry>=0||wet)accessories(p,rig,carry,wet)
         return
       }

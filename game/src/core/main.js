@@ -26,6 +26,7 @@ import {setWishText,hillHeight} from '../world/vegetation/wish-tree.js'
 import {campusLife,impact,contactImpact,pathBikes} from '../physics/collision/life.js'
 import {vehicleHull,speedKept} from '../physics/collision/vehicle-hull.js'
 import {crowds} from '../actors/npc/crowds.js'
+import {athletes} from '../actors/npc/athletes.js'
 import {overview} from '../presentation/camera/overview.js'
 import {commerceDoors} from '../gameplay/shopping/commerce.js'
 import {crankAngle} from '../vehicles/bicycle/cycling.js'
@@ -192,7 +193,7 @@ async function boot(){
   const pos=hero.root.position,vel=vec(0,0,0),ray=new T.Ray()
   const motion=controller(vel),garage=parking(scene,hero.root,world,[...roadVehicles,...pathBikes])
   const crowd=campusLife(scene,world,garage.owns),security=patrol(scene,world),residents=indoorLife(),riders=traffic(scene,world,garage.owns)
-  const students=crowds(scene,world,k.benches),actors=[...students.people,...riders.people]
+  const students=crowds(scene,world,k.benches),athletic=athletes(scene,world),actors=[...students.people,...athletic.people,...riders.people]
   const socialLife=campusSocial(scene,world,k.benches,{crowd,riders})
   world.impactObstacles=[...riders.people,...crowd.people.filter(p=>p.riding)]
   // One footprint for contacts, thrown bodies and pedestrians getting out of
@@ -1289,11 +1290,11 @@ async function boot(){
     if(aerial.active){
       const solar=12-Math.abs(state.hour-12)
       dusk=clamp((8-solar)/1.55,0,1);state.night=clamp((6.1-solar)/1.3,0,1)
-      students.update(t,dt,state);socialLife.update(t,dt,state);sky(t,camera.position,dusk,state,heading);aerial.render(dt);return
+      students.update(t,dt,state);athletic.update(t,dt,state);socialLife.update(t,dt,state);sky(t,camera.position,dusk,state,heading);aerial.render(dt);return
     }
     // People react to where the vehicle will be drawn this frame, one step on.
     trackHull(state.inside||detention||session?0:dt)
-    students.update(t,dt,state)
+    students.update(t,dt,state);athletic.update(t,dt,state)
     if(!state.inside)riders.update(t,dt,state)
     if(detention){
       if(detention.update(t,dt))endDetention()

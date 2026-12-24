@@ -62,7 +62,8 @@ for(let i=0;i<1800;i++){
     maxSkin=Math.max(maxSkin,Math.sqrt(gap))
   }
 }
-assert(maxX-minX>38&&maxHand<.037&&maxSkin<.005,JSON.stringify({maxX,minX,maxHand,maxSkin}))
+// Palm bones of two flat hands lie two half palms apart: closer would mean one hand inside the other.
+assert(maxX-minX>38&&maxHand>.03&&maxHand<.046&&maxSkin<.005,JSON.stringify({maxX,minX,maxHand,maxSkin}))
 // A player crossing between the partners interrupts the grip once. Stay apart
 // while the player is in the gap, then meet again before resuming the route.
 for(const mode of ['walk','bike','scooter','car']){
@@ -90,7 +91,7 @@ for(const mode of ['walk','bike','scooter','car']){
   assert(palm(l).distanceTo(palm(r))>.65,mode+' hands still touching')
   player.copy(eye)
   for(let i=341;i<=405;i++)step(i)
-  assert.equal(pair.phase,'walk');assert(palm(l).distanceTo(palm(r))<.037)
+  assert.equal(pair.phase,'walk');assert(palm(l).distanceTo(palm(r))<.046)
 }
 state.crowdFocus=null
 state.pos.set(pavilion[0],0,pavilion[1])
@@ -149,8 +150,9 @@ console.log('Couples and roadside herd verified',{maxHand,maxSkin,maxStep,phases
 {
   const said=[],group=new T.Group(),bench={x:91,y:.48,z:-346,length:2.6,yaw:0},couple=benchCouple(group,[bench],null,{say:text=>said.push(text),make:(parent,id,female)=>{
     const root=new T.Group();parent.add(root);const bone=()=>new T.Object3D();const parts=Object.fromEntries(['LArm','RArm','LForearm','RForearm','LPalm','RPalm'].map(name=>[name,Object.assign(bone(),{name})]))
+    for(const name of ['Chest','Spine','Skull','LThigh','RThigh','LShin','RShin'])root.add(Object.assign(bone(),{name}))
     for(const s of 'LR'){root.add(parts[s+'Arm']);parts[s+'Arm'].position.set(s==='L'?-.18:.18,1.4,0);parts[s+'Arm'].add(parts[s+'Forearm']);parts[s+'Forearm'].position.y=.3;parts[s+'Forearm'].add(parts[s+'Palm']);parts[s+'Palm'].position.y=.27}
-    return {root,pose(){},female,head:bone(),chest:bone(),spine:bone(),face:{morphTargetDictionary:{},morphTargetInfluences:[]}}
+    return {root,pose(){},female,p:{posePhase:0},fore:parts.LForearm,palm:parts.LPalm,arm:parts.LArm,head:bone(),chest:bone(),spine:bone(),face:{morphTargetDictionary:{},morphTargetInfluences:[]}}
   }})
   const player={x:91,z:-342};couple.place(bench)
   for(let i=0;i<40;i++)couple.update(i*.05,.05,player,player,{hour:12,weather:0})

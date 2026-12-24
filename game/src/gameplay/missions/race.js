@@ -3,7 +3,9 @@
 import * as T from 'three'
 import {ground} from '../../world/map/layout.js'
 import {raceTaunt} from '../../narrative/events/taunts.js'
+import {profiles} from '../../narrative/characters/named-profiles.js'
 import {rider} from '../../vehicles/traffic/traffic.js'
+import {carDriver} from '../../vehicles/car/car-driver.js'
 import {speeds} from '../../physics/movement/motion.js'
 import tracks from './tracks.json' with {type:'json'}
 
@@ -69,7 +71,15 @@ export function records(storage){
     }}
 }
 
-function paintedCar(scene,source,color,own=0x25b8a0){
+// Rivals who live on campus race in their own clothes.
+const strangers={
+  '车队阿凯':{tint:0x26242b,appearance:{female:false,hair:2,layer:4,lower:1,bag:null,skin:0xe4b699,face:4,age:24,accessories:['cap','watch']}},
+  '罗师兄':{tint:0x3f5c7a,appearance:{female:false,hair:1,layer:6,lower:1,bag:null,skin:0xecc2a4,face:14,age:27,accessories:['watch']}},
+  '周予安':{tint:0xf0e6d2,appearance:{female:false,hair:4,layer:3,lower:1,bag:null,skin:0xf1cbb0,face:7,age:21,accessories:['glasses']}},
+  '方晓彤':{tint:0xe5a68d,appearance:{female:true,hair:3,layer:3,lower:1,bag:null,skin:0xf8d8c6,face:11,age:20,accessories:['watch']}}
+}
+const who=name=>profiles.find(p=>p.name===name)??strangers[name]
+function paintedCar(scene,source,color,own=0x25b8a0,name=''){
   const root=new T.Group(),car=source.clone(true),from=new T.Color(own),to=new T.Color(color),c=new T.Color(),wheels=[]
   car.visible=true;car.position.setScalar(0);car.rotation.set(0,0,0);car.scale.setScalar(1)
   car.traverse(o=>{
@@ -85,7 +95,14 @@ function paintedCar(scene,source,color,own=0x25b8a0){
     if(changed){o.geometry=o.geometry.clone();o.geometry.setAttribute('color',next)}
   })
   root.add(car);scene.add(root)
-  return {root,pose(distance){for(const w of wheels)w.rotation.x=-distance/.296}}
+  const driver=carDriver(car,who(name))
+  let before=null,pace=0
+  return {root,pose(distance,t,range,bend=0){
+    for(const w of wheels)w.rotation.x=-distance/.296
+    const step=before&&t>before.t?(distance-before.d)/(t-before.t):pace,gas=before&&t>before.t?(step-pace)/(t-before.t)/3+.25:.25
+    pace=step;before={t,d:distance}
+    driver.update(t,bend,gas,range)
+  }}
 }
 const paints=[0xd8472f,0xf0b429,0x5a6bd6]
 
@@ -109,13 +126,16 @@ export function racing(kit){
     c.at(-13,o)
     api.travel({x:o.x+side[0]*lane,z:o.z+side[1]*lane,yaw:o.yaw,pitch:.1,field:true})
     if(!api.changeMode(race.mode)){ui.notice('起点被挡住了，稍后再试。');return}
-    state.crowdDensity=Math.min(crowd,.28);state.trafficDensity=0;state.run=true
+    state.crowdDensity=Math.min(crowd,.28);state.trafficDensity=0;state.run=state.racing=true
     const car=race.mode==='car'&&hero.root.getObjectByName('PlayerCar')
     const field=race.rivals.map(([name,skill],i)=>{
-      const model=car?paintedCar(scene,car,paints[i],kit.garage.active?.color):rider(scene,race.mode==='scooter'?[0,2,4][i]:[1,3,5][i])
+      const model=car?paintedCar(scene,car,paints[i],kit.garage.active?.color,name):rider(scene,race.mode==='scooter'?[0,2,4][i]:[1,3,5][i],who(name))
       model.root.visible=true
-      return {name,skill:skill+Math.min(.05,book.data[race.id].wins*.012),model,s:-3-i*4.2,v:0,lane:(i%2?1:-1)*lane,want:(i%2?1:-1)*lane,off:0,push:0,wave:Math.random()*9,done:null}
+      return {name,skill:skill+Math.min(.05,book.data[race.id].wins*.012),model,s:-3-i*4.2,v:0,lane:(i%2?1:-1)*lane,want:(i%2?1:-1)*lane,off:0,push:0,wave:Math.random()*9,done:null,
+        // What walkers see coming. A race is loud, so they notice early.
+        hull:{active:true,x:o.x,y:0,z:o.z,vx:0,vz:0,speed:0,l:car?2.1:.9,w:car?.9:.4,horn:1.3}}
     })
+    if(state.hull)state.hull.others=field.map(r=>r.hull)
     let phase='count',timer=3.6,time=0,progress=-13,last=-13,next=1,penalty=0,wrong=0,still=0,place=4,spoken=4
     const marks=Math.max(5,Math.round(c.length/110)),gap=c.length/marks
     state.hold=true
@@ -195,14 +215,15 @@ export function racing(kit){
         c.at(r.s,o)
         const {root}=r.model,x=o.x+Math.cos(o.yaw)*r.lane,z=o.z+Math.sin(o.yaw)*r.lane
         const turn=Math.atan2(Math.sin(-o.yaw-root.rotation.y),Math.cos(-o.yaw-root.rotation.y))
-        root.position.set(x,ground(x,z),z);root.rotation.y=phase==='run'?root.rotation.y+turn*(1-Math.exp(-7*dt)):-o.yaw
+        root.position.set(x,ground(x,z),z);Object.assign(r.hull,{x,y:root.position.y,z,speed:r.v,vx:Math.sin(o.yaw)*r.v,vz:-Math.cos(o.yaw)*r.v});root.rotation.y=phase==='run'?root.rotation.y+turn*(1-Math.exp(-7*dt)):-o.yaw
         const range=Math.hypot(x-pos.x,z-pos.z);root.visible=range<170&&(r.done==null||r.v>.3)
-        r.model.pose(r.s,t,range)
+        // Turning left raises the yaw of the car, as it does for the player.
+        r.model.pose(r.s,t,range,turn*3.2)
         if(r.model.frame)r.model.frame.rotation.z=T.MathUtils.clamp(turn*r.v*.09,-.32,.32)
       }
     }
     function end(){
-      state.hold=state.run=false;state.crowdDensity=crowd;state.trafficDensity=cars
+      state.hold=state.run=state.racing=false;if(state.hull)state.hull.others=null;state.crowdDensity=crowd;state.trafficDensity=cars
       for(const r of field)r.model.root.removeFromParent()
       kit.gates.hide();kit.clear(mission)
     }

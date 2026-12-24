@@ -7,13 +7,14 @@ import {actorTiming} from '../animation/clip-player.js'
 import {npcFlight} from '../../physics/impact/npc-flight.js'
 import {population,limits,nearRoutes,routes,demand,district} from './crowds-routes.js'
 import {vehicleThreat,dash,alertness} from './evade.js'
+import {modelHeight,stature} from '../wardrobe/stature.js'
 
 const {smoothstep,clamp,damp}=T.MathUtils
 const dist2=(a,b)=>(a.x-b.x)**2+(a.z-b.z)**2
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
 const cell=(x,z)=>Math.floor(x/3)*10000+Math.floor(z/3)
 
-function collisionProxy(world){
+export function collisionProxy(world){
   const root=new T.Group()
   root.visible=false
   return {root,previous:new T.Vector3(),riding:false,down:false,speed:0,protectedUntil:0,run:{x:0,z:0},alarm:0,
@@ -38,8 +39,9 @@ export function crowds(scene,world,benches=[]){
   function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
   const students=Array.from({length:population[3]},(_,id)=>{
     const path=routes[Math.floor(random()*routes.length)]
-    const style=Math.floor(random()*20000),height=.91+random()*.16
-    return {id,style,height,width:height*(.955+random()*.09),
+    // The model is drawn at .95 of this height.
+    const style=Math.floor(random()*20000),female=!!(style%2),height=stature(female,random())/modelHeight/.95
+    return {id,style,height,width:height*((female?.94:.96)+random()*.08),
       pace:1.08+random()*.59,path,distance:random()*path.length,updated:0,local:false,x:path.x,z:path.z}
   })
   // Off-screen timetables use elapsed time and one road coordinate per student.

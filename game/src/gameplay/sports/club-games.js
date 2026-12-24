@@ -7,7 +7,7 @@ import {taunt} from '../../narrative/events/taunts.js'
 import './club-games.css'
 
 // The badminton opponent. Liang Jiawen takes the pictures.
-const xiaoyao={name:'小姚',look:{female:true,hair:3,layer:4,lower:4,tint:0xf78c55,shoe:3,face:11}}
+const xiaoyao={name:'小姚',look:{female:true,hair:3,layer:4,lower:4,tint:0xf78c55,shoe:3,face:11,design:13,accent:0xfff3dc}}
 export const clubActivities=[
   {kind:'clubDance',title:'街舞社合练',venue:'秋实堂一栋',site:3,room:'一楼舞房',goal:'跟许欣怡跳完两组八拍，合拍 10 次过关',
     npcId:'xu-xinyi',npcName:'许欣怡',invite:'五、六、七、八！镜子前刚好空了一个位置，要不要和我排一段双人舞？'},
@@ -26,7 +26,7 @@ export const clubActivities=[
   {kind:'clubSwim',title:'景湖游泳赛',venue:'景湖',site:null,room:null,goal:'左右交替划水，及时换气，抢先游完 40 米',
     npcId:'a-ze',npcName:'阿泽',invite:'今天的赛道从这儿到红浮标，正好四十米。咱俩各占一条泳道，比一场？'},
   {kind:'clubTennis',title:'网球对抗',venue:'网球场',site:null,room:null,goal:'先发球，再把对手调动到两侧，先赢两局',open:true,
-    npcId:'cheng-yifan',npcName:'程亦凡',look:{female:false,hair:2,layer:4,lower:2,access:8,shoe:2},invite:'风停了，正好打一盘。先赢两局的请喝冻柠茶，来不来？'}
+    npcId:'cheng-yifan',npcName:'程亦凡',look:{female:false,hair:2,layer:4,lower:2,access:8,shoe:2,tint:0xf1ede0,design:4,accent:0x2f6a72},invite:'风停了，正好打一盘。先赢两局的请喝冻柠茶，来不来？'}
 ]
 // Knocking a shuttle about with whoever is in the hall. Not a club event.
 const practice={kind:'badmintonRally',title:'羽毛球练习',venue:'综合馆',site:7,room:'羽毛球室',goal:'先发球，跑到落点再回球，先得 7 分',open:true,

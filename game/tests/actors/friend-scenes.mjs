@@ -73,7 +73,9 @@ try{
         for(const p of cast.people){
           const hip=p.root.getObjectByName('Pelvis').getWorldPosition(new T.Vector3()),chest=p.chest.getWorldPosition(new T.Vector3())
           const head=p.head.getWorldPosition(new T.Vector3()),rise=head.y-hip.y
-          if(rise<.56||chest.y-hip.y<.249||Math.abs(p.root.position.y)>.03)throw Error('Unsafe posture at '+name+' '+rise)
+          // People differ in height, and the shorter one stands on tiptoe for a kiss.
+          const k=p.root.scale.y
+          if(rise<.56*k||chest.y-hip.y<.249*k||p.root.position.y<-.03||p.root.position.y>.055)throw Error('Unsafe posture at '+name+' '+rise)
         }
         return {...shoot([cast.group],...focusOn(cast.people,1.14,Math.atan2(-axis.z,axis.x)+.21,2.55)),
           phase:cast.phase,cast:cast.people.map(p=>p.female?'F':'M').join(''),gap:lip(a).distanceTo(lip(b)),umbrella:cast.umbrella.visible}

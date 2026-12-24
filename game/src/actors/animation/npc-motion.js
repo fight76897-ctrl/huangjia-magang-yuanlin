@@ -62,7 +62,7 @@ export function npcStudent(){
     if(!p.seat&&!p.riding&&!p.down){
       // The solver only reads position and yaw. A named resident has a separate parent.
       frame.position=anchor.position;frame.rotation=anchor.rotation
-      feet.update(p.posePhase,p.speed,anchor.scale.y,smoothstep(p.speed,.04,.78),floor,false,1,0,fresh?0:dt,0)
+      feet.update(p.posePhase,p.speed,anchor.scale.y,smoothstep(p.speed,.04,.78),floor,false,1,0,fresh?0:dt,p.air||0)
     }else feet.reset()
     root.userData.correctClothing?.()
   }

@@ -8,7 +8,16 @@ const {abs,sign,hypot,max}=Math
 export const alertness=(id,least=0)=>least+.5*((abs(Math.trunc(Number(id))||0)*37+11)%97)/97
 
 const none={x:0,z:0,time:Infinity,side:0,need:0}
+// The player's vehicle and any others on a race (hull.others): the nearest in time counts.
 export function vehicleThreat(p,hull,alert=1){
+  let worst=threatOf(p,hull,alert)
+  if(hull?.others)for(const other of hull.others){
+    const next=threatOf(p,other,alert)
+    if(next.side&&next.time<worst.time)worst=next
+  }
+  return worst
+}
+function threatOf(p,hull,alert){
   if(!hull?.active||hull.speed<1.1||abs(p.y-hull.y)>1.4)return none
   const {speed}=hull,ux=hull.vx/speed,uz=hull.vz/speed,dx=p.x-hull.x,dz=p.z-hull.z
   // Distances from the nose of the vehicle, along and across its travel.

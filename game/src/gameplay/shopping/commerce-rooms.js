@@ -1,3 +1,4 @@
+import {standTall} from '../../actors/wardrobe/stature.js'
 import * as T from 'three'
 import {paint} from '../../shared/utils/draw.js'
 import {ambientPerson} from '../../actors/npc/named-actors.js'
@@ -201,6 +202,7 @@ export function commerceRoom(k,ctx){
   essentials(k,ctx)
   const shoppers=(ctx.room===market?[[4.32,1.02],[-4.26,-3.72]]:[[-2.86,1.8],[5.24,-3.91]]).map(([x,z],i)=>{
     const actor=ambientPerson(ctx.scene,'Ruyi shopper',i+9,i?0xe9ad67:0x8bb6c6)
+    standTall(actor.root,i+9,actor.profile.appearance.female)
     actor.root.position.set(x,0,z)
     actor.root.rotation.y=Math.sign(x)*Math.PI/2
     ctx.updates.push((t,dt,state)=>{

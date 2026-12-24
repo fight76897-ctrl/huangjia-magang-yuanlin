@@ -5,6 +5,7 @@ import {gaitPhase} from '../animation/avatar-gait.js'
 import {beat,drink,phone,reach,studyPose} from '../animation/social-poses.js'
 import {ambientPerson} from './named-actors.js'
 import {routes} from './crowds-routes.js'
+import {standTall} from '../wardrobe/stature.js'
 
 const {sin,cos,atan2,hypot,PI}=Math,{smoothstep}=MathUtils
 const shirts=[0x4d8c96,0xe1a456,0xa9686e,0x6884ac,0x3e7860,0xd2e3ed]
@@ -30,7 +31,10 @@ function commute(parent,path,id){
     const change=hour>=7&&hour<12.5||hour>=13.4&&hour<18.5
     group.visible=range<34&&change&&!state.raining
     if(!group.visible){greeted=false;phase='away';previous=-1;return}
-    if(!people.length)for(let i=0;i<3;i++)people.push(student(group,id*3+60+i))
+    if(!people.length)for(let i=0;i<3;i++){
+      const p=student(group,id*3+60+i)
+      standTall(p.root,id*3+60+i,p.profile.appearance.female);people.push(p)
+    }
     const clock=(t+id*11)%48,back=clock>=24,u=clock%24,sign=back?-1:1
     const d=u<8?-9+9*smoothstep(u,0,8):9.98*smoothstep(u,16,24)
     const reverse=smoothstep(u,22.7,24),meeting=beat(u,6.7,16.9,1.36)

@@ -196,6 +196,7 @@ export function ambientPerson(scene,name,index,tint,guard=false){
     age:guard?39+index*5:19+index%6,skin:[0xf3d0ba,0xebc2a6,0xf8dac9,0xe0b08f][index%4],
     layer:guard?2:[1,2,6,3][index%4],lower:index%2,bag:null,
     accessories:guard?['cap','badge']:index%3?['watch']:['glasses']}
+  if(guard)appearance.design=0
   const person={root,profile:{id:name+index,tint,appearance},phase:index,seed:face*.819,speed:0,range:0}
   function pose(t,activity,range,wet=false){
     person.range=range
@@ -226,7 +227,7 @@ export function updateHost(host,state,t){
   if(!data||data.site!==h.site.id||data.room!==h.room){
     const [role,female,age,tint,layer,action]=assignment(h)
     if(!data||data.role!==role){
-      const appearance={female,hair:age%6,layer,lower:1,bag:null,skin:0xf0cab2,face:age%16,age,build:age>38?1.06:1,accessories:age>25?['badge']:[]}
+      const appearance={female,hair:age%6,layer,lower:1,...role==='club'?{}:{design:0},bag:null,skin:0xf0cab2,face:age%16,age,build:age>38?1.06:1,accessories:age>25?['badge']:[]}
       if(!data)data={original:root.children.slice(),roles:new Map()}
       if(!data.roles.has(role)){
         const actor={root,profile:{appearance,id:'host-'+role,tint},phase:0,seed:age,speed:0}

@@ -206,7 +206,9 @@ for(const [female,sex,base,lid] of [[false,'M',skinBase('M'),skinBase('M',true)]
       assert(mesh.visible,mesh.name)
       const lids=part==='Lids'||part==='Features'
       const gain=lids||['Shorts','Pleats','CampusLOD1'].includes(part)?mixedGain(mesh):mesh.material.color
-      assert.equal(new Color(lids?lid:base).multiply(gain).getHex(),dyes[i],mesh.name)
+      // Shorts and skirts carry the dye of the cloth, which the legs must not take on.
+      const dye=['Shorts','Pleats'].includes(part)?mesh.material.color:new Color(1,1,1)
+      assert.equal(new Color(lids?lid:base).multiply(gain).multiply(dye).getHex(),dyes[i],mesh.name)
     }
     if(!detail)for(const part of ['Gaze','Lips','Brow'])assert.equal(at(dark,part+sex).material,at(light,part+sex).material)
     set(dark,dyes[1],3)
@@ -216,7 +218,7 @@ for(const [female,sex,base,lid] of [[false,'M',skinBase('M'),skinBase('M',true)]
   }
 }
 for(const [name,{geometry,attr,digest,version}] of shared){
-  for(const actor of [dark,light])assert.equal(at(actor,name).geometry,geometry,name)
+  for(const actor of [dark,light])assert.equal(at(actor,name).userData.stockGeometry??at(actor,name).geometry,geometry,name)
   assert.equal(geometry.getAttribute('color'),attr,name)
   assert.equal(hash(attr.array),digest,name)
   assert.equal(attr.version,version,name)

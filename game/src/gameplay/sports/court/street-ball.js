@@ -14,7 +14,7 @@ const floor=.024,launchAt=.5,tau=Math.PI*2
 const hopHeight=.46,hopTime=.62
 
 export function streetBall({scene,hero,camera,chime,activity:{npcName},memory,rival:friend}){
-  const foe=rival(scene,friend,{female:false,layer:4,lower:2,tint:0xc45945});foe.root.name='ClubDefender'
+  const foe=rival(scene,friend,{female:false,layer:4,lower:2,tint:0xc45945,design:13,accent:0x22304a});foe.root.name='ClubDefender'
   const ball=basketball(),shot=flight(scene,ball,chime),rim=shot.rim.x
   scene.add(ball)
   const people=[hero,foe],shoots=people.map(shootingPose)

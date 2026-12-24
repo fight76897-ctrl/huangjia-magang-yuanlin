@@ -1,5 +1,6 @@
 // Small things that happen to you on the way somewhere. One at a time, only
 // while walking outdoors with nothing else going on, and never twice in a row.
+import {standTall} from '../../actors/wardrobe/stature.js'
 import * as T from 'three'
 import {ground,canStep} from '../../world/map/layout.js'
 import {gaitPhase} from '../../actors/animation/avatar-gait.js'
@@ -52,7 +53,7 @@ export function encounters(kit){
       if(!clear)continue
       if(e.thing)return void talk(e)
       const {appearance,tint}=stranger(Math.random()<.5?0:1,Math.random()<.5),root=new T.Group(),p={root,profile:{id:'passer'+Math.random(),tint,appearance:{...appearance,bag:0x4a5b6b}},phase:0,seed:Math.random()*9,speed:0,range:0}
-      root.name='Passer';root.position.set(x,ground(x,z),z);scene.add(root);p.model=modelFor(p)
+      root.name='Passer';standTall(root,appearance.face,appearance.female,appearance.height);root.position.set(x,ground(x,z),z);scene.add(root);p.model=modelFor(p)
       actor={p,e,asked:false,off:false,life:0,extra:landmarks.filter(l=>Math.hypot(l[1]-state.pos.x,l[2]-state.pos.z)>60).sort(()=>Math.random()-.5)[0]};return
     }
   }

@@ -165,6 +165,12 @@ function electricScooter(root,lamps,tail){
   return {scooter,front,rear,grips,steer,pool}
 }
 
+// The same shell for everybody, fitted over the hair.
+export function ridingHelmet(parent,fitted=true){
+  const cap=part(parent,'ride:helmet',helmet)
+  if(fitted){cap.scale.set(1.06,1.04,1.075);cap.position.set(0,-.008,.013)}
+  return cap
+}
 function helmet({surface,egg,line,strand,block}){
   // Lower the shell behind the ears, keeping the brow and fringe visible.
   const shell=[[.84,0,ink],[1,0,ink],[1.012,.009,ink],[1.014,.012,cream],
@@ -257,9 +263,8 @@ export function boardScooter(hero){
   signal.name='ScooterIndicator';signal.visible=false
   const gear=joint(root,'RidingKit')
   const skull=hero.avatar?.model.getObjectByName('Skull'),portrait=at('Portrait')
-  const cap=part(skull||gear,'ride:helmet',helmet)
+  const cap=ridingHelmet(skull||gear,!!skull)
   cap.name='RidingHelmet'
-  if(skull){cap.scale.set(1.06,1.04,1.075);cap.position.set(0,-.008,.013)}
   if(!skull)for(const l of limbs){
     l.seam=part(gear,'ride:shoulder',({egg})=>egg(0xfffbef,0,0,0,.097,.061,.078))
     l.anchor=new T.Vector3(l.s*.15,.451,0)

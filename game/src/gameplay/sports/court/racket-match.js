@@ -54,13 +54,15 @@ function table({block,line}){
 
 // How each sport feels: speeds in m/s, times in seconds, distances in metres.
 const rules={
-  badminton:{equip:'court:badminton',length:.5,draw:strung(0xf0b13c,0x17333f,1),foe:strung(0x3f8fd6,0x402a2a,1),run:5.4,base:3.9,front:.7,back:7.6,side:3.5,arm:.86,top:2.62,low:.22,stand:.55,camera:[3.75,9.4,61],look:[.6,-.7],chase:[.66,.32],
+  badminton:{equip:'court:badminton',length:.5,draw:strung(0xf0b13c,0x17333f,1),foe:strung(0x3f8fd6,0x402a2a,1),run:5.4,base:3.9,front:.7,back:7.6,side:3.5,arm:.86,top:2.62,low:.22,stand:.80,camera:[3.75,9.4,61],look:[.6,-.7],chase:[.66,.32],
     names:['高远球','杀球','网前吊球'],actions:['击球','杀球','吊球'],hint:{keys:'WASD 跑位，按住方向决定落点\n空格 击球　K 杀球　L 吊球',touch:'摇杆跑位，按住方向决定落点\n圆圈收拢时出手'}},
-  table:{equip:'court:table',length:.205,draw:paddle(0xc8322b),foe:paddle(0x2456a8),run:3.0,base:1.98,front:1.5,back:3.35,side:1.55,arm:.66,top:1.75,low:.62,stand:.36,camera:[2.75,4.05,50],look:[.74,-.15],shift:-.5,chase:[.37,.30],
+  table:{equip:'court:table',length:.205,draw:paddle(0xc8322b),foe:paddle(0x2456a8),run:3.0,base:1.98,front:1.5,back:3.35,side:1.55,arm:.66,top:1.75,low:.62,stand:.46,camera:[2.75,4.05,50],look:[.74,-.15],shift:-.5,chase:[.37,.30],
     names:['推挡','弧圈抢攻','搓短球'],actions:['推挡','抢攻','搓球'],hint:{keys:'WASD 跑位，按住方向决定落点\n空格 推挡　K 抢攻　L 搓短球',touch:'摇杆跑位，按住方向决定落点\n圆圈收拢时出手'}},
-  tennis:{equip:'court:tennis',length:.55,draw:strung(0xe8553d,0x22272c,1.18,true),foe:strung(0x3f6fd6,0x22272c,1.18,true),run:6.6,base:12.3,front:1.1,back:16.2,side:6.6,arm:.92,top:2.85,low:.2,stand:.72,camera:[5.6,9.2,38],look:[1.0,-8],chase:[.64,.32],
+  tennis:{equip:'court:tennis',length:.55,draw:strung(0xe8553d,0x22272c,1.18,true),foe:strung(0x3f6fd6,0x22272c,1.18,true),run:6.6,base:12.3,front:1.1,back:16.2,side:6.6,arm:.92,top:2.85,low:.2,stand:.96,camera:[5.6,9.2,38],look:[1.0,-8],chase:[.64,.32],
     names:['上旋球','重击','放小球'],actions:['击球','重击','小球'],hint:{keys:'WASD 跑位，按住方向决定落点\n空格 击球　K 重击　L 小球/挑高',touch:'摇杆跑位，按住方向决定落点\n圆圈收拢时出手'}}
 }
+// The same rackets for whoever plays on a court without a match.
+export const rackets=Object.fromEntries(Object.entries(rules).map(([kind,{length,draw,equip}])=>[kind,{length,draw,equip}]))
 export const tennisCourt=(()=>{
   const ring=fields.find(f=>f.id===1580069546)?.ring
   if(!ring)return null
@@ -94,7 +96,7 @@ function match({scene,hero,camera,chime,activity,memory,rival:inviter},sport,{x:
   const pad=courtPad([{id:'hit',name:r.actions[0],key:'空格 / J',code:['KeyJ'],main:true},{id:'power',name:r.actions[1],key:'K',code:['KeyK']},{id:'soft',name:r.actions[2],key:'L',code:['KeyL']}],{hint:r.hint})
   const players=[hero,foe].map((person,i)=>{
     const body=courtPlayer(person,{own:!i})
-    const arm=racketArm(body,{length:r.length,draw:()=>{const m=part(scene,r.equip+i,i?r.foe:r.draw);m.name=i?'RivalRacket':'PlayerRacket';m.castShadow=true;return m},parent:scene})
+    const arm=racketArm(body,{kind:sport,draw:()=>{const m=part(scene,r.equip+i,i?r.foe:r.draw);m.name=i?'RivalRacket':'PlayerRacket';m.castShadow=true;return m},parent:scene})
     return {i,sign:i?-1:1,body,arm,u:0,v:0,vu:0,vv:0,charge:null,kind:null,want:null,plan:null,late:0,rest:0}
   })
   const [me,it]=players
@@ -103,6 +105,8 @@ function match({scene,hero,camera,chime,activity,memory,rival:inviter},sport,{x:
   // The opponent grows with the player's record.
   const level=()=>clamp(.62+.07*(memory?.get('court:'+sport+':wins')||0),.62,.96)
   const point=new T.Vector3()
+  // An arm and a racket away from the ball at the side, under it when it is high.
+  const beside=y=>T.MathUtils.lerp(r.stand,.30,smoothstep(y,1.45,1.95))
 
   const show=curtain(camera),end={badminton:3.6,table:1.98,tennis:3.8}[sport]
   let run=[0,0],words=Math.floor(Math.random()*6)
@@ -191,7 +195,7 @@ function match({scene,hero,camera,chime,activity,memory,rival:inviter},sport,{x:
       if(sport==='tennis'&&k.bounces>1||sport==='badminton'&&k.bounces)break
       if(k.y<r.low||k.y>r.top)continue
       const left=k.t-flight.t,side=k.x-p.u*1
-      const stand={u:k.x-p.sign*r.stand*(p.sign*(k.x-p.u)>=-.25?1:-.8),v:Math.abs(k.z)+.36}
+      const stand={u:k.x-p.sign*beside(k.y)*(p.sign*(k.x-p.u)>=-.25?1:-.8),v:Math.abs(k.z)+.36}
       const gap=Math.hypot(stand.u-p.u,stand.v-p.v),late=Math.max(0,gap/r.run-left)
       const ideal=sport==='badminton'?(p.next==='power'||p.kind==='power'?2.45:p.next==='soft'?1.9:2.0):sport==='table'?1.03:k.bounces?1.0:1.5
       const cost=late*6+Math.abs(k.y-ideal)*(sport==='tennis'&&!k.bounces?.9:.55)+left*.10+(sport==='tennis'&&!k.bounces?.9:0)
@@ -336,7 +340,7 @@ function match({scene,hero,camera,chime,activity,memory,rival:inviter},sport,{x:
       if(gap>range)continue
       // Ideal: in front of the body, an arm away, at a comfortable height
       const height=sport==='badminton'?(p.kind==='power'?2.4:1.9):sport==='table'?1.05:1.05
-      const score=Math.abs(front-.36)*1.1+Math.abs(Math.abs(k.x-p.u)-r.stand)*.55+Math.abs(k.y-height)*(sport==='badminton'?.42:.3)
+      const score=Math.abs(front-.36)*1.1+Math.abs(Math.abs(k.x-p.u)-beside(k.y))*.55+Math.abs(k.y-height)*(sport==='badminton'?.42:.3)
       if(!best||score<best.score)best={score,left,x:k.x,y:k.y,z:k.z,t:k.t,front}
     }
     if(!best)return
@@ -344,7 +348,7 @@ function match({scene,hero,camera,chime,activity,memory,rival:inviter},sport,{x:
     const later=flight.path.find(k=>k.t>flight.t+lead+.03)
     if(best.left>=lead-.02&&later){
       const front=p.v-Math.abs(later.z),height=sport==='badminton'?(p.kind==='power'?2.4:1.9):1.05
-      const next=Math.abs(front-.36)*1.1+Math.abs(Math.abs(later.x-p.u)-r.stand)*.55+Math.abs(later.y-height)*(sport==='badminton'?.42:.3)
+      const next=Math.abs(front-.36)*1.1+Math.abs(Math.abs(later.x-p.u)-beside(later.y))*.55+Math.abs(later.y-height)*(sport==='badminton'?.42:.3)
       if(next<best.score-.004&&front>.05&&later.y>r.low+.1&&!(sport==='tennis'&&later.bounces>1)&&!(sport==='badminton'&&later.bounces))return
     }
     const run=Math.hypot(p.vu,p.vv)/r.run
@@ -430,8 +434,7 @@ function match({scene,hero,camera,chime,activity,memory,rival:inviter},sport,{x:
       p.body.move(t,dt,vu*cs+vv*sn,-vu*sn+vv*cs,heading,{twist:p.arm.twist,lean:p.arm.busy?-.06:-.10})
       const serving=board.server===p.i&&(phase==='serve'||phase==='toss')
       p.arm.solve(serving?()=>{
-        world(b.x,b.z,phase==='toss'?Math.min(b.y,sport==='tennis'?1.75:1.25)-.05:b.y-.045,tmp)
-        p.body.reach('L',tmp,velocity.set(-.8,-.8,.3).applyQuaternion(root.quaternion))
+        world(b.x,b.z,phase==='toss'?Math.min(b.y,sport==='tennis'?1.75:1.25):b.y,tmp);p.arm.carry(tmp)
       }:undefined)
     }
     ball.position.set(b.x,b.y,b.z)

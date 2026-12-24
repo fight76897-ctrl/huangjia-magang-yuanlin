@@ -5,7 +5,9 @@ import {footwork,stepLength} from '../animation/avatar-gait.js'
 import {gripProp,reach} from '../animation/social-poses.js'
 import {actorTiming,clipPlayer} from '../animation/clip-player.js'
 import {measureStrides} from '../animation/stride-data.js'
+import {levelShoulders,shoulderRest} from '../animation/shoulder-line.js'
 import {prepareFingers,fingerPose} from '../rig/fingers.js'
+import {tuckArms} from '../rig/sleeves.js'
 import {matchSkinTone} from '../wardrobe/skin-tone.js'
 import {stepSurface,gaitBlend,speeds} from '../../physics/movement/motion.js'
 import {canSwim} from '../../physics/movement/lake-entry.js'
@@ -62,6 +64,8 @@ export async function prepareAvatar(){
     })
     matchSkinTone(asset.scene)
     prepareFingers(asset.scene)
+    tuckArms(asset.scene)
+    levelShoulders(asset.scene,asset.animations)
     asset.scene.updateMatrixWorld(true)
     source={scene:asset.scene,animations:asset.animations,strides:measureStrides(asset.scene,asset.animations)}
     npcTemplate=template(true);playerTemplate=template(false)
@@ -161,7 +165,8 @@ function npcFabric(tint){
     mat.onBeforeCompile=s=>{
       s.uniforms.campusTint={value:color}
       s.vertexShader='uniform vec3 campusTint;\n'+s.vertexShader.replace('#include <color_vertex>',`#include <color_vertex>
-        if(color.r>.98&&color.g>.93&&color.b>.83&&color.b<.9)vColor.rgb=campusTint;`)
+        // Hems, folds and the neckband are darker shades of the same cloth.
+        if(position.y>.885&&color.r>.4&&color.g>.92*color.r&&color.b>.84*color.r)vColor.rgb=campusTint*color.r;`)
     }
     shirts.set(tint,mat)
   }
@@ -342,7 +347,7 @@ export function animatedStudent(root,frame,rig,shirt){
     target.add(wrist);target.y+=cycling?.023:0
     target.sub(pelvis.position);target.y-=.117
     inv.copy(rig.body.quaternion).invert();target.applyQuaternion(inv)
-    target.x-=.18746*side;target.y-=.377
+    target.x-=shoulderRest.x*side;target.y-=shoulderRest.y
     const d=clamp(target.length(),.042,.58299)
     yAxis.copy(target).normalize().negate();pole.set(side*.38,vehicle?-.95:0,vehicle?.43:1)
     xAxis.crossVectors(yAxis,pole).normalize();pole.crossVectors(xAxis,yAxis)

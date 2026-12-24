@@ -8,10 +8,12 @@ import {joint} from '../avatar/avatar-mesh.js'
 import {campusRiders} from './social-riders.js'
 import {roadsideFarmer} from './social-farmer.js'
 import {accessories} from '../wardrobe/avatar-gear.js'
+import {standTall} from '../wardrobe/stature.js'
+import {seatFit} from '../rig/seat-fit.js'
 import {beat,reach} from '../animation/social-poses.js'
 import {pavilionShift,studyFriends} from './study-friends.js'
 import {courtFriends} from './court-friends.js'
-import {benchCouple,castOf,cuddle,joinHands,picker,seatRemarks,stranger} from './campus-couples.js'
+import {benchCouple,castOf,cuddle,embrace,joinHands,lipGap,lipPlaces,picker,seatRemarks,stoop,stranger,tiptoe} from './campus-couples.js'
 
 const {cos,sin,atan2,hypot,PI}=Math,{smoothstep,lerp,clamp}=T.MathUtils
 const distance=(p,q)=>hypot(p.x-q.x,p.z-q.z)
@@ -32,7 +34,8 @@ function partner(parent,id,female){
     rig.pose=function(t,range,speed,step,sit=0,look=0,chat=false){
       const {p,skin,root,bones,seatedHip,pelvis}=rig
       p.chat=chat;p.range=range;p.speed=speed;p.seat=sit===1;p.look=look
-      p.posePhase+=gaitPhase(step,speed)
+      p.posePhase+=gaitPhase(step/root.scale.y,speed)
+      rig.palm.userData.clasp=0
       skin.update(p,t,rig.who.tint,range>13?1:0,root,ground)
       if(sit===1){
         for(const [b,q] of bones)q.copy(b.quaternion)
@@ -41,12 +44,14 @@ function partner(parent,id,female){
         for(const [b,q] of bones)b.quaternion.slerp(q,sit)
         pelvis.position.lerp(seatedHip,sit)
       }
+      if(sit)seatFit(root,root.scale.y,sit)
     }
   }
   const who=stranger(id,female,id>=804)
   rig.who=who
   rig.p={id,style:id,carry:-1,posePhase:0,look:0,speed:0,range:0,appearance:who.appearance}
   rig.root.name=`Partner_${id}`;rig.root.visible=true
+  standTall(rig.root,id,female,who.appearance.height)
   if(rig.root.parent!==parent)parent.add(rig.root)
   return rig
 }
@@ -66,6 +71,7 @@ function pair(group,people,id){
     if(old&&old.female===cast[i]){
       const who=stranger(id+i,cast[i],id+i>=804)
       old.who=who;old.p.id=old.p.style=id+i;old.p.appearance=who.appearance;old.p.posePhase=0;old.root.visible=true
+      standTall(old.root,id+i,cast[i],who.appearance.height)
       continue
     }
     releasePartner(old)
@@ -80,7 +86,7 @@ const strolls=roads.flatMap(r=>r.points.slice(1).map((q,i)=>[r.points[i],q])).fi
 function walkingCouple(parent,world,roam=0){
   const group=joint(parent,roam?'RoamingCouple'+roam:'LakesideCouple'),people=[]
   let p0,p1,length,dx,dz
-  const center=new T.Vector3(),cap=new Capsule(new T.Vector3(),new T.Vector3(),.31)
+  const cap=new Capsule(new T.Vector3(),new T.Vector3(),.31)
   const r=1.16
   let run,half
   function lay([a,b]){
@@ -107,7 +113,7 @@ function walkingCouple(parent,world,roam=0){
   }
   const {umbrella,shade}=accessories(group,false,3)
   shade.removeFromParent();umbrella.scale.set(1.14,1,1.06)
-  const lip=new T.Vector3(),delta=new T.Vector3()
+  const delta=new T.Vector3(),shift=[new T.Vector3(),new T.Vector3()]
   let gone=0,rest=0
   let arc=run*.46,velocity=0,cover=0,phase='walk',kiss=0
   const remarks=['“路这么宽，偏要从我俩中间过。眼光真准。”','“谢谢啊，刚好想体验一下异地恋。”','“同学，拆散一对能加几个学分啊？”']
@@ -139,6 +145,8 @@ function walkingCouple(parent,world,roam=0){
     }
   }
   function update(t,dt,eye,player,state){
+    // Nobody strolls down the middle of a race track.
+    if(roam&&state.racing){group.visible=false;gone=99;return}
     if(roam&&(!laid||gone>14)){
       group.visible=false;search-=dt;if(search>0)return
       search=3;relocate(player);gone=0;if(!laid)return
@@ -167,14 +175,13 @@ function walkingCouple(parent,world,roam=0){
     const turn=smoothstep(kiss,0,1),lean=turn*beat(time,10.25,13.7,1.24)
     phase=split?'apart':cover>0?'umbrella':lean>.94?'kiss':turn?'turn':'walk'
     umbrella.visible=cover>.04
-    const floor=ground(x,z),spacing=.362-.036*together-.091*turn-.026*lean
+    const floor=ground(x,z),spacing=.33-.004*together-.105*turn-.04*lean
     umbrella.rotation.y=yaw
     umbrella.position.set(x+.18*cos(yaw)-.26*sin(yaw),floor+2.006+.016*sin(5*t)+.43*(1-together),z-.18*sin(yaw)-.26*cos(yaw))
     umbrella.scale.x=1.14*together;umbrella.scale.z=1.06*together
     const along=-(player.x-x)*sin(yaw)-(player.z-z)*cos(yaw)
     let wait=along>0&&along<1.6&&Math.abs((player.x-x)*cos(yaw)-(player.z-z)*sin(yaw))<.94
-    const swing=.1+.058*sin(t*5)*Math.min(1,velocity)
-    center.set(x-sin(yaw)*swing,floor+.852+.013*cos(5*t),z-cos(yaw)*swing)
+    const release=smoothstep(Math.max(turn,together,dodge),0,.24)
     for(const [i,p] of people.entries()){
       const s=i?1:-1,span=spacing+retreat[i]*dodge,px=x+s*span*cos(yaw),pz=z-s*span*sin(yaw),y=ground(px,pz)
       cap.start.set(px-.42*sin(yaw),y+.35,pz-.42*cos(yaw));cap.end.copy(cap.start);cap.end.y+=1.07
@@ -187,8 +194,10 @@ function walkingCouple(parent,world,roam=0){
         p.head.rotateY(glance[i]*look*.32);p.head.rotateZ(s*.13*look)
         expression(p.face,'Brow',.8*look);expression(p.face,'Squint',.57*look)
       }
-      const release=smoothstep(Math.max(turn,together,dodge),0,.24)
-      if(release<1)joinHands(p,center,yaw,s)
+    }
+    if(release<1)joinHands(people,yaw,.075*sin(people[0].p.posePhase)*Math.min(1,velocity),1-release)
+    for(const [i,p] of people.entries()){
+      const s=i?1:-1
       if(release>0)reach(p.root,-s,-s*.223,.88,-.135+.134*Math.sin(PI*turn),0,-1,-.15,release)
       if(together){
         p.head.rotateY(s*.19*together);p.chest.rotateZ(s*.055*together)
@@ -199,24 +208,31 @@ function walkingCouple(parent,world,roam=0){
         }else reach(p.root,-1,.18-spacing-.077,1.18+.016*sin(5*t),-.26-.066*together,0,1,-.24,hold)
       }
       if(turn){
-        p.spine.rotateX(-.21*lean);p.chest.rotateX(-.085*lean)
+        p.spine.rotateX(-.19*lean);p.chest.rotateX(-.08*lean)
         const tilt=smoothstep(lean,0,.82)
-        p.head.rotateX(.53*tilt);p.head.rotateZ(.5*tilt)
+        p.head.rotateX(.50*tilt);p.head.rotateZ(.5*tilt)
         expression(p.face,'Blink',lean);expression(p.face,'Smile',.32*turn)
-        // The two Student faces have different lip depths. Close the remaining
-        // gap after breathing and neck tilt, without stretching either skeleton.
-        p.head.localToWorld(lip.set(0,.015,p.female?-.095:-.09))
-        delta.set(x+s*.003*cos(yaw),lip.y,z-s*.003*sin(yaw)).sub(lip).clampLength(0,.061)
-        p.root.position.addScaledVector(delta,smoothstep(lean,.48,1))
-        // Offset the two embraces vertically and keep elbows outside the torsos.
-        for(const side of [-1,1]){
-          const high=side===1
-          const y=high?1.33:.99
-          reach(p.root,side,side*(high?.365:.258),y,-.19-.17*lean,0,high?.32:-.34,-1,smoothstep(turn,.22,1))
-        }
       }
-      p.root.userData.correctClothing?.()
     }
+    if(turn){
+      // The shorter one stands on tiptoe, the taller one bends down for the rest.
+      const rise=lipGap(people).y,low=people[rise>0?0:1]
+      tiptoe(low,Math.min(.05,Math.abs(rise)*.5)*lean)
+      stoop(people,lean)
+      const [a0,a1]=lipPlaces
+      for(const [i,p] of people.entries()){
+        // Close the remaining gap after breathing and neck tilt, without
+        // stretching either skeleton.
+        delta.subVectors(i?a0:a1,i?a1:a0);delta.y=0
+        delta.multiplyScalar(.5*Math.max(0,delta.length()-.006)/(delta.length()||1)).clampLength(0,.10)
+        shift[i].copy(delta)
+      }
+      for(const [i,p] of people.entries()){
+        p.root.position.addScaledVector(shift[i],smoothstep(lean,.48,1))
+      }
+      embrace(people,smoothstep(turn,.22,1))
+    }
+    for(const p of people)p.root.userData.correctClothing?.()
     velocity=T.MathUtils.damp(velocity,wait||stop||split||turn>.1?0:1.06,7,dt)
     arc=(arc+velocity*dt)%(2*half)
   }

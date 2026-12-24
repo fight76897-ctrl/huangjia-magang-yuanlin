@@ -32,6 +32,28 @@ function fingerIslands(geometry,side){
   return [...fingers,thumb[0]]
 }
 
+// Interlaced fingers: over the knuckle and straight through the gaps of the
+// other hand, then folded up along its back. One thumb lies over the other.
+// Each hinge: where along the finger, how far it bends, over what length.
+const laced=[[.13,1.50,.15],[.45,.16,.12],[.76,1.36,.12]]
+function lace(x,y,z,digit,tip,over,reach){
+  if(digit===4){
+    const u=smoothstep((.744-y)/(.744-tip),0,.9)
+    return over?[.012*u,.003*u,.015*u+.012*u*u]:[.021*u,-.002*u,.012*u]
+  }
+  const base=.714,length=base-tip,u=clamp((base-y)/length,0,1)
+  let px=x,py=y
+  for(let j=2;j>=0;j--){
+    const [f,angle,soft]=laced[j],a=angle*smoothstep(u,f-soft,f+soft)
+    const cx=.184-.011*f,cy=base-length*f,dx=px-cx,dy=py-cy
+    px=cx+cos(a)*dx+sin(a)*dy
+    py=cy-sin(a)*dx+cos(a)*dy
+  }
+  // Shorter fingers still have to clear the other palm.
+  px-=reach*smoothstep(u,.12,.6)
+  return [px-x,py-y,0]
+}
+
 // Compute a corrective shape in the unskinned palm frame. The MCP rotation is
 // already supplied by the shared skeleton, so invert that part of the bend.
 function shape(x,y,z,angle,weight,joint,digit,tip){
@@ -60,16 +82,38 @@ function shape(x,y,z,angle,weight,joint,digit,tip){
   return [(a*dx-b*dy)/den+joint.x-x,(b*dx+a*dy)/den+joint.y-y,pz-z]
 }
 
+// The hand and the forearm are separate shells with their own normals, which
+// drew a line around the wrist. Light them as one skin.
+function smoothSkin({attributes:{position:p,normal:n}}){
+  const groups=new Map()
+  for(let i=0;i<p.count;i++){
+    const key=[p.getX(i),p.getY(i),p.getZ(i)].map(v=>Math.round(v*5000)).join('/')
+    if(groups.has(key))groups.get(key).push(i);else groups.set(key,[i])
+  }
+  for(const ids of groups.values()){
+    if(ids.length<2)continue
+    let x=0,y=0,z=0
+    for(const i of ids){x+=n.getX(i);y+=n.getY(i);z+=n.getZ(i)}
+    const l=Math.hypot(x,y,z)
+    if(l<ids.length*.5)continue
+    for(const i of ids)n.setXYZ(i,x/l,y/l,z/l)
+  }
+  n.needsUpdate=true
+}
+
 export function prepareFingers(scene){
   for(const name of ['ArmsM','ArmsF','HandsM','HandsF']){
     const mesh=scene.getObjectByName(name)
     if(!mesh||mesh.morphTargetDictionary?.LDigit0Curl!==undefined)continue
     const {geometry:g,skeleton:sk}=mesh,{position:p,skinWeight:w,skinIndex:joints}=g.attributes
+    smoothSkin(g)
     const boneId=name=>sk.bones.findIndex(b=>b.name===name)
     const groups=[fingerIslands(g,-1),fingerIslands(g,1)]
     if(groups.some(group=>!group))throw Error('Check hand topology: '+name)
     for(const [hand,group] of groups.entries()){
       const side=hand?1:-1,prefix=hand?'R':'L',palm=boneId(prefix+'Palm')
+      const clasp=new Float32BufferAttribute(new Float32Array(p.count*3),3)
+      clasp.name=prefix+'Clasp'
       for(const [digit,{ids}] of group.entries()){
         const key=prefix+'Digit'+digit,id=boneId(key),rest=sk.boneInverses[id].clone().invert().elements
         const joint={x:abs(rest[12]),y:rest[13]},tip=Math.min(...ids.map(i=>p.getY(i)))
@@ -83,6 +127,8 @@ export function prepareFingers(scene){
             const [dx,dy,dz]=shape(x,y,z,(k+1)*.5,weight,joint,digit,tip)
             deltas[k].set([side*dx,dy,dz],3*i)
           }
+          const [dx,dy,dz]=lace(x,y,z,digit,tip,!!hand,name.endsWith('F')?.011:.001)
+          clasp.setXYZ(i,side*dx,dy,dz)
         }
         for(const [k,delta] of deltas.entries()){
           const attr=new Float32BufferAttribute(delta,3)
@@ -91,6 +137,17 @@ export function prepareFingers(scene){
           mesh.morphTargetInfluences.push(0)
         }
       }
+      mesh.morphTargetDictionary[clasp.name]=g.morphAttributes.position.push(clasp)-1
+      mesh.morphTargetInfluences.push(0)
+    }
+    // One fist at a time: the other hand of a player stays open.
+    const both=g.morphAttributes.position[mesh.morphTargetDictionary.Handle]
+    if(both)for(const [prefix,side] of [['L',-1],['R',1]]){
+      const one=new Float32BufferAttribute(new Float32Array(p.count*3),3)
+      for(let i=0;i<p.count;i++)if(p.getX(i)*side>0)one.setXYZ(i,both.getX(i),both.getY(i),both.getZ(i))
+      one.name=prefix+'Handle'
+      mesh.morphTargetDictionary[one.name]=g.morphAttributes.position.push(one)-1
+      mesh.morphTargetInfluences.push(0)
     }
     // Keep the palm and interdigital web on the hand through the entire grip.
     for(let i=0;i<p.count;i++){
@@ -107,6 +164,7 @@ export function prepareFingers(scene){
 export function fingerPose(model){
   const parts=['ArmsM','ArmsF','HandsM','HandsF'].map(n=>model.getObjectByName(n)).filter(Boolean)
   const digits=Array.from({length:10},(_,i)=>model.getObjectByName((i<5?'L':'R')+'Digit'+i%5))
+  const palms=['L','R'].map(k=>model.getObjectByName(k+'Palm'))
   return function updateFingers(){
     for(const mesh of parts){
       if(!mesh.visible)continue
@@ -114,10 +172,16 @@ export function fingerPose(model){
       if(dict.LDigit0Relax===undefined)continue
       for(let i=0;i<digits.length;i++){
         const q=digits[i].quaternion,angle=abs(2*Math.atan2(q.z,q.w))
-        const u=(1-weights[dict.Handle])*(1-smoothstep(angle,1.02,1.35))*Math.min(angle,1)
-        const start=dict.LDigit0Relax+i*2
+        const grip=Math.max(weights[dict.Handle],palms[i<5?0:1].userData.handle||0)
+        const u=(1-grip)*(1-smoothstep(angle,1.02,1.35))*Math.min(angle,1)
+        const start=dict[(i<5?'L':'R')+'Digit'+i%5+'Relax']
         weights[start]=2*Math.min(u,1-u)
         weights[start+1]=Math.max(0,2*u-1)
+      }
+      // A palm that holds another hand or a shaft says so itself.
+      for(let i=0;i<2;i++){
+        weights[dict[i?'RClasp':'LClasp']]=palms[i].userData.clasp||0
+        if(dict.LHandle!==undefined)weights[dict[i?'RHandle':'LHandle']]=palms[i].userData.handle||0
       }
     }
   }

@@ -190,7 +190,7 @@ function stairLight(room){
 
 const wheels={FrontWheel:wheelRadius,RearWheel:wheelRadius,ScooterFrontWheel:.213,ScooterRearWheel:.213,CruiserWheel:.036}
 const human=/^(L|R)Ankle$/,driver=/^(Left|Right)Foot$/,paw=/^(Paw(Front|Rear)[LR]|[FH][LR]Hoof)$/
-const dynamic=/^(CampusCrowds|CampusAvatar|CampusVisitor|CampusStudent_|CampusWildlife|NightPatrol|Traffic_|Wetland_(Calf|Lamb)|Jinghu_BlackSwan|RowingBoat|Shopkeeper|Ruyi shopper|Bowl$|Teaser$|Pet$|FixedNPC|Fleet_)/
+const dynamic=/^(CampusCrowds|CampusAthletes|CampusAvatar|CampusVisitor|CampusStudent_|CampusWildlife|NightPatrol|Traffic_|Wetland_(Calf|Lamb)|Jinghu_BlackSwan|RowingBoat|Shopkeeper|Ruyi shopper|Bowl$|Teaser$|Pet$|FixedNPC|Fleet_)/
 function isActor(o){
   const child=o.children[0]
   return dynamic.test(o.name)||o.name.startsWith('IndoorResident_')||child?.name==='RiderFrame'||child?.name==='Body'||child?.name==='ShundeStudent'
@@ -347,7 +347,7 @@ export function characterShadows({renderer,scene,state,hero,floorAt=ground}){
   function draw(root){
     if(!root.visible)return
     if(root.name.startsWith('Fleet_')){parked(root);return}
-    if(root.name==='CampusCrowds'){
+    if(root.name==='CampusCrowds'||root.name==='CampusAthletes'){
       for(const child of root.children)if(!child.isInstancedMesh)draw(child)
       return
     }

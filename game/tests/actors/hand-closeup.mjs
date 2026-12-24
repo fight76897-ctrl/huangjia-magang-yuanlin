@@ -70,7 +70,7 @@ try{
     assert.deepEqual(errors,[]);assert.equal(gl,0)
     assert.deepEqual(states.map(r=>r.clip),['Idle','Walk','Run','Idle'])
     if(trial)assert(Math.abs(states[0].seconds-298/30)<.001,'Wrong trial model')
-    assert(states.every(r=>r.visible&&r.weights.length===21&&r.weights.slice(1).some(v=>v>.01)&&r.weights.every(v=>v>=0&&v<=1)))
+    assert(states.every(r=>r.visible&&r.weights.length===25&&r.weights.slice(1).some(v=>v>.01)&&r.weights.every(v=>v>=0&&v<=1)))
     const image=Buffer.from(data,'base64'),pixels=PNG.sync.read(image)
     assert(new Set(pixels.data).size>100)
     writeFileSync(`${folder}/${sex}.png`,image)

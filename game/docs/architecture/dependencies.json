@@ -54,6 +54,7 @@
     "src/actors/animation/social-poses.js",
     "src/vehicles/bicycle/cycling.js"
   ],
+  "src/actors/animation/shoulder-line.js": [],
   "src/actors/animation/social-poses.js": [
     "src/actors/avatar/avatar-mesh.js"
   ],
@@ -68,6 +69,7 @@
   "src/actors/avatar/avatar-runtime.js": [
     "src/actors/animation/avatar-gait.js",
     "src/actors/animation/clip-player.js",
+    "src/actors/animation/shoulder-line.js",
     "src/actors/animation/social-poses.js",
     "src/actors/animation/stride-data.js",
     "src/actors/assets/actor-data.js",
@@ -85,6 +87,7 @@
     "src/actors/assets/textiles/skin-normal.webp",
     "src/actors/assets/textiles/skin-orm.webp",
     "src/actors/rig/fingers.js",
+    "src/actors/rig/sleeves.js",
     "src/actors/wardrobe/character-look.js",
     "src/actors/wardrobe/skin-tone.js",
     "src/physics/movement/lake-entry.js",
@@ -97,9 +100,21 @@
     "src/actors/wardrobe/avatar-gear.js",
     "src/vehicles/bicycle/cycling.js"
   ],
+  "src/actors/npc/athletes.js": [
+    "src/actors/animation/avatar-gait.js",
+    "src/actors/avatar/avatar-mesh.js",
+    "src/actors/npc/crowds-model.js",
+    "src/actors/npc/crowds.js",
+    "src/actors/npc/evade.js",
+    "src/actors/npc/pickup-game.js",
+    "src/actors/rig/arm-hold.js",
+    "src/actors/wardrobe/stature.js",
+    "src/world/map/layout.js"
+  ],
   "src/actors/npc/campus-couples.js": [
     "src/actors/animation/npc-motion.js",
-    "src/actors/animation/social-poses.js",
+    "src/actors/rig/arm-hold.js",
+    "src/actors/wardrobe/stature.js",
     "src/world/map/layout.js"
   ],
   "src/actors/npc/campus-social.js": [
@@ -112,7 +127,9 @@
     "src/actors/npc/social-farmer.js",
     "src/actors/npc/social-riders.js",
     "src/actors/npc/study-friends.js",
+    "src/actors/rig/seat-fit.js",
     "src/actors/wardrobe/avatar-gear.js",
+    "src/actors/wardrobe/stature.js",
     "src/physics/collision/life.js",
     "src/world/map/layout.js"
   ],
@@ -128,6 +145,7 @@
     "src/actors/animation/social-poses.js",
     "src/actors/avatar/avatar-mesh.js",
     "src/actors/npc/crowds-routes.js",
+    "src/actors/wardrobe/cloth-design.js",
     "src/world/map/layout.js"
   ],
   "src/actors/npc/crowds-routes.js": [
@@ -139,6 +157,7 @@
     "src/actors/npc/crowds-model.js",
     "src/actors/npc/crowds-routes.js",
     "src/actors/npc/evade.js",
+    "src/actors/wardrobe/stature.js",
     "src/physics/impact/npc-flight.js",
     "src/world/map/layout.js"
   ],
@@ -189,6 +208,10 @@
     "src/shared/utils/placement.js",
     "src/world/map/layout.js"
   ],
+  "src/actors/npc/pickup-game.js": [
+    "src/actors/rig/arm-hold.js",
+    "src/shared/utils/basketball.js"
+  ],
   "src/actors/npc/pursuit.js": [
     "src/actors/animation/avatar-gait.js",
     "src/actors/animation/detention.js",
@@ -219,6 +242,7 @@
     "src/actors/avatar/avatar-mesh.js",
     "src/actors/npc/crowds-routes.js",
     "src/actors/npc/named-actors.js",
+    "src/actors/wardrobe/stature.js",
     "src/world/map/layout.js"
   ],
   "src/actors/npc/torch.js": [
@@ -235,12 +259,18 @@
     "src/physics/movement/motion.js",
     "src/vehicles/bicycle/cycling.js"
   ],
+  "src/actors/rig/arm-hold.js": [],
   "src/actors/rig/arm-reach.js": [],
   "src/actors/rig/avatar-contacts.js": [
     "src/actors/animation/avatar-poses.js",
     "src/vehicles/bicycle/cycling.js"
   ],
   "src/actors/rig/fingers.js": [],
+  "src/actors/rig/racket-grip.js": [
+    "src/actors/rig/arm-hold.js"
+  ],
+  "src/actors/rig/seat-fit.js": [],
+  "src/actors/rig/sleeves.js": [],
   "src/actors/wardrobe/avatar-gear.js": [
     "src/actors/avatar/avatar-mesh.js",
     "src/vehicles/bicycle/cycling.js"
@@ -255,17 +285,21 @@
     "src/vehicles/bicycle/cycling.js"
   ],
   "src/actors/wardrobe/character-look.js": [
+    "src/actors/wardrobe/cloth-design.js",
     "src/actors/wardrobe/hair-styles.js",
     "src/actors/wardrobe/skin-tone.js"
   ],
+  "src/actors/wardrobe/cloth-design.js": [],
   "src/actors/wardrobe/hair-styles.js": [],
   "src/actors/wardrobe/skin-tone.js": [],
+  "src/actors/wardrobe/stature.js": [],
   "src/core/main.js": [
     "src/actors/animals/black-swans.js",
     "src/actors/animals/campus-cats.js",
     "src/actors/animals/wetland-herd.js",
     "src/actors/animals/wildlife.js",
     "src/actors/avatar/avatar-runtime.js",
+    "src/actors/npc/athletes.js",
     "src/actors/npc/campus-social.js",
     "src/actors/npc/crowds.js",
     "src/actors/npc/indoor-life.js",
@@ -380,6 +414,7 @@
     "src/actors/animation/avatar-gait.js",
     "src/actors/npc/campus-couples.js",
     "src/actors/npc/named-actors.js",
+    "src/actors/wardrobe/stature.js",
     "src/world/map/layout.js"
   ],
   "src/gameplay/missions/events.js": [
@@ -429,8 +464,10 @@
   "src/gameplay/missions/props.js": [],
   "src/gameplay/missions/race.js": [
     "src/gameplay/missions/tracks.json",
+    "src/narrative/characters/named-profiles.js",
     "src/narrative/events/taunts.js",
     "src/physics/movement/motion.js",
+    "src/vehicles/car/car-driver.js",
     "src/vehicles/traffic/traffic.js",
     "src/world/map/layout.js"
   ],
@@ -463,6 +500,7 @@
   ],
   "src/gameplay/shopping/commerce-rooms.js": [
     "src/actors/npc/named-actors.js",
+    "src/actors/wardrobe/stature.js",
     "src/gameplay/shopping/commerce-catalog.js",
     "src/shared/utils/draw.js"
   ],
@@ -528,7 +566,9 @@
   ],
   "src/gameplay/sports/court/court-player.js": [
     "src/actors/player/people.js",
+    "src/actors/rig/arm-hold.js",
     "src/actors/rig/arm-reach.js",
+    "src/actors/rig/racket-grip.js",
     "src/actors/wardrobe/character-look.js"
   ],
   "src/gameplay/sports/court/racket-match.js": [
@@ -780,6 +820,11 @@
   "src/vehicles/car/campus-tank.js": [
     "src/actors/avatar/avatar-mesh.js"
   ],
+  "src/vehicles/car/car-driver.js": [
+    "src/actors/animation/npc-motion.js",
+    "src/actors/rig/avatar-contacts.js",
+    "src/vehicles/car/player-car.js"
+  ],
   "src/vehicles/car/player-car.js": [
     "src/actors/avatar/avatar-mesh.js",
     "src/actors/avatar/avatar-student.js",
@@ -810,6 +855,7 @@
     "src/actors/npc/social-riders.js",
     "src/physics/impact/npc-flight.js",
     "src/vehicles/bicycle/cycling.js",
+    "src/vehicles/scooter/board-scooter.js",
     "src/world/map/layout.js"
   ],
   "src/vehicles/traffic/vehicle-transit.js": [

@@ -5,6 +5,7 @@ import {crankAngle,crankRadius,hubHeight,legPose,hipY,hipZ,thigh,shin,wheelRadiu
 import {pathTo,ground,canStep} from '../../world/map/layout.js'
 import {npcStudent} from '../../actors/animation/npc-motion.js'
 import {scooterHands} from '../../actors/npc/social-riders.js'
+import {ridingHelmet} from '../scooter/board-scooter.js'
 import {npcFlight} from '../../physics/impact/npc-flight.js'
 
 // Map road, first/last centreline point, clearances from junctions, initial lap fraction.
@@ -57,9 +58,10 @@ function wheel({line,add},motor,r){
   }
 }
 
-// One rider on a scooter or a bicycle. Races borrow the same model.
-export function rider(scene,i){
-  const {mode:kind,color:coat}=roadVehicles[i],motor=kind==='scooter',shirt=shirts[(i>>1)%shirts.length]
+// One rider on a scooter or a bicycle. Races borrow the same model for a
+// student with a name and a face.
+export function rider(scene,i,person){
+  const {mode:kind,color:coat}=roadVehicles[i],motor=kind==='scooter',shirt=person?.tint??shirts[(i>>1)%shirts.length]
   const root=joint(scene,'Traffic_'+kind+'_'+i),frame=joint(root,'Lean')
   root.visible=false
   const r=motor?.22:wheelRadius,hip=motor?.87:hipY,z=motor?.23:hipZ
@@ -146,8 +148,9 @@ export function rider(scene,i){
   const actor={id:i,style:i,look:0,carry:-1,riding:true,motor,speed:0,
     appearance:{female:!!(i%2),hair:i>>1,layer:motor?3:4,lower:1,bag:0x244357,
       skin:[0xf2cdb5,0xe4b799,0xf8dbca][i%3],face:i,age:20+i%4,build:1,accessories:motor?['helmet']:[]}}
+  if(person)Object.assign(actor.appearance,person.appearance,{lower:1,bag:null,accessories:person.appearance.accessories.filter(a=>a!=='badge'&&!(motor&&a==='cap')).concat(motor?['helmet']:[])})
   function pose(distance,t,range){
-    if(range<19&&!riderSkin){riderSkin=npcStudent();if(riderSkin)frame.add(riderSkin.root)}
+    if(range<19&&!riderSkin){riderSkin=npcStudent();if(riderSkin){frame.add(riderSkin.root);if(motor)ridingHelmet(riderSkin.root.getObjectByName('Skull')).castShadow=true}}
     if(riderSkin){
       riderSkin.root.visible=range<(riderSkin.root.visible?21:19)
       far.visible=!riderSkin.root.visible

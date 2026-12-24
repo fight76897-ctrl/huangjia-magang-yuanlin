@@ -5,7 +5,9 @@ import {solveLeg} from '../bicycle/cycling.js'
 import {speeds} from '../../physics/movement/motion.js'
 
 const {lerp,clamp}=T.MathUtils,{sin,cos,PI}=Math
-const sides=[-1,1],radius=.296,axle=1.045,track=.704,driver=-.344
+const sides=[-1,1],radius=.296,axle=1.045,track=.704
+// Where the driver sits and holds the wheel. Other drivers use the same seat.
+export const driver=-.344,gripRadius=.173
 const jade=0x25b8a0,deep=0x11766e,mint=0x70e3c2,cream=0xfff6dc,gold=0xffb234
 const ink=0x172934,trim=0x354653,rubber=0x222630,alloy=0xc2d4da,red=0xff3027
 const paint=new T.MeshPhongMaterial({vertexColors:true,specular:0x525963,shininess:32})
@@ -303,7 +305,6 @@ function cabin({block,line,add}){
   }
 }
 
-const gripRadius=.173
 function steering({add,block,line}){
   add(rubber,new T.TorusGeometry(gripRadius,.017,10,56))
   block(gold,0,gripRadius,0,.019,.036,.036,.009)

@@ -217,18 +217,18 @@ for(const person of profiles)if(sayings[person.id])person.lines.unshift(...sayin
 // Everybody who has a name also has clothes of their own: top, trousers or
 // skirt, shoes and hair colour. Nobody else on campus wears the same set.
 const wear={
-  'lin-zhixia':{layer:7,lower:3,tint:0xb1bfab,pants:0x6b5b4e,shoe:2},'chen-yuhang':{layer:4,lower:2,tint:0xc43d35,pants:0x1c2333,shoe:3},
-  'zhou-yuan':{layer:7,lower:1,tint:0x4a5d7a,pants:0xc9b795,shoe:2},'su-qing':{layer:6,lower:1,tint:0x87bdbb,pants:0xefe9df,shoe:0},
-  'liang-jiawen':{layer:8,lower:0,tint:0x5b7a9d,pants:0x3b3a38,shoe:1},'he-yutong':{layer:3,lower:3,tint:0xdeafa1,pants:0x8b6f5c,shoe:1},
-  'huang-zixuan':{layer:4,lower:2,tint:0x248a85,pants:0x10171c,shoe:3},'xu-xinyi':{layer:4,lower:4,tint:0xb6a2ce,pants:0x23232c,shoe:3,hairTint:2},
-  'lu-jingming':{layer:5,lower:1,tint:0xf3f7fc,pants:0x4a5160,shoe:2},'fang-xiaotong':{layer:9,lower:3,tint:0xe6b66c,pants:0xf3ead8,shoe:1,hairTint:2},
-  'prof-chen':{layer:2,lower:1,tint:0x7f9fb7,pants:0x4c4a45,shoe:2},'prof-li':{layer:5,lower:1,tint:0xe8edef,pants:0x2f3b46,shoe:2},
-  'wang':{layer:2,lower:1,tint:0x325577,pants:0x18222e,shoe:2},'fang-auntie':{layer:6,lower:1,tint:0xd88059,pants:0x4a3b38,shoe:0},
-  'lin-clerk':{layer:6,lower:1,tint:0x268276,pants:0x23282c,shoe:0},'jie':{layer:1,lower:0,tint:0x93643c,pants:0x33465c,shoe:0},
-  'prof-bi':{layer:5,lower:1,tint:0xf4f5ee,pants:0x5a4b3c,shoe:2},'tan-sui':{layer:8,lower:0,tint:0xd68b72,pants:0xdfe4ea,shoe:1,hairTint:2},
-  'luo-ziyan':{layer:3,lower:0,tint:0x487e98,pants:0x25282d,shoe:1},'ouyang':{layer:2,lower:3,tint:0xf6f3ec,pants:0x26304a,shoe:2},
-  'xiaoqiu':{layer:3,lower:2,tint:0xf2a03d,pants:0x6a6f52,shoe:1},'laobai':{layer:5,lower:1,tint:0xf7f9fa,pants:0x3c7a80,shoe:0},
-  'xu-duoduo':{layer:3,lower:0,tint:0xe87f9b,pants:0x4b6a8c,shoe:0,hairTint:2},'afei':{layer:4,lower:2,tint:0xc6e63a,pants:0x1b1f24,shoe:3}
+  'lin-zhixia':{layer:7,lower:3,tint:0xb1bfab,pants:0x6b5b4e,shoe:2,design:11,accent:0xfff3dc,pantsDesign:21,pantsAccent:0xc9b39a},'chen-yuhang':{layer:4,lower:2,tint:0xc43d35,pants:0x1c2333,shoe:3,design:13,accent:0x1c2333},
+  'zhou-yuan':{layer:7,lower:1,tint:0x4a5d7a,pants:0xc9b795,shoe:2,design:11,accent:0xe8e2d2},'su-qing':{layer:6,lower:1,tint:0x87bdbb,pants:0xefe9df,shoe:0,design:13,accent:0xfff6e6},
+  'liang-jiawen':{layer:8,lower:0,tint:0x5b7a9d,pants:0x3b3a38,shoe:1,design:0},'he-yutong':{layer:3,lower:3,tint:0xdeafa1,pants:0x8b6f5c,shoe:1,design:6,accent:0x8b6f5c,pantsDesign:21,pantsAccent:0xe3cdb8},
+  'huang-zixuan':{layer:4,lower:2,tint:0x248a85,pants:0x10171c,shoe:3,design:4,accent:0xf0b550},'xu-xinyi':{layer:4,lower:4,tint:0xb6a2ce,pants:0x23232c,shoe:3,hairTint:2,design:12,accent:0xfff3dc},
+  'lu-jingming':{layer:5,lower:1,tint:0xf3f7fc,pants:0x4a5160,shoe:2,design:0},'fang-xiaotong':{layer:9,lower:3,tint:0xe6b66c,pants:0xf3ead8,shoe:1,hairTint:2,design:10,accent:0xb6503c,pantsDesign:0},
+  'prof-chen':{layer:2,lower:1,tint:0x7f9fb7,pants:0x4c4a45,shoe:2,design:9,accent:0x3f5a74},'prof-li':{layer:5,lower:1,tint:0xe8edef,pants:0x2f3b46,shoe:2,design:0},
+  'wang':{layer:2,lower:1,tint:0x325577,pants:0x18222e,shoe:2,design:0},'fang-auntie':{layer:6,lower:1,tint:0xd88059,pants:0x4a3b38,shoe:0,design:10,accent:0xfff1d6},
+  'lin-clerk':{layer:6,lower:1,tint:0x268276,pants:0x23282c,shoe:0,design:0},'jie':{layer:1,lower:0,tint:0x93643c,pants:0x33465c,shoe:0,design:3,accent:0xf0e2c8},
+  'prof-bi':{layer:5,lower:1,tint:0xf4f5ee,pants:0x5a4b3c,shoe:2,design:0},'tan-sui':{layer:8,lower:0,tint:0xd68b72,pants:0xdfe4ea,shoe:1,hairTint:2,design:0},
+  'luo-ziyan':{layer:3,lower:0,tint:0x487e98,pants:0x25282d,shoe:1,design:8,accent:0xfff3dc},'ouyang':{layer:2,lower:3,tint:0xf6f3ec,pants:0x26304a,shoe:2,design:0,pantsDesign:21,pantsAccent:0x8fa4cc},
+  'xiaoqiu':{layer:3,lower:2,tint:0xf2a03d,pants:0x6a6f52,shoe:1,design:7,accent:0x5a3a1c},'laobai':{layer:5,lower:1,tint:0xf7f9fa,pants:0x3c7a80,shoe:0},
+  'xu-duoduo':{layer:3,lower:0,tint:0xe87f9b,pants:0x4b6a8c,shoe:0,hairTint:2,design:3,accent:0xfff3dc},'afei':{layer:4,lower:2,tint:0xc6e63a,pants:0x1b1f24,shoe:3,design:13,accent:0x1b1f24}
 }
 for(const person of profiles)if(wear[person.id]){const {tint,...clothes}=wear[person.id];person.tint=tint;Object.assign(person.appearance,clothes)}
 

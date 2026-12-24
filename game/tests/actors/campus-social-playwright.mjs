@@ -83,7 +83,7 @@ try{
   await check('holding',()=>{
     const hands=S.life.walking.people.map(p=>p.palm.localToWorld(new S.T.Vector3(0,.079,0)))
     const distance=hands[0].distanceTo(hands[1])
-    return {distance,pass:distance<.036&&S.visible(S.life.walking.group)}
+    return {distance,pass:distance>.03&&distance<.046&&S.visible(S.life.walking.group)}
   })
   await page.evaluate(()=>{
     const {x,z,yaw}=S.life.seated.bench

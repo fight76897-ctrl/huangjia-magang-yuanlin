@@ -4,18 +4,21 @@ import {student,gaitPhase} from '../player/people.js'
 import {crankAngle} from '../../vehicles/bicycle/cycling.js'
 import {closetKey as slots} from './hair-styles.js'
 import {gaitSpeeds,speeds} from '../../physics/movement/motion.js'
-import {cuts,fields,layerNames,lowerNames,lowerFor,lowerChoices,shoes,jackets,backNames,colors,hairColors} from './character-look.js'
+import {cuts,fields,layerNames,lowerNames,lowerFor,lowerChoices,shoes,jackets,backNames,colors,designNames,hairColors} from './character-look.js'
 import './character-editor.css'
 
 const labels=['眼镜','手表','耳机','帽子','口罩','校园卡','胸牌','听诊器','医学教材']
-const options={layer:['上衣',layerNames],outer:['外套',jackets],lower:['下装',lowerNames],shoe:['鞋子',shoes],bag:['背包',backNames]}
+const options={layer:['上衣',layerNames],design:['花色',designNames],outer:['外套',jackets],lower:['下装',lowerNames],shoe:['鞋子',shoes],bag:['背包',backNames]}
 const palettes={hairTint:['发色',hairColors],tint:['上衣颜色',colors],pantsTint:['裤装颜色',colors.slice(5)]}
 export const looks=[
   ['清爽日常上课',{}],['运动场跑步',{layer:4,outer:1,lower:4,bag:4,access:6,shoe:3,tint:0x254942}],
   ['医学生白大褂',{layer:2,outer:4,lower:1,bag:4,access:194,shoe:2}],['图书馆自习',{layer:6,bag:2,access:259,tint:0xaab39b}],
   ['夏季校园',{layer:1,lower:2,shoe:1,bag:3,access:10}],['秋冬休闲',{layer:3,lower:1,access:6,tint:0x635477}],
   ['学院活动服',{layer:4,tint:0x66ae94,bag:1,access:34}],['宿舍休闲服',{layer:1,lower:4,shoe:1,bag:4,access:0,tint:0x97d5ea}],
-  ['正式答辩服',{layer:2,lower:1,shoe:2,bag:4,access:3,tint:0xe7ebf1}],['毕业学士服',{outer:5,layer:2,lower:1,bag:4,access:2,shoe:2}]
+  ['正式答辩服',{layer:2,lower:1,shoe:2,bag:4,access:3,tint:0xe7ebf1}],['毕业学士服',{outer:5,layer:2,lower:1,bag:4,access:2,shoe:2}],
+  ['海边条纹',{layer:1,design:1,tint:0x8fa9c4,lower:2,pantsTint:0xb9a07a,shoe:1,bag:3}],['插肩棒球',{layer:1,design:4,tint:0xe7ebf1,lower:0,shoe:0,bag:4,access:10}],
+  ['格纹衬衫',{layer:2,design:9,tint:0xf3e2b3,lower:0,shoe:2,bag:2}],['提花毛衣',{layer:7,design:11,tint:0x7c2f3b,lower:1,pantsTint:0xb9a07a,shoe:2,bag:4}],
+  ['早八续命卫衣',{layer:3,design:7,tint:0x343d4b,lower:4,shoe:3,bag:0}],['碎花夏日',{layer:2,design:10,tint:0xa9d3c2,lower:1,pantsTint:0xe7ebf1,shoe:1,bag:2}]
 ]
 export function sanitize(input,female){
   const next={...fields}
@@ -65,7 +68,7 @@ export function editAppearance({panel,close,api,state,back}){
       <select id="fit-motion" aria-label="预览动作"><option>站立</option><option>步行</option><option>慢跑</option><option>奔跑</option><option>自行车</option></select></div></div>
     <div class="fitControls"><div class="fitTop">${select('set','套装',[...looks.map(x=>x[0]),'自由搭配'])}${toolbar('shuffle','随机穿搭')}${toolbar('reset','恢复模板')}</div>
     <div class="fitRows">${select('hair','发型',hair)}${Object.entries(options).map(([key,[name,opts]])=>select(key,name,opts)).join('')}</div>
-    ${Object.entries(palettes).map(([id,[label,tones]])=>`<div class="fitColors"><span>${label}</span><div>${tones.map((tone,i)=>`<button title="${id==='hairTint'?['黑色','深棕色','栗棕色'][i]:['米白','晴空蓝','珊瑚红','竹青','暖黄','浅绿','松绿','紫灰','深蓝','砂岩','银灰','炭黑'][colors.indexOf(tone)]}" data-color="${id}" value="${id==='hairTint'?i:tone}" style="background:#${tone.toString(16).padStart(6,'0')}"></button>`).join('')}</div></div>`).join('')}
+    ${Object.entries(palettes).map(([id,[label,tones]])=>`<div class="fitColors"><span>${label}</span><div>${tones.map((tone,i)=>`<button title="${id==='hairTint'?['黑色','深棕色','栗棕色'][i]:['米白','晴空蓝','珊瑚红','竹青','暖黄','浅绿','松绿','紫灰','深蓝','砂岩','银灰','炭黑','雾蓝','豆沙粉','奶油黄','薄荷','酒红','卡其','牛仔蓝'][colors.indexOf(tone)]}" data-color="${id}" value="${id==='hairTint'?i:tone}" style="background:#${tone.toString(16).padStart(6,'0')}"></button>`).join('')}</div></div>`).join('')}
     <div class="fitExtras">${labels.map((name,i)=>`<label><input type="checkbox" value="${i}">${name}</label>`).join('')}<label><input id="fit-helmet" type="checkbox">骑行头盔</label></div>
     <div class="fitSave">${select('slot','我的搭配',['方案一','方案二','方案三'])}${toolbar('store','保存方案')}${toolbar('load','使用方案')}<output id="fit-status"></output></div>
     </div><footer><button id="fit-cancel" class="cmd">取消</button><button id="fit-apply" class="cmd primary">应用穿搭</button></footer></section>`,back)
@@ -76,7 +79,7 @@ export function editAppearance({panel,close,api,state,back}){
   const skull=hero.avatar.model.getObjectByName('Skull'),focus=new T.Vector3(),motion=node('motion')
   let angle=0,zoom=false,start=0,phase=0,last=0
   const checkboxes=section.querySelectorAll('.fitExtras input:not(#fit-helmet)'),buttons=section.querySelectorAll('[data-color]')
-  const refresh=(set=10)=>{
+  const refresh=(set=looks.length)=>{
     Object.assign(face,draft);node('set').value=set
     for(const key of ['hair',...Object.keys(options)])node(key).value=draft[key]
     buttons.forEach(b=>b.setAttribute('aria-pressed',Number(b.value)===draft[b.dataset.color]));checkboxes.forEach(b=>b.checked=!!(draft.access&1<<Number(b.value)))
@@ -86,11 +89,11 @@ export function editAppearance({panel,close,api,state,back}){
   checkboxes.forEach(b=>b.onchange=()=>{draft.access^=1<<Number(b.value);refresh()})
   node('helmet').onchange=()=>{draft.helmet=+node('helmet').checked;refresh()}
   buttons.forEach(b=>b.onclick=()=>{draft[b.dataset.color]=+b.value;refresh()})
-  node('set').onchange=()=>{const i=+node('set').value;if(i===10)return;draft={...fields,...looks[i][1],hair:draft.hair,hairTint:draft.hairTint};refresh(i)}
+  node('set').onchange=()=>{const i=+node('set').value;if(i===looks.length)return;draft={...fields,...looks[i][1],hair:draft.hair,hairTint:draft.hairTint};refresh(i)}
   node('reset').onclick=()=>{draft={...fields};refresh(0)}
   node('shuffle').onclick=()=>{
     const rand=n=>Math.floor(Math.random()*n)
-    draft={...fields,hair:rand(hair.length),hairTint:rand(3),layer:rand(8),lower:lowers[rand(lowers.length)],bag:rand(5),shoe:rand(4),access:rand(8),tint:colors[rand(colors.length)]};refresh()
+    draft={...fields,hair:rand(hair.length),hairTint:rand(3),layer:rand(8),design:rand(designNames.length),lower:lowers[rand(lowers.length)],bag:rand(5),shoe:rand(4),access:rand(8),tint:colors[rand(colors.length)],pantsTint:rand(3)?colors[5+rand(colors.length-5)]:0};refresh()
   }
   node('store').onclick=()=>{
     saved[+node('slot').value]={...draft}

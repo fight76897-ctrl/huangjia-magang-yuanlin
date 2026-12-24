@@ -289,7 +289,7 @@ export function shopKeeper(scene){
   root.name='Shopkeeper';scene.add(root);root.add(model)
   model.scale.set(1.018,.973,1.018)
   const actor={id:'host-auntie',style:35,posePhase:0,look:0,carry:-1,range:0,speed:0,
-    appearance:{female:true,age:50,face:17,hair:2,layer:6,lower:1,bag:null,skin:0xf3cdb6,accessories:['watch','glasses']}}
+    appearance:{female:true,age:50,face:17,hair:2,layer:6,lower:1,design:0,bag:null,skin:0xf3cdb6,accessories:['watch','glasses']}}
   const chest=at('Chest'),head=at('Skull'),face=at('FaceF')
   const arm=at('RArm'),elbow=at('RForearm'),wrist=at('RPalm'),left=at('LForearm')
   const badge=paint(256,96,(c,w,h)=>{
