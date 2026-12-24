@@ -353,7 +353,7 @@ export function createStage(kit,game,config,net,done){
   }
   const py=a=>a.lastY??a.pos.y
 
-  function separate(){
+  function separate(dt){
     const list=S.actors
     for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){
       const a=list[i],b=list[j]
@@ -363,8 +363,13 @@ export function createStage(kit,game,config,net,done){
       const dx=b.pos.x-a.pos.x,dz=b.pos.z-a.pos.z,d=Math.hypot(dx,dz),gap=(G.radius??RADIUS)*2-d
       if(gap<=0)continue
       const nx=d>1e-4?dx/d:1,nz=d>1e-4?dz/d:0,both=mine&&theirs?.5:1
-      if(mine){a.pos.x-=nx*gap*both;a.pos.z-=nz*gap*both}
-      if(theirs){b.pos.x+=nx*gap*both;b.pos.z+=nz*gap*both}
+      // Somebody on another screen is shown where they were a moment ago. Never
+      // walk into them, but only ease away otherwise, or the two screens end up
+      // shoving each other across the floor.
+      const room=(who,other,sign)=>other.local?gap*both
+        :Math.min(gap,Math.max(0,sign*((who.pos.x-who.fromX)*nx+(who.pos.z-who.fromZ)*nz))+1.2*dt)
+      if(mine){const k=room(a,b,1);a.pos.x-=nx*k;a.pos.z-=nz*k}
+      if(theirs){const k=room(b,a,-1);b.pos.x+=nx*k;b.pos.z+=nz*k}
     }
   }
 
@@ -580,11 +585,12 @@ export function createStage(kit,game,config,net,done){
         if(intent.dash!=null)startDash(a,intent.dash)
         if(intent.special)G.special?.(a,intent.special)
       }
+      a.fromX=a.pos.x;a.fromZ=a.pos.z
       simulate(a,intent,dt)
     }
     // Friends watching see my walking speed, not the one from before the round.
     state.speed=S.self.speed
-    separate()
+    separate(dt)
     if(authority&&S.phase==='play'){
       tackles()
       for(const a of S.actors){
