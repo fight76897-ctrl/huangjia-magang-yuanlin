@@ -78,6 +78,7 @@ import {campusRules,secretSequence} from '../gameplay/interaction/campus-rules.j
 import {kitchenGarden} from '../gameplay/interaction/kitchen-garden.js'
 import {missions} from '../gameplay/missions/missions.js'
 import {createMultiplayer} from '../gameplay/multiplayer/multiplayer.js'
+import {createParty} from '../gameplay/party/party.js'
 import {rideKind,isCar} from '../gameplay/multiplayer/seats.js'
 
 const canvas=document.querySelector('#scene'),load=document.querySelector('#load')
@@ -304,6 +305,7 @@ async function boot(){
   function finish(){
     if(!session)return
     session.dispose();session=null;state.pet=null;state.activity=null
+    if('quiet' in restore)state.quiet=restore.quiet
     // A friend whose shift ended during the match has gone home meanwhile.
     if(restore.inviter&&restore.inviter.stop!==null)restore.inviter.root.visible=true
     ui.clearNotice()
@@ -314,6 +316,28 @@ async function boot(){
     hero.root.visible=true;hero.root.rotation.set(0,-heading,0);hero.animate(t,0,0,false,0)
     camera.fov=restore.fov;camera.updateProjectionMatrix();lastHud=-1;invulnerableUntil=t+.7
     state.near=null
+  }
+  // A game with friends takes over the player until it is left.
+  function partyReady(){return !(session||detention||dive||state.fall||rules.wanted)}
+  function partyLaunch(make){
+    if(!partyReady())return null
+    const overlay=document.querySelector('#overlay')
+    if(overlay.open)overlay.close()
+    ui.hudControls.close();lens.close();wheel.close()
+    if(aerial.active)aerial.close()
+    // Leave wherever this is for open ground, to come back to it afterwards.
+    if(state.inside)travel(state.inside.site)
+    else if(state.boat||state.swim)travel(places[4])
+    else if(state.lookout||state.deck)travel(places[0])
+    else{mp?.carpool.getOff(true);getUp();standUp();clearMeal();changeMode('walk',null,true);garage.cancel();state.pose=null}
+    ui.clearNotice();clear();vertical=lift=0
+    restore={pos:pos.clone(),yaw:state.yaw,heading,pitch,camDist,fov:camera.fov,quiet:state.quiet}
+    // Nobody strolls through the middle of a game.
+    state.quiet=true;state.activity='party';state.near=state.arrival=null;state.first=state.sideView=false
+    document.body.classList.add('playing')
+    session=make({state,hero,camera,scene,chime:ui.chime,finish,pitch:()=>pitch,setPitch:v=>{pitch=v},
+      account:ui.commerce.account,notice:ui.notice})
+    return session
   }
   function atVenue(activity,p){
     if(activity.open)return !state.inside&&!state.deck&&state.mode==='walk'
@@ -654,8 +678,8 @@ async function boot(){
   const shadows=characterShadows({renderer,scene,state,hero,floorAt})
   for(const person of named.people)shadows.register(person)
   const aerial=overview({state,renderer,scene,camera,hero,world,clear,travel,sites,launch:lens.launch})
-  let mp
-  const ui=interfaceFor(trees,state,{clear,jump,travel,pose,photo:lens.open,overview:()=>aerial.open(),resize,enter,leave,sail,hangWish,crossGallery,changeMode,gender,hair,dress,look,applyLook,start,rest,climb,eat,sit,wear,rooftop,rooftops,freePlay,openStop,cats:cats.cats,multiplayer:()=>mp?.open(),
+  let mp,party
+  const ui=interfaceFor(trees,state,{clear,jump,travel,pose,photo:lens.open,overview:()=>aerial.open(),resize,enter,leave,sail,hangWish,crossGallery,changeMode,gender,hair,dress,look,applyLook,start,rest,climb,eat,sit,wear,rooftop,rooftops,freePlay,openStop,cats:cats.cats,multiplayer:()=>mp?.open(),party:()=>party?.open(),
     dinnerBlocked:()=>!!(named.companion||lens.active||rules.wanted||session||detention||dive),
     goDinner({site,room,floor,x,z}){
       enter(sites[site],room,floor);pos.set(x,0,z);state.yaw=heading=Math.PI/2;lastHud=-1
@@ -724,6 +748,9 @@ async function boot(){
     }
   }
   mp=createMultiplayer({scene,world,hero,state,look,ui,bridge,getLift:()=>lift})
+  party=createParty({mp,notice:ui.notice,chime:ui.chime,launch:partyLaunch,finish,ready:partyReady,
+    look:()=>({...look(),female:!!memory.get('female')}),name:()=>mp.room.name})
+  mp.session.party=()=>{ui.close();party.open()}
   // Moves the player and whatever he rides, without the reset of a map journey.
   function place(x,z,yaw){
     clear();pos.set(x,ground(x,z),z);state.yaw=heading=yaw;pitch=Math.min(pitch,.2)
@@ -770,6 +797,8 @@ async function boot(){
     }
     if(state.wheelOpen||state.aerial)return
     if(session){
+      // Party games read their own keys.
+      if(session.own){if(e.code==='Escape'){e.preventDefault();if(!e.repeat)finish()}return}
       if(e.code==='Escape'||e.code==='KeyE'||e.code==='Space'){
         e.preventDefault();if(!e.repeat){if(e.code==='Escape')finish();else session.press()}
       }
@@ -1317,7 +1346,8 @@ async function boot(){
   }
   let sampleTime=0,frames=0,headroom=0,lookoutTime=0,windAt=0
   function adaptQuality(elapsed){
-    if(!state.autoQuality||state.activity||lens.active||aerial.active||state.wheelOpen){sampleTime=frames=headroom=0;return}
+    // Party games in the open world are worth adapting to as well.
+    if(!state.autoQuality||state.activity&&!(session?.own&&!session.scene)||lens.active||aerial.active||state.wheelOpen){sampleTime=frames=headroom=0;return}
     sampleTime+=elapsed;frames++
     if(sampleTime<2.2)return
     const rate=frames/sampleTime,level=state.quality,target=small?30:60
@@ -1387,6 +1417,8 @@ async function boot(){
     if(session){
       session.update(t,dt)
       if(!session)return
+      // Friends keep seeing this player, whatever is being played.
+      mp.update(t,dt,state);mp.after(t,dt,state)
       if(session.scene){renderer.render(session.scene,camera);return}
       if(!state.inside){
         sky(t,pos,dusk,state,heading);crowd.update(t,state,null,dt);cats.update(t,state);session.afterCats?.(dt);swans.update(t,state);herd.update(t,state)

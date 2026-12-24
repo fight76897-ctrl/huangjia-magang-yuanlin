@@ -2,7 +2,7 @@ import { createElement,Layers,MapPin,Map as MapIcon,VolumeX,Volume2,Sun,Sunset,C
   Sprout,KeyRound,ShieldAlert,PartyPopper,Waves,
   Moon,Building2,DoorOpen,LogOut,CloudSun,Cloud,CloudRain,CloudFog,MessageCircle,Heart,Ship,ScanEye,EyeOff,
   ArrowUpFromLine,Footprints,X,Check,ChevronLeft,ChevronRight,Flag,Download,Navigation,
-  LocateFixed,Play,RotateCcw,Images,Expand,Shrink,Image as ImageIcon,Ruler,Undo2,Trash2,NotebookPen,FolderOpen,ExternalLink } from 'lucide'
+  LocateFixed,Play,RotateCcw,Images,Expand,Shrink,Image as ImageIcon,Ruler,Undo2,Trash2,NotebookPen,FolderOpen,ExternalLink,Gamepad2} from 'lucide'
 import { places,fieldViews,fieldView,danceRoom,teachingFloor,photo } from '../../world/map/places.js'
 import {Scooter,CarFront,Route,GraduationCap,Zap,PersonStanding,CircleStop,SlidersHorizontal,Timer,Orbit} from 'lucide'
 import {openClassroom} from '../../gameplay/study/classroom.js'
@@ -37,7 +37,7 @@ import {autumnWings,springWings,chunfengSites,wishPoint,stairApproach} from '../
 
 const icons={Utensils,Lightbulb,LockKeyhole,Layers,MapPin,Map:MapIcon,VolumeX,Volume2,Sun,Sunset,Camera,Pause,Bike,BookOpen,ArrowUpFromLine,Footprints,MapPinned,Tags,Plus,Minus,Search,
   Moon,Building2,DoorOpen,LogOut,CloudSun,Cloud,CloudRain,CloudFog,MessageCircle,Heart,Ship,ScanEye,EyeOff,
-  X,Check,ChevronLeft,ChevronRight,Flag,Download,Navigation,LocateFixed,Play,RotateCcw,Images,Expand,Shrink,ImageIcon,Ruler,Undo2,Trash2,NotebookPen,FolderOpen,ExternalLink}
+  X,Check,ChevronLeft,ChevronRight,Flag,Download,Navigation,LocateFixed,Play,RotateCcw,Images,Expand,Shrink,ImageIcon,Ruler,Undo2,Trash2,NotebookPen,FolderOpen,ExternalLink,Gamepad2}
 const $=s=>document.querySelector(s)
 const gardenName=fieldViews.garden[0]
 Object.assign(icons,{Soup,HandHelping,PackageOpen,Gift,Trophy,Droplets,Radar,Users,Scooter,CarFront,Route,GraduationCap,Zap,PersonStanding,CircleStop,SlidersHorizontal,Timer,Orbit,Sprout,KeyRound,ShieldAlert,PartyPopper,Waves})
@@ -592,7 +592,7 @@ export function interfaceFor(trees,state,api){
       $('#env-quiet').parentElement.insertAdjacentHTML('afterend','<label class="envSwitch">图书馆夜间闭馆<input type="checkbox" id="curfew" role="switch"></label>')
       $('#curfew').checked=!!state.curfew;$('#curfew').onchange=e=>state.curfew=e.target.checked
     },
-    map:campus,journal,pause,snap:api.photo,jump:api.jump,pose:api.pose,multiplayer:api.multiplayer,
+    map:campus,journal,pause,snap:api.photo,jump:api.jump,pose:api.pose,multiplayer:api.multiplayer,party:api.party,
     sound(){audio.toggle(!audio.enabled);soundLabel()},
     time(){
       state.syncClock=false

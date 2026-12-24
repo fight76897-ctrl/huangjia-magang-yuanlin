@@ -1,6 +1,6 @@
 // What the apps on the player's phone show. The rules live in gameplay/missions.
 import {MessageCircle,Soup,Trophy,CalendarDays,ShoppingBag,Wallet,BookMarked,Map as MapIcon,NotebookPen,Camera,Backpack,CloudSun,PackageOpen,Droplets,Gift,CloudRain,Radar,
-  PartyPopper,ShieldCheck,MousePointerClick,Megaphone,Package,Rabbit,Gauge,Rainbow,Zap,Droplet,Sparkles,HatGlasses,Bike,Scooter,CarFront,Bell,Shirt,Play,Compass,Lightbulb,Footprints,Flashlight,Bird,Bone,Coffee,WandSparkles,Sofa} from 'lucide'
+  Gamepad2,PartyPopper,ShieldCheck,MousePointerClick,Megaphone,Package,Rabbit,Gauge,Rainbow,Zap,Droplet,Sparkles,HatGlasses,Bike,Scooter,CarFront,Bell,Shirt,Play,Compass,Lightbulb,Footprints,Flashlight,Bird,Bone,Coffee,WandSparkles,Sofa} from 'lucide'
 import {el,glyph} from './phone.js'
 import {manual} from './manual.js'
 import {props,groups,wraps,wrapPrice} from '../../gameplay/missions/props.js'
@@ -199,6 +199,7 @@ export function phoneApps(kit){
     launch('bag','背包',Backpack,['#4f8f6b','#2a5f45'],()=>ui.shortcut('bag')),
     launch('weather','天气设置',CloudSun,['#6fb4e0','#3a7cb5'],()=>ui.shortcut('weather')),
     launch('look','换装',Shirt,['#e07f9f','#ad4a72'],()=>ui.shortcut('college')),
+    launch('party','派对游戏',Gamepad2,['#8e6ad8','#4b2f94'],()=>ui.shortcut('party')),
     launch('play','自由活动',Play,['#58a05f','#2f6d3d'],()=>ui.activities()),
     {id:'rush',name:'抢课',icon:MousePointerClick,colors:['#2f7fd0','#1c4c8c'],render:rush,hidden:true}
   ]

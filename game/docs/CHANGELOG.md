@@ -1,5 +1,13 @@
 # 更新记录
 
+## v1.11
+
+- 联机看得到朋友的交通工具：小电驴可载 1 人，汽车和坦克可坐 4 人。车型可换，钱包里的钱可以买两座跑车。
+- 任务箭头改为朝目标方向流动，航拍指北针指向正北。
+- 新增「派对游戏」，从右上角快捷菜单、手机或联机房间打开。房主发邀请，朋友点「加入」一起玩，空位由电脑玩家补上，单人也能玩；朋友中途退出由电脑接手。
+- 九款开放世界小游戏（中等难度）：一二三木头人、传炸弹、变身躲猫猫、车球大战、六角地板、旋转横杆、抢椅子、落水大乱斗、水枪大战（个人混战、1 对 1、2 对 2）。乱斗类可以互相出拳推搡。
+- 四款牌桌：UNO、斗地主、猜拳、五子棋。每人只看得到自己的手牌。
+
 ## v1.10
 
 [宣传片（v1.10）](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/MGCollege-v1.10-Trailer.mp4) · [下载单文件游戏](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/MGCollege.html) · [下载 ZIP](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/MGCollege.zip) · [操作指南](guides/PLAY.txt)

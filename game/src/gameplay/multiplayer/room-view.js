@@ -1,6 +1,6 @@
 // The room controls, drawn into any container: the overlay panel and the phone's
 // app show the same thing.
-import {createElement,Users,Check,LogOut} from 'lucide'
+import {createElement,Users,Check,LogOut,Gamepad2} from 'lucide'
 
 export const escapeHtml=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 
@@ -14,7 +14,7 @@ async function copyText(text){
   el.remove()
   return ok
 }
-const icons={Users,Check,LogOut}
+const icons={Users,Check,LogOut,Gamepad2}
 
 export function createRoomView({room,session,notice}){
   const views=new Set()
@@ -50,7 +50,8 @@ export function createRoomView({room,session,notice}){
         content=`<div class="mp-room-code"><b>${escapeHtml(room.roomCode)}</b><button id="mpCopyCode" class="cmd">复制房号</button></div>
           <div class="mp-status">${escapeHtml(room.status)}</div>
           ${room.role==='host'?`<label class="mp-switch"><span>由房主同步时间与天气</span><input id="mpSyncWorld" type="checkbox" role="switch" ${room.syncWorld?'checked':''}></label>`:''}
-          <ul class="mp-peers">${peersHtml}</ul>${chat}
+          <ul class="mp-peers">${peersHtml}</ul>
+          <div class="mp-row">${cmd('mpParty','Gamepad2','派对游戏：邀请好友一起玩',true)}</div>${chat}
           <div class="mp-row">${cmd('mpLeave','LogOut','离开房间')}</div>`
       }
     }else{
@@ -61,7 +62,7 @@ export function createRoomView({room,session,notice}){
         <label class="mp-field">粘贴对方口令（邀请口令或应答口令）<textarea id="mpPasteIn" placeholder="粘贴 MGC1:... 或 MGC0:..."></textarea></label>
         <div class="mp-row">${cmd('mpAcceptInvite','Check','朋友：生成应答口令')}${cmd('mpAcceptAnswer','Check','房主：确认连接')}</div>
         ${answerCode?`<label class="mp-field">应答口令（发回房主）<textarea readonly id="mpAnswerOut">${escapeHtml(answerCode)}</textarea></label><div class="mp-row">${cmd('mpCopyAnswer','Check','复制应答')}</div>`:''}
-        ${connected?`<ul class="mp-peers">${peersHtml}</ul>${chat}<div class="mp-row">${cmd('mpLeave','LogOut','断开连接')}</div>`:''}
+        ${connected?`<ul class="mp-peers">${peersHtml}</ul><div class="mp-row">${cmd('mpParty','Gamepad2','派对游戏：邀请好友一起玩',true)}</div>${chat}<div class="mp-row">${cmd('mpLeave','LogOut','断开连接')}</div>`:''}
         <p class="mp-note">用微信或 QQ 互贴一次口令就能连上。</p>`
     }
     box.innerHTML=`<div class="mp-view">${tabs}${content}</div>`
@@ -87,6 +88,7 @@ export function createRoomView({room,session,notice}){
     const myName=()=>session.rename(nameEl?.value||room.name)
     safe('#mpCreate',async()=>{await room.createRoom(myName());session.joined();refresh()})
     safe('#mpJoin',async()=>{await room.joinRoom(q('#mpCode')?.value||'',myName());session.joined();refresh()})
+    safe('#mpParty',()=>session.party?.())
     safe('#mpCopyCode',async()=>{if(await copyText(room.roomCode))notice(`已复制房号：${room.roomCode}`)})
     safe('#mpLeave',()=>{session.leave();inviteCode='';answerCode='';refresh()})
     const syncEl=q('#mpSyncWorld')

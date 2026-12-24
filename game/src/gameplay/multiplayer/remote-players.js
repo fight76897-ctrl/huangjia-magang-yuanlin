@@ -48,7 +48,7 @@ const drop=sprite=>{if(!sprite)return;sprite.removeFromParent();sprite.material.
 
 export function createRemotePlayers({scene,world,effects={}}){
   const group=new T.Group();group.name='MultiplayerPlayers';scene.add(group)
-  const actors=new Map()
+  const actors=new Map(),hidden=new Set()
   const goal=new T.Vector3(),seat={pos:new T.Vector3(),ry:0,stand:false},muzzle=new T.Vector3(),aim=new T.Vector3()
 
   function ensure(id,name){
@@ -323,7 +323,7 @@ export function createRemotePlayers({scene,world,effects={}}){
     const now=performance.now()
     for(const a of actors.values()){
       if(!!a.info.pa!==seated)continue
-      if(!a.ready||a.inside!==env.roomKey||env.eye&&a.target.distanceToSquared(env.eye)>240*240){hide(a);continue}
+      if(!a.ready||hidden.has(a.id)||a.inside!==env.roomKey||env.eye&&a.target.distanceToSquared(env.eye)>240*240){hide(a);continue}
       if(seated)carry(a,t,dt,env,now)
       else{
         a.root.userData.stow=a.mode==='scooter'&&env.pillion(a.id)
@@ -347,6 +347,12 @@ export function createRemotePlayers({scene,world,effects={}}){
     return {root:a.root,kind,sx:body?num(ve?.[4],1.66)/1.66:1,sy:body?Math.max(.973,num(ve?.[5],1.63)/1.63):1,sz:body?num(ve?.[6],3.36)/3.36:1}
   }
 
-  return {group,applySnapshot,showChat,setName,remove,clear,update,seatAll,punch,fall,vehicleOf,
+  // Friends who are drawn by a party game instead of walking about here.
+  function setHidden(ids){
+    hidden.clear()
+    for(const id of ids){hidden.add(id);const a=actors.get(id);if(a)hide(a)}
+  }
+
+  return {group,applySnapshot,showChat,setName,remove,clear,update,seatAll,punch,fall,vehicleOf,setHidden,
     get(id){return actors.get(id)},list:()=>[...actors.values()],get count(){return actors.size}}
 }

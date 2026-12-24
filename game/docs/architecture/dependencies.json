@@ -321,6 +321,7 @@
     "src/gameplay/missions/missions.js",
     "src/gameplay/multiplayer/multiplayer.js",
     "src/gameplay/multiplayer/seats.js",
+    "src/gameplay/party/party.js",
     "src/gameplay/photography/photography.js",
     "src/gameplay/photography/poses.css",
     "src/gameplay/photography/poses.js",
@@ -532,6 +533,95 @@
   ],
   "src/gameplay/multiplayer/webrtc-room.js": [
     "src/gameplay/multiplayer/mqtt-ws.js"
+  ],
+  "src/gameplay/party/arena.js": [],
+  "src/gameplay/party/games/bomb-tag.js": [
+    "src/gameplay/party/arena.js",
+    "src/gameplay/party/stage.js"
+  ],
+  "src/gameplay/party/games/brawl.js": [
+    "src/gameplay/party/games/raft.js",
+    "src/gameplay/party/stage.js",
+    "src/world/map/layout.js"
+  ],
+  "src/gameplay/party/games/car-ball.js": [
+    "src/gameplay/party/stage.js",
+    "src/world/map/layout.js"
+  ],
+  "src/gameplay/party/games/chairs.js": [
+    "src/gameplay/party/arena.js",
+    "src/gameplay/party/stage.js"
+  ],
+  "src/gameplay/party/games/hex.js": [
+    "src/gameplay/party/stage.js",
+    "src/world/map/layout.js"
+  ],
+  "src/gameplay/party/games/index.js": [
+    "src/gameplay/party/games/bomb-tag.js",
+    "src/gameplay/party/games/brawl.js",
+    "src/gameplay/party/games/car-ball.js",
+    "src/gameplay/party/games/chairs.js",
+    "src/gameplay/party/games/hex.js",
+    "src/gameplay/party/games/prop-hunt.js",
+    "src/gameplay/party/games/red-light.js",
+    "src/gameplay/party/games/spinner.js",
+    "src/gameplay/party/games/water-gun.js",
+    "src/gameplay/party/tables/gomoku.js",
+    "src/gameplay/party/tables/landlord.js",
+    "src/gameplay/party/tables/rps.js",
+    "src/gameplay/party/tables/uno.js"
+  ],
+  "src/gameplay/party/games/prop-hunt.js": [
+    "src/gameplay/party/arena.js",
+    "src/gameplay/party/stage.js"
+  ],
+  "src/gameplay/party/games/raft.js": [
+    "src/gameplay/party/arena.js",
+    "src/world/map/layout.js"
+  ],
+  "src/gameplay/party/games/red-light.js": [
+    "src/gameplay/party/stage.js",
+    "src/world/map/layout.js"
+  ],
+  "src/gameplay/party/games/spinner.js": [
+    "src/gameplay/party/games/raft.js",
+    "src/gameplay/party/stage.js",
+    "src/world/map/layout.js"
+  ],
+  "src/gameplay/party/games/water-gun.js": [
+    "src/actors/animation/upper-body.js",
+    "src/actors/avatar/avatar-mesh.js",
+    "src/gameplay/missions/water-fight.js",
+    "src/gameplay/party/arena.js",
+    "src/gameplay/party/stage.js"
+  ],
+  "src/gameplay/party/party.css": [],
+  "src/gameplay/party/party.js": [
+    "src/gameplay/party/games/index.js",
+    "src/gameplay/party/party.css",
+    "src/gameplay/party/stage.js",
+    "src/gameplay/party/table.js"
+  ],
+  "src/gameplay/party/stage.js": [
+    "src/actors/animation/upper-body.js",
+    "src/actors/player/people.js",
+    "src/actors/wardrobe/character-editor.js",
+    "src/gameplay/multiplayer/remote-players.js",
+    "src/gameplay/party/arena.js",
+    "src/gameplay/party/party.css",
+    "src/gameplay/sports/court/court-pad.js"
+  ],
+  "src/gameplay/party/table.css": [],
+  "src/gameplay/party/table.js": [
+    "src/gameplay/party/table.css"
+  ],
+  "src/gameplay/party/tables/gomoku.js": [],
+  "src/gameplay/party/tables/landlord.js": [
+    "src/gameplay/party/arena.js"
+  ],
+  "src/gameplay/party/tables/rps.js": [],
+  "src/gameplay/party/tables/uno.js": [
+    "src/gameplay/party/arena.js"
   ],
   "src/gameplay/photography/album.js": [],
   "src/gameplay/photography/photography.css": [],
