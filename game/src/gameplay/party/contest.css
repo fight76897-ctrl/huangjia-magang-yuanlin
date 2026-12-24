@@ -41,3 +41,6 @@ body.contest-over #danceGame .dance-result{visibility:hidden}
   #contestHud s{display:none}
 }
 @media(max-height:500px){#contestHud{top:72px}#contestHud li{font-size:11.5px;padding:1px 4px}}
+/* A road race keeps its board clear of the mission card on the left. */
+#contestHud.race{left:auto;right:max(12px,env(safe-area-inset-right));top:130px}
+@media(max-width:600px){#contestHud.race{top:150px}}

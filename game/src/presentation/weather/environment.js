@@ -18,6 +18,8 @@ export function initEnvironment(state,small=false){
   let prefs
   try{prefs=JSON.parse(localStorage.getItem(prefsKey))}catch{}
   if(!validQuality(state.quality))state.quality=validQuality(prefs?.quality)?prefs.quality:small?1:2
+  // What the player asked for. Automatic adjustment moves below it, never above.
+  state.chosenQuality=state.quality
   if(!Number.isInteger(state.season)||!seasons[state.season])state.season=1
   if(!Number.isFinite(state.hour)||state.hour<0||state.hour>=24)state.hour=10.5
   if(!rates.includes(state.timeScale))state.timeScale=1
@@ -34,8 +36,8 @@ export function initEnvironment(state,small=false){
   state.volumes=volumes
   return state
 }
-function save({quality,volumes,crowdDensity}){
-  try{localStorage.setItem(prefsKey,JSON.stringify({quality,volumes,crowdDensity}))}catch{}
+function save({quality,chosenQuality,volumes,crowdDensity}){
+  try{localStorage.setItem(prefsKey,JSON.stringify({quality:chosenQuality??quality,volumes,crowdDensity}))}catch{}
 }
 export function advanceTime(state,dt){
   if(state.syncClock){
@@ -113,7 +115,7 @@ export function environmentPanel({state,panel,cmd,close,audio,onChange}){
   }
   const moment=choices('envMoment',i=>{state.hour=moments[i][1];changed('hour')})
   const rate=choices('envRate',i=>{state.timeScale=rates[i];changed('timeScale')})
-  const quality=choices('envQuality',i=>{state.quality=i;changed('quality')})
+  const quality=choices('envQuality',i=>{state.quality=state.chosenQuality=i;changed('quality')})
   const weather=choices('sky',i=>{setWeather(state,i);changed('weather');close()},weatherIcons)
   const quiet=get('env-quiet'),sound=get('env-sound'),sync=get('env-syncClock')
   const season=get('env-season')
@@ -190,7 +192,7 @@ function direction(pos,source,yaw){
 }
 export function soundscape(state={},createScore){
   let score,track=null
-  let ctx,master,buffer,wind,rain,motor,harmonic,echo,waterBed,passing,enabled=false
+  let ctx,master,buffer,wind,rain,motor,harmonic,echo,waterBed,passing,skid,enabled=false
   let lastStep=-1,lastMode='',nextNature=0,nextCampus=0,nextNote=0,note=0,thunder=-1
   let nextDrip=0,nextCat=0,nextBike=0,nextRustle=0,shoreDistance=Infinity,lastBell=-1
   const bank={x:0,z:0},grove={x:0,z:0}
@@ -431,6 +433,19 @@ export function soundscape(state={},createScore){
       voice.level.setTargetAtTime(0,now+.22,.065)
     }
   }
+  // Tyres on the edge of grip, fed every frame of a slide and fading on its own.
+  function squeal(amount){
+    if(!enabled||!ctx)return
+    if(!skid){
+      const level=gain(buses.motor),{src,filter}=noise(level,1850,true)
+      filter.Q.value=8;src.start();skid={level:level.gain,frequency:filter.frequency}
+    }
+    const now=ctx.currentTime
+    skid.level.cancelScheduledValues(now)
+    skid.level.setTargetAtTime(Math.min(1,amount)*.22,now,.04)
+    skid.level.setTargetAtTime(0,now+.14,.06)
+    skid.frequency.setTargetAtTime(1600+amount*550,now,.1)
+  }
   let lastMix=-1,lastInside,lastWeather
   function step(t,speed=state.speed??0,bike=false){
     if(!enabled||document.hidden)return
@@ -472,5 +487,5 @@ export function soundscape(state={},createScore){
     if(enabled)score?.select(state.volumes?.music===0?null:track)
   }
   function cue(id){if(enabled&&!document.hidden&&state.volumes?.effects!==0)score?.cue(id)}
-  return {toggle,chime,step,event,refresh,dispose,select,cue,get enabled(){return enabled}}
+  return {toggle,chime,step,event,squeal,refresh,dispose,select,cue,get enabled(){return enabled}}
 }

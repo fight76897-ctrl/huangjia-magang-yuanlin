@@ -74,12 +74,16 @@ import {nightEntries,windowSession,closedLibrary} from '../gameplay/interaction/
 import {patrol,posts,postView} from '../actors/npc/patrol.js'
 import {createPursuit} from '../actors/npc/pursuit.js'
 import {createInteractions} from '../gameplay/social/interactions.js'
+import {createChat} from '../gameplay/social/chat.js'
 import {createWeapons} from '../gameplay/weapons/weapons.js'
 import {detentionScene} from '../presentation/camera/detention-scene.js'
 import {campusRules,secretSequence} from '../gameplay/interaction/campus-rules.js'
 import {kitchenGarden} from '../gameplay/interaction/kitchen-garden.js'
 import {missions} from '../gameplay/missions/missions.js'
+import {races} from '../gameplay/missions/race.js'
 import {createMultiplayer} from '../gameplay/multiplayer/multiplayer.js'
+import {createVoice} from '../gameplay/multiplayer/voice.js'
+import {DEFAULT_ICE} from '../gameplay/multiplayer/webrtc-room.js'
 import {createParty} from '../gameplay/party/party.js'
 import {rideKind,isCar} from '../gameplay/multiplayer/seats.js'
 
@@ -428,6 +432,23 @@ async function boot(){
     start(sport,venue(sport),versus)
     return session
   }
+  // A road race starts on foot in the open, wherever the player was.
+  function raceLaunch(game,config,net,done){
+    if(!partyReady())return null
+    if(quests.current){ui.notice(`先完成或放弃“${quests.current.title}”，再开始赛车。`);return null}
+    social.cancel()
+    const overlay=document.querySelector('#overlay')
+    if(overlay.open)overlay.close()
+    ui.hudControls.close();lens.close();wheel.close()
+    if(aerial.active)aerial.close()
+    mp?.carpool.getOff(true)
+    if(state.inside)travel(state.inside.site)
+    else if(state.boat||state.swim)travel(places[4])
+    else if(state.lookout||state.deck)travel(places[0])
+    getUp();standUp();clearMeal();changeMode('walk',null,true);garage.cancel();state.pose=null;clear();vertical=lift=0
+    if(!config){quests.race.begin(races.find(r=>r.id===game.race));return null}
+    return quests.friendRace(game.race,config,net,done)
+  }
   function freePlay(kind){
     if(kind==='exercise')travel(exercisePoint)
     else if(['basket','gym','badminton'].includes(kind))enter(sites[7],{basket:'主球场',gym:'健身房',badminton:'羽毛球室'}[kind])
@@ -713,7 +734,7 @@ async function boot(){
   const shadows=characterShadows({renderer,scene,state,hero,floorAt})
   for(const person of named.people)shadows.register(person)
   const aerial=overview({state,renderer,scene,camera,hero,world,clear,travel,sites,launch:lens.launch})
-  let mp,party,social,weapons
+  let mp,party,social,weapons,chat
   const ui=interfaceFor(trees,state,{clear,jump,travel,pose,photo:lens.open,overview:()=>aerial.open(),resize,enter,leave,sail,hangWish,crossGallery,changeMode,gender,hair,dress,look,applyLook,start,rest,climb,eat,sit,wear,rooftop,rooftops,freePlay,openStop,cats:cats.cats,multiplayer:()=>mp?.open(),party:()=>party?.open(),
     dinnerBlocked:()=>!!(named.companion||lens.active||rules.wanted||session||detention||dive),
     goDinner({site,room,floor,x,z}){
@@ -737,6 +758,8 @@ async function boot(){
         if(drive.braking)out.br=true
         if(drive.reverse)out.rv=true
         if(state.headlights!=null)out.lt=state.headlights
+        if(state.drift?.on&&state.speed>3)out.dr=true
+        if(state.nitro)out.ni=true
         if(v)out.ve=[v.color,v.style||'',v.model??null,v.glass?1:0,v.width,v.height,v.length,v.radius??0]
       }else{
         if(state.pose)out.po=state.pose
@@ -783,9 +806,13 @@ async function boot(){
     }
   }
   mp=createMultiplayer({scene,world,hero,state,look,ui,bridge,getLift:()=>lift})
-  party=createParty({mp,notice:ui.notice,chime:ui.chime,launch:partyLaunch,compete:contestLaunch,finish,ready:partyReady,
+  party=createParty({mp,notice:ui.notice,chime:ui.chime,launch:partyLaunch,compete:contestLaunch,drive:raceLaunch,finish,ready:game=>partyReady()&&!(game?.race&&quests?.current),
     look:()=>({...look(),female:!!memory.get('female')}),name:()=>mp.room.name})
   mp.session.party=()=>{ui.close();party.open()}
+  chat=createChat({mp,ui})
+  // Voice between friends, louder the closer they stand. Y opens and closes the microphone.
+  const voice=createVoice({mp,hero,camera,notice:ui.notice,iceServers:DEFAULT_ICE,together:()=>party.together})
+  mp.session.voice=voice
   // Left click and R use what is in the hand; so far that is always the fists.
   weapons=createWeapons({fists:()=>social.click()})
   // Carried in a friend's arms: the legs are not this player's for the moment.
@@ -826,10 +853,12 @@ async function boot(){
     clear();pos.set(x,ground(x,z),z);state.yaw=heading=yaw;pitch=Math.min(pitch,.2)
     eyeFloor=pos.y;hero.root.rotation.y=-heading;lastHud=-1
   }
-  quests=missions({scene,world,state,hero,camera,named,actors,ui,garage,rules,place,api:{clear,changeMode,travel,enter,openStop,
+  quests=missions({scene,world,state,hero,camera,named,actors,ui,garage,rules,place,chat,raceFriends:()=>{ui.close();party.open()},api:{clear,changeMode,travel,enter,openStop,
     turn(x,y){if(state.paused)return;state.yaw+=x;pitch=clamp(pitch+y,-.8,.94)},
     bump(kept){motion.scale(kept);shake(.35,'thud')},
     free:(x,z)=>state.mode==='car'?fitsCar(x,z,heading):canStep(pos.x,pos.z,x,z)}})
+  // Friends' slides and nitro are drawn by the same effects as this player's.
+  Object.assign(mp.effects,quests.drift.effects)
   function openStop(key){
     if(detention)return
     finish()
@@ -861,11 +890,18 @@ async function boot(){
   document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()})
   const shortcuts={KeyH:'overview',KeyM:'map',KeyJ:'journal',KeyP:'snap',Escape:'pause',Space:'jump',KeyT:'time',KeyE:'interact',KeyG:'directory',KeyO:'weather',KeyV:'view',KeyI:'bag'}
   addEventListener('keydown',e=>{
+    if(e.code==='KeyY'&&mp.active&&!social.asking&&!e.repeat&&!e.isComposing&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.target.closest?.('input,textarea,select')){
+      voice.toggle();return
+    }
     if(detention){
       if(e.code==='Escape'&&!e.repeat)detention.skip()
       return
     }
     if(state.wheelOpen||state.aerial)return
+    // In a room, Enter opens a line to everyone in it, party games included.
+    if(e.code==='Enter'&&mp.active&&(!session||session.own)&&!state.paused&&!lens.active&&!e.repeat&&!e.isComposing&&!e.target.closest?.('input,textarea,select,button,dialog')){
+      e.preventDefault();chat.quick();return
+    }
     if(session){
       // Party games read their own keys.
       if(session.own){if(e.code==='Escape'){e.preventDefault();if(!e.repeat)finish()}return}
@@ -988,6 +1024,7 @@ async function boot(){
     return false
   }
   function walk(dt,draw=true){
+    state.drift=null
     if(dive)return advanceDive(dt,draw)
     if(state.rest){
       if(joyX||joyZ)getUp()
@@ -1027,7 +1064,7 @@ async function boot(){
     if(xInput||zInput)state.pose=null
     state.surface=state.swim?'water':surfaceAt(state,sites)
     const strafe=state.first||state.shoulder||(!boost&&zInput>=0&&!!(xInput||zInput))
-    const {speed:signed,rotation,steering,braking}=motion.advance({mode:state.swim?'swim':state.boat?'boat':state.tank?'tank':state.mode,
+    const {speed:signed,rotation,steering,braking,drifting,slip}=motion.advance({mode:state.swim?'swim':state.boat?'boat':state.tank?'tank':state.mode,
       x:xInput,z:zInput,yaw:state.yaw,heading,boost,brisk:key('KeyC'),strafe,brake:state.brake||key('Space'),
       wet:isRaining(state),surface:state.surface,air:lift>0,tune:state.tune},dt)
     let canTurn=!driving||!rotation||fitsCar(pos.x,pos.z,heading+rotation)
@@ -1039,10 +1076,12 @@ async function boot(){
     }
     if(canTurn)heading+=rotation
     drive.steer=steering;drive.braking=!!braking;drive.reverse=signed<-.05
+    if(motor&&!state.tank)state.drift={on:drifting,slip}
     if(motor){
       if(canTurn)state.yaw+=rotation
       else vel.set(Math.sin(heading)*signed,0,-Math.cos(heading)*signed)
-      if(!drag&&signed>1&&!state.tank)state.yaw+=Math.sin(heading-state.yaw)*dt*4
+      // While sliding the camera looks where the car is going, not where it points.
+      if(!drag&&signed>1&&!state.tank)state.yaw+=Math.sin(heading-slip*.7-state.yaw)*dt*4
     }
     hero.root.rotation.y=-heading
     const speed=vel.length()
@@ -1434,19 +1473,24 @@ async function boot(){
       }else state.near={label:'下车',act:()=>changeMode('walk'),ride:true}
     }
   }
-  let sampleTime=0,frames=0,headroom=0,lookoutTime=0,windAt=0
+  let sampleTime=0,frames=0,headroom=0,ceiling=3,ceilingAt=0,lookoutTime=0,windAt=0
   function adaptQuality(elapsed){
-    // Party games in the open world are worth adapting to as well.
-    if(!state.autoQuality||state.activity&&!(session?.own&&!session.scene)||lens.active||aerial.active||state.wheelOpen){sampleTime=frames=headroom=0;return}
+    // Party games in the open world are worth adapting to as well. The first
+    // seconds are busy with loading and shader compiles, so they do not count.
+    if(t<8||!state.autoQuality||state.activity&&!(session?.own&&!session.scene)||lens.active||aerial.active||state.wheelOpen){sampleTime=frames=headroom=0;return}
     sampleTime+=elapsed;frames++
     if(sampleTime<2.2)return
     const rate=frames/sampleTime,level=state.quality,target=small?30:60
     if(rate<target*.72&&level>0){
+      // The level that struggled stays off limits for a few minutes, so quality
+      // does not bounce up and down.
+      ceiling=level-1;ceilingAt=t
       state.quality--;headroom=0;sampleTime=frames=0;resize();return
     }
     if(sampleTime<4)return
     headroom=rate>target*.97?headroom+1:0
-    if(headroom>=5&&level<3){state.quality++;resize();headroom=0}
+    if(t-ceilingAt>240)ceiling=3
+    if(headroom>=5&&level<Math.min(ceiling,state.chosenQuality??3)){state.quality++;resize();headroom=0}
     sampleTime=frames=0
   }
   // A vehicle case costs the right to drive; a fight costs a fine.
@@ -1637,6 +1681,16 @@ async function boot(){
     prev=performance.now()
   }
   if(!load.classList.contains('failed'))renderer.setAnimationLoop(frame)
+  if(!small&&!load.classList.contains('failed'))setTimeout(warmShaders,400)
+
+  // A shader otherwise compiles when its object first comes into view, which shows
+  // as a hitch. Compile the campus once, for the screen and for the lake's mirror.
+  function warmShaders(){
+    const previous=renderer.getRenderTarget(),mirror=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType})
+    const jobs=[renderer.compileAsync(scene,camera)]
+    renderer.setRenderTarget(mirror);jobs.push(renderer.compileAsync(scene,camera));renderer.setRenderTarget(previous)
+    Promise.all(jobs).catch(()=>{}).finally(()=>mirror.dispose())
+  }
 }
 
 boot().catch(error=>{

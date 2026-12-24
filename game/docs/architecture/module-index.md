@@ -9,6 +9,8 @@
 | 修改人物走路 | [步態](../../src/actors/animation/avatar-gait.js)、[控制器](../../src/physics/movement/motion.js) | 步長、相位與腳掌接地在前者。移動速度與地面狀態在後者。檢查慢行、跑步、樓梯及男女模板。 |
 | 更換髮型 | [髮型表](../../src/actors/wardrobe/hair-styles.js)、[外觀](../../src/actors/wardrobe/character-look.js) | 對齊 GLB 節點和 `hairId`，保留 `migrateHair` 對舊存檔的對應。 |
 | 增加路邊車輛 | [停車](../../src/vehicles/traffic/rides.js)、[車模](../../src/vehicles/traffic/fleet-models.js) | 從 `roadsideFleet()` 找停放點，檢查出入口、碰撞半徑、取還和重載。 |
+| 調整好友賽車 | [賽道選單](../../src/gameplay/party/games/races.js)、[聯機賽程](../../src/gameplay/missions/friend-race.js)、[漂移與氮氣](../../src/vehicles/drift.js) | 檢查雙方邀請、起跑位置、排名、氮氣顯示和退出。漂移判定在[移動控制器](../../src/physics/movement/motion.js)。 |
+| 調整聯機聊天與語音 | [手機聊天](../../src/gameplay/social/chat.js)、[距離語音](../../src/gameplay/multiplayer/voice.js)、[遠端角色](../../src/gameplay/multiplayer/remote-players.js) | 以[雙人測試](../../tests/gameplay/multiplayer.mjs)檢查打字預覽、私信、開麥按鈕和退房。實際收音及跨裝置通話另測。 |
 | 修改人物撞飛 | [接觸](../../src/physics/collision/life.js)、[反應](../../src/physics/impact/npc-flight.js)、[關節](../../src/physics/ragdoll/impact-rig.js) | 分別定位命中、`responseFor` 分級和關節約束。檢查低速接觸與起身。 |
 | 修復衣服穿模 | [人物來源](../../art/characters/blender/)、[衣片](../../tools/blender/characters/tailor.py)、[服飾測試](../../tests/actors/garment-fit.mjs) | 先確認搭配與姿勢，區分權重、衣片幾何和可見層。保留手工修正。 |
 | 增加校園回憶 | [觸發條件](../../src/narrative/memories/encounters.js)、[事件](../../src/narrative/events/medical-story.js) | 確認事件 ID、時段與前置記錄，檢查自由選擇、退出、重試及載入。 |

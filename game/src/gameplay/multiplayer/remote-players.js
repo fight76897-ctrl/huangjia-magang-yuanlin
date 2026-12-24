@@ -95,6 +95,27 @@ export function createRemotePlayers({scene,world,effects={}}){
     a.bubble.visible=false
     group.add(a.bubble)
     a.bubbleUntil=now+5.5
+    a.typing=''
+  }
+
+  // What a friend is typing, the newest end of it, over their head.
+  function showTyping(id,name,text,now){
+    const a=actors.get(id)
+    if(!a)return
+    if(!text){
+      if(a.typing){drop(a.bubble);a.bubble=null;a.typing=''}
+      return
+    }
+    const words='⌨ '+(text.length>20?'…'+text.slice(-19):text)
+    if(a.typing!==words){
+      setName(id,name)
+      drop(a.bubble)
+      a.bubble=makeTextSprite(words,'rgba(222,241,236,0.92)','#1d4a43',22,16,9)
+      a.bubble.visible=false
+      group.add(a.bubble)
+      a.typing=words
+    }
+    a.bubbleUntil=now+7
   }
 
   function wear(a,look){
@@ -315,7 +336,7 @@ export function createRemotePlayers({scene,world,effects={}}){
       }
     }else if(a.gun)a.gun.visible=false
     if(i.em&&!held(a)&&a.shown==='walk'&&!a.fall)pairPose(model,root,i.em[0],i.em[1],i.em[2]+(performance.now()-a.emAt)/1000)
-    if(i.dr&&a.mode==='car')effects.drift?.(root.position,-a.yaw)
+    if(i.dr&&(a.mode==='car'||a.mode==='scooter'))effects.drift?.(root.position,-a.yaw,a.mode)
     if(i.ni&&(a.mode==='car'||a.mode==='scooter'))effects.nitro?.(root.position,-a.yaw,a.mode)
   }
 
@@ -391,7 +412,7 @@ export function createRemotePlayers({scene,world,effects={}}){
     return false
   }
 
-  return {group,applySnapshot,showChat,setName,remove,clear,update,seatAll,punch,fall,vehicleOf,setHidden,
+  return {group,applySnapshot,showChat,showTyping,setName,remove,clear,update,seatAll,punch,fall,vehicleOf,setHidden,
     passengerCount,hasPassenger,values:()=>actors.values(),
     get(id){return actors.get(id)},list:()=>[...actors.values()],get count(){return actors.size}}
 }

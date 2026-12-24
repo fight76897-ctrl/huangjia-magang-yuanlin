@@ -25,7 +25,10 @@ export function createMultiplayer({scene,world,hero,state,look,ui,bridge,getLift
   const badge=document.createElement('button')
   badge.id='mpBadge';badge.hidden=true;badge.title='打开联机房间'
   badge.onclick=()=>open()
-  document.querySelector('#game')?.append(badge)
+  // The room badge and the microphone button sit side by side.
+  const bar=document.createElement('div')
+  bar.id='mpBar';bar.append(badge)
+  document.querySelector('#game')?.append(bar)
 
   function updateBadge(){
     if(!room.role){badge.hidden=true;return}
@@ -211,6 +214,8 @@ export function createMultiplayer({scene,world,hero,state,look,ui,bridge,getLift
   return {open,update,after,room,remotes,carpool,view,session,effects,on,emit,
     handle(fn){handlers.push(fn)},
     send:(kind,data,to)=>room.sendEvent(kind,data,to),
+    roomKey:roomKeyOf,sprite:makeTextSprite,
+    bubbleTyping:(id,text)=>remotes.showTyping(id,room.peers.find(p=>p.id===id)?.name,text,clock),
     name:id=>id===room.selfId?room.name:room.peers.find(p=>p.id===id)?.name||known.get(id)||'同学',
     friends:()=>room.peers.filter(p=>!p.self),
     get active(){return !!room.role}}

@@ -1,5 +1,5 @@
 // What the apps on the player's phone show. The rules live in gameplay/missions.
-import {MessageCircle,Soup,Trophy,CalendarDays,ShoppingBag,Wallet,BookMarked,Map as MapIcon,NotebookPen,Camera,Backpack,CloudSun,PackageOpen,Droplets,Gift,CloudRain,Radar,
+import {MessageCircle,MessagesSquare,Soup,Trophy,CalendarDays,ShoppingBag,Wallet,BookMarked,Map as MapIcon,NotebookPen,Camera,Backpack,CloudSun,PackageOpen,Droplets,Gift,CloudRain,Radar,
   Gamepad2,PartyPopper,ShieldCheck,MousePointerClick,Megaphone,Package,Rabbit,Gauge,Rainbow,Zap,Droplet,Sparkles,HatGlasses,Bike,Scooter,CarFront,Bell,Shirt,Play,Compass,Lightbulb,Footprints,Flashlight,Bird,Bone,Coffee,WandSparkles,Sofa} from 'lucide'
 import {el,glyph} from './phone.js'
 import {manual} from './manual.js'
@@ -64,11 +64,13 @@ export function phoneApps(kit){
       el('div',{class:'ph-hero',style:'--a:#3d9bd6;--b:#1f5fa0'},el('div',{class:'ph-row'},el('div',{},el('h3',{text:'水枪大战'}),el('p',{text:'第一人称 4 对 4，田径场中间开打。先淋透对面 12 人获胜。'}))),
         el('p',{text:m.get('water:plays')?`打过 ${m.get('water:plays')} 场 · 赢 ${m.get('water:wins')||0} 场 · 单场最多淋透 ${m.get('water:best')||0} 人`:'赢了 ¥140，每淋透一人再加 ¥6'}),go('进场',()=>fight.begin(),{quiet:true,wide:true,disabled:!!mission()})),
       el('div',{class:'ph-h',text:'环校赛'}),
+      el('div',{class:'ph-card'},el('h3',{text:'好友赛车'}),el('p',{text:'在联机房间里邀请朋友，同一起跑线发车，看谁先冲线。'}),
+        go('邀请好友赛车',()=>kit.raceFriends?.(),{quiet:true,wide:true})),
       races.map(r=>{
         const b=race.book.data[r.id],why=race.why(r),Icon={scooter:Scooter,bike:Bike,car:CarFront}[r.mode]
         return el('div',{class:'ph-card'},el('div',{class:'ph-line'},el('span',{class:'ph-icon',style:r.night?'--a:#4a4f9a;--b:#23264f':'--a:#e6a13a;--b:#b3641d'},glyph(Icon)),
           el('div',{},el('h3',{text:r.name}),el('p',{text:r.text}))),
-          el('p',{},el('span',{class:'ph-tag',text:vehicleName(r.mode)}),el('span',{class:'ph-tag',text:r.laps+' 圈'}),el('span',{class:'ph-tag gold',text:'冠军 '+money(r.prize[0])}),b.best?el('span',{class:'ph-tag',text:`最好 ${clockText(b.best)} · 第 ${b.place} 名`}):null),
+          el('p',{},el('span',{class:'ph-tag',text:vehicleName(r.mode)}),el('span',{class:'ph-tag',text:r.laps+' 圈'}),el('span',{class:'ph-tag gold',text:'冠军 '+money(r.prize[0])}),b.best?el('span',{class:'ph-tag',text:`最好 ${clockText(b.best)}${b.place?` · 第 ${b.place} 名`:''}`}):null),
           go(why||'参赛',()=>race.begin(r),{wide:true,disabled:!!why||!!mission()}))
       }),
       el('div',{class:'ph-h',text:'定向越野'}),
@@ -190,6 +192,7 @@ export function phoneApps(kit){
     {id:'orders',name:'马岗外卖',icon:Soup,colors:['#f08a3c','#d1492c'],dock:true,render:orders},
     {id:'races',name:'赛事',icon:Trophy,colors:['#f2b53a','#c4771c'],dock:true,render:racesApp},
     {...launch('map','地图',MapIcon,['#59a7c9','#2b6c93'],()=>ui.shortcut('map')),dock:true},
+    {id:'chat',name:'聊天',icon:MessagesSquare,colors:['#3fa7d6','#2065a8'],badge:()=>kit.chat?.unread||0,render:ctx=>kit.chat.render(ctx)},
     {id:'events',name:'活动',icon:CalendarDays,colors:['#ee6a63','#b83a47'],badge:()=>eventList.filter(e=>e.id!=='surge'&&e.id!=='calm'&&e.id!=='balloons'&&events.status(e.id).on).length,render:eventsApp},
     {id:'shop',name:'商城',icon:ShoppingBag,colors:['#a07be0','#6340b0'],render:shop},
     {id:'wallet',name:'钱包',icon:Wallet,colors:['#3f9d8f','#1e5f5a'],render:purse},

@@ -587,7 +587,11 @@ export function interfaceFor(trees,state,api){
     directory,transport,college,roomTools,bag:commerce.bag,overview:api.overview,leave:api.leave,interact(){state.near?.act()},
     weather(){
       environmentPanel({state,panel,cmd,close,audio,onChange(s,key){
-        if(key==='quality')api.resize()
+        if(key==='quality'){
+          const auto=$('#autoQuality')
+          if(auto.checked){auto.checked=false;auto.oninput?.()}
+          api.resize()
+        }
         if(key==='sound')soundLabel()
       }})
       $('#env-quiet').parentElement.insertAdjacentHTML('afterend','<label class="envSwitch">图书馆夜间闭馆<input type="checkbox" id="curfew" role="switch"></label>')

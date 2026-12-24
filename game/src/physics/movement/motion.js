@@ -26,13 +26,16 @@ export function gaitBlend(speed){
 }
 const approach=(a,b,rate)=>a+clamp(b-a,-rate,rate)
 const delta=a=>Math.atan2(Math.sin(a),Math.cos(a))
+// Handbrake drifting for cars and scooters: brake while steering at speed and
+// the rear steps out, turning tighter while the path slides wide of the nose.
+export const slide=Object.freeze({start:4.2,keep:2.6,angle:.46})
 export function controller(velocity){
   const goal=new Vector3()
-  let speed=0,turn=0,sprint=0
-  function reset(){speed=turn=sprint=0;velocity.setScalar(0)}
+  let speed=0,turn=0,sprint=0,drift=0,slip=0
+  function reset(){speed=turn=sprint=drift=slip=0;velocity.setScalar(0)}
   // Contacts take speed away without touching the throttle or the steering.
   function scale(kept){speed*=kept;velocity.multiplyScalar(kept)}
-  function rebound(kept){speed*=-kept;velocity.multiplyScalar(-kept)}
+  function rebound(kept){speed*=-kept;drift=slip=0;velocity.multiplyScalar(-kept)}
   function advance({mode,x,z,yaw,heading,boost,brake,wet,surface,air,brisk=false,strafe=false,tune=1},dt){
     const foot=mode==='walk',water=mode==='boat'||mode==='swim',motor=mode==='car'||mode==='scooter'||mode==='tank'
     const running=foot&&boost&&z<-.05
@@ -44,6 +47,10 @@ export function controller(velocity){
     // Tuned motors and nitro raise the top speed and the pull together.
     const top=(foot?1:tune)*road*(foot?brisk&&!running?p.max:p.cruise+(p.max-p.cruise)*smoothstep(sprint,1.1,3.3):boost?p.max:p.cruise)
     let braking=!!brake,rotation=0
+    const wheels=mode==='car'||mode==='scooter',steer=clamp(x,-1,1)
+    if(!wheels||!brake||speed<slide.keep)drift=0
+    else if(!drift&&speed>slide.start&&Math.abs(steer)>.3)drift=Math.sign(steer)
+    if(!wheels)slip=0
     if(foot){
       goal.set(x,0,z).clampLength(0,1).applyAxisAngle(up,-yaw).multiplyScalar(top)
       const decel=velocity.dot(goal)<0||velocity.lengthSq()>goal.lengthSq()
@@ -56,6 +63,17 @@ export function controller(velocity){
         const rate=Math.min(p.turn,4.9+6*smoothstep(speed,.1,1.8),22/Math.max(1,speed))
         rotation=clamp(angle*(1-Math.exp(-22*dt)),-rate*dt,rate*dt)
       }
+    }else if(drift){
+      // Throttle carries the slide; lifting off lets it bleed away.
+      const hold=z<-.05?top*.84:0,inward=steer*drift
+      speed=approach(speed,hold,p.coast*(hold?2.4:1.8)*grip*dt)
+      braking=true
+      turn=damp(turn,clamp(steer-drift*.55,-1,1),10,dt)
+      const bend=Math.min(p.turn*1.25,speed/(p.radius*.7),(mode==='car'?15:13.5)/Math.max(1,speed))
+      rotation=drift*bend*(.95+.55*inward)*grip*dt
+      slip=damp(slip,drift*slide.angle*(1+.3*inward),6,dt)
+      const travel=heading+rotation-slip
+      velocity.set(Math.sin(travel)*speed,0,-Math.cos(travel)*speed)
     }else{
       // Motor vehicles use throttle and steering. Other rides aim toward camera-relative input.
       const angle=delta(yaw+Math.atan2(x,-z)-heading)
@@ -77,10 +95,12 @@ export function controller(velocity){
         rotation=input?clamp(angle,-limit*dt,limit*dt):0
         turn=damp(turn,dt?rotation/(dt*limit):0,10,dt)
       }
-      const next=heading+rotation
+      // Grip returns over a moment, so leaving a slide straightens out smoothly.
+      slip=Math.abs(slip)<.004?0:damp(slip,0,7*grip,dt)
+      const next=heading+rotation-slip
       velocity.set(Math.sin(next)*speed,0,-Math.cos(next)*speed)
     }
-    return {speed,rotation,steering:-turn,braking,running}
+    return {speed,rotation,steering:-turn,braking,running,drifting:!!drift,slip}
   }
   return {reset,advance,scale,rebound}
 }

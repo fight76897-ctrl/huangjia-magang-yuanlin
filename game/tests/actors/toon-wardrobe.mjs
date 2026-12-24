@@ -54,7 +54,7 @@ async function sheet(page,device,kind,title,groups){
     rows.push({label:i?'B  女生':'A  男生',items})
   }
   const url=await page.evaluate(async({rows,kind,title,device})=>{
-    const hair=kind==='hair',cols=hair?6:['rotation','changes'].includes(kind)?4:5,pad=36,gap=12,w=hair?308:296,h=hair?192:352
+    const hair=kind==='hair',cols=hair?6:['outfits','rotation','changes'].includes(kind)?4:5,pad=36,gap=12,w=hair?308:296,h=hair?192:352
     const canvas=document.createElement('canvas'),ink='#133d38'
     canvas.width=pad*2+cols*(w+gap)-gap
     canvas.height=104+rows.reduce((v,row)=>v+62+Math.ceil(row.items.length/cols)*(h+52),0)+20
@@ -142,7 +142,7 @@ async function verify(browser,base,device){
   const closet=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('smu:closet:1')||'[]'))
   const draft=()=>page.evaluate(()=>{
     const get=id=>document.querySelector('#fit-'+id)
-    const obj=Object.fromEntries(['hair','layer','outer','lower','shoe','bag'].map(k=>[k,Number(get(k).value)]))
+    const obj=Object.fromEntries(['hair','layer','design','outer','lower','shoe','bag'].map(k=>[k,Number(get(k).value)]))
     for(const k of ['hairTint','tint','pantsTint'])obj[k]=Number(document.querySelector(`[data-color="${k}"][aria-pressed="true"]`)?.value??0)
     obj.access=[...document.querySelectorAll('.fitExtras input:checked:not(#fit-helmet)')].reduce((mask,b)=>mask|(1<<Number(b.value)),0)
     obj.helmet=Number(get('helmet').checked);return obj
@@ -165,7 +165,8 @@ async function verify(browser,base,device){
     await el.selectOption({index:i});assert.equal(await el.evaluate(e=>e.selectedIndex),i)
   }
   const grab=async(file,ms=40)=>{
-    await tick(ms)
+    if(ms===0)await page.clock.runFor(16)
+    else await tick(ms)
     const url=await $('#fitPreview').evaluate(c=>{
       const gl=c.getContext('webgl2')
       if(!gl||gl.isContextLost()||c.width<160||c.height<200)throw Error('Unavailable WebGL preview')
@@ -187,9 +188,15 @@ async function verify(browser,base,device){
   }
 
   try{
+    await page.clock.install()
     await page.goto(base);await ready()
-    const {fields,looks}=await page.evaluate(async()=>({fields:(await import('/src/actors/wardrobe/character-look.js')).fields,looks:(await import('/src/actors/wardrobe/character-editor.js')).looks}))
-    assert.equal(looks.length,10)
+    const {fields,designNames,looks}=await page.evaluate(async()=>{
+      const {fields,designNames}=await import('/src/actors/wardrobe/character-look.js')
+      const {looks}=await import('/src/actors/wardrobe/character-editor.js')
+      return {fields,designNames,looks}
+    })
+    assert.equal(looks.length,16)
+    assert.equal(new Set(designNames).size,14)
     for(const female of [false,true]){
       const sex=female?'female':'male',prefix=`${id}/${sex}`,from=female?'dorm':'pause'
       const log={sex,from,hair:[],outfits:[],motions:[],rotation:[],persistence:{}}
@@ -201,7 +208,8 @@ async function verify(browser,base,device){
       const hair=await names('hair'),sets=await names('set'),poses=await names('motion')
       assert.equal(new Set(hair).size,6)
       assert.deepEqual(hair,female?['高马尾','低马尾','丸子头','齐肩短发','柔顺长直发','微卷披肩发']:['自然蓬松中分','清爽碎发','三七侧分','蓬松微卷','运动短发','清爽露额'])
-      assert.deepEqual(sets.slice(0,10),looks.map(([name])=>name))
+      assert.deepEqual(sets,[...looks.map(([name])=>name),'自由搭配'])
+      assert.deepEqual(await names('design'),designNames)
       assert.deepEqual(poses,['站立','步行','慢跑','奔跑','自行车'])
       await hit('#fit-zoom');await screenshot(sex+'-head')
       const pairs=[]
@@ -222,22 +230,27 @@ async function verify(browser,base,device){
       }
       for(let j=0;j<6;j++)await hit('#fit-rotate')
       await hit('#fit-zoom');await hit('#fit-reset')
+      // Advance one frame per still so idle weight shifts cannot mimic a change of outfit or angle.
+      await page.clock.pauseAt(new Date(await page.evaluate(()=>Date.now()+1000)))
       const refs=[]
       for(const [i,[name,changes]] of looks.entries()){
         await pick('set',i);assert.deepEqual(await draft(),{...fields,...changes},name)
-        const {file,metrics,thumb}=await grab(`${prefix}/outfit-${id2(i)}.png`)
+        const {file,metrics,thumb}=await grab(`${prefix}/outfit-${id2(i)}.png`,0)
         const minChange=Math.min(1,...refs.map(ref=>difference(ref,thumb)))
         check(minChange>.003,`${prefix} visually unchanged preset ${name}`)
         refs.push(thumb);log.outfits.push({name,files:[file],metrics,minChange})
       }
-      await hit('#fit-reset')
+      await hit('#fit-reset');assert.deepEqual(await draft(),fields)
+      let front
       for(let i=0;i<8;i++){
-        const {file,metrics,thumb}=await grab(`${prefix}/angle-${i*45}.png`)
-        const delta=difference(thumb,refs[0]);if(i)check(delta>.01,`${prefix} no rotation at ${i*45}`)
+        const {file,metrics,thumb}=await grab(`${prefix}/angle-${i*45}.png`,0)
+        if(!i)front=thumb
+        const delta=difference(thumb,front);if(i)check(delta>.01,`${prefix} no rotation at ${i*45}`)
         log.rotation.push({name:`${i*45}°`,files:[file],metrics,delta});await hit('#fit-rotate')
       }
-      const back=await grab(null)
-      log.rotationResidual=difference(back.thumb,refs[0])
+      const back=await grab(`${prefix}/angle-360.png`,0)
+      await page.clock.resume()
+      log.rotationResidual=difference(back.thumb,front)
       check(log.rotationResidual<.075,`${prefix} failed full rotation`)
       await hit('#fit-rotate')
       for(const [i,name] of poses.entries()){
@@ -250,7 +263,7 @@ async function verify(browser,base,device){
         if(i===4)await screenshot(sex+'-bike')
       }
       await pick('motion',0);await tick(360)
-      console.log(id,sex,'previewed',hair.length,'haircuts, 10 presets and 5 poses')
+      console.log(id,sex,'previewed',hair.length,'haircuts,',looks.length,'presets and',poses.length,'poses')
 
       const slot=Number(female)
       await pick('slot',slot);assert(await $('#fit-load').isDisabled())
@@ -259,6 +272,12 @@ async function verify(browser,base,device){
       const saved=await draft();assert.deepEqual((await closet())[slot],saved)
       assert.equal(await $('#fit-status').innerText(),'已保存')
       const before=await grab(`${prefix}/saved.png`);await screenshot(sex+'-save')
+      // Keep the random colour combination reproducible for this click only.
+      await $('#fit-shuffle').evaluate((button,seed)=>{
+        const random=Math.random
+        button.addEventListener('click',()=>{Math.random=()=>(seed=seed*16807%2147483647)/2147483647},{capture:true,once:true})
+        button.addEventListener('click',()=>{Math.random=random},{once:true})
+      },female?97:5317)
       await hit('#fit-shuffle');const random=await draft()
       assert.notDeepEqual(random,saved)
       const shuffled=await grab(`${prefix}/random.png`)
@@ -285,13 +304,13 @@ async function verify(browser,base,device){
     const expected=result.sets[1].persistence.saved
     await enter('pause','female',false)
     await pick('slot',2);assert(await $('#fit-load').isDisabled())
-    await hit('#fit-reset');await pick('layer',1);await pick('lower',1);await pick('shoe',2);await pick('bag',3)
+    await hit('#fit-reset');await pick('layer',1);await pick('design',9);await pick('lower',1);await pick('shoe',2);await pick('bag',3)
     await hit('#fitting [data-color="hairTint"][value="2"]')
     await hit('#fitting [data-color="tint"][title="珊瑚红"]')
     await hit('#fitting [data-color="pantsTint"][title="松绿"]')
     await hit('#fitting .fitExtras input[value="0"]');await hit('#fit-store')
     const third=await draft()
-    assert.deepEqual(third,{...fields,layer:1,lower:1,shoe:2,bag:3,hairTint:2,tint:0xea7866,pantsTint:0x254942,access:3})
+    assert.deepEqual(third,{...fields,layer:1,design:9,lower:1,shoe:2,bag:3,hairTint:2,tint:0xea7866,pantsTint:0x254942,access:3})
     result.custom=third;await screenshot('custom-slot')
     await hit('#fit-cancel');await hit('#resume');await tick()
     await page.reload();await ready();await enter('pause','female',false)
@@ -305,7 +324,7 @@ async function verify(browser,base,device){
     for(const key in fields)assert.equal(resetMemory[key],fields[key],`Restore ${key}`)
     assert.deepEqual(await closet(),[...result.sets.map(s=>s.persistence.saved),third])
     result.resetPreservedSlots=true
-    for(const [kind,title] of [['hair','髮型  /  正面與側面'],['outfits','穿搭  /  十套預設'],['motions','姿態  /  動作切換'],['rotation','轉身  /  360° 預覽'],['changes','穿搭方案  /  存取對照']]){
+    for(const [kind,title] of [['hair','髮型  /  正面與側面'],['outfits','穿搭  /  十六套預設'],['motions','姿態  /  動作切換'],['rotation','轉身  /  360° 預覽'],['changes','穿搭方案  /  存取對照']]){
       result.atlases.push(await sheet(page,device,kind,title,result.sets.map(s=>s[kind])))
     }
   }catch(e){

@@ -17,9 +17,10 @@ try{
   const errors=[]
   for(const [tag,p] of [['host',p1],['guest',p2]]){
     p.on('pageerror',e=>{errors.push(`${tag}: ${e.message}`);console.error(tag,'PAGEERROR:',e.message)})
-    await p.goto(url)
+    await p.goto(url+'#gate')
     await p.waitForSelector('#load[hidden]',{state:'attached',timeout:60000})
     await p.waitForSelector('.hud-ready',{state:'attached'})
+    assert(await p.locator('#voiceMic').isHidden())
   }
 
   // 1. Room-code join (WebRTC P2P primary, seamless fallback relay if UDP/ICE is blocked)
@@ -66,10 +67,55 @@ try{
   await p1.waitForTimeout(800)
   await p1.screenshot({path:`${out}/host-ingame.png`})
 
+  // Verify the room controls without requesting microphone permission.
+  for(const p of [p1,p2]){
+    await p.waitForSelector('#voiceMic:not([hidden])')
+    assert.match(await p.textContent('#voiceMic'),/开麦/)
+    assert(await p.isChecked('#autoQuality'))
+  }
+  await p2.click('#phone')
+  await p2.click('#handset button[data-app="chat"]')
+  await p2.locator('#handset button.ph-card').filter({hasText:'公共频道'}).click()
+  await p2.fill('.ph-compose input','准备出发')
+  await p1.locator('#chatFeed .typing').filter({hasText:'准备出发'}).waitFor()
+  await p2.press('.ph-compose input','Enter')
+  await p1.locator('#chatFeed p:not(.typing)').filter({hasText:'准备出发'}).waitFor()
+  await p1.locator('#chatFeed .typing').waitFor({state:'detached'})
+  await p2.click('#handset .ph-back')
+  await p2.locator('#handset button.ph-card').filter({hasText:'房主小陈'}).click()
+  await p2.fill('.ph-compose input','南方大道见')
+  await p2.press('.ph-compose input','Enter')
+  await p1.locator('#chatFeed .private:not(.typing)').filter({hasText:'南方大道见'}).waitFor()
+  await p2.click('#handset .ph-shut')
+  console.log('Phone chat, typing preview and private delivery passed')
+
+  await p1.click('#mpBadge');await p1.click('#mpParty')
+  const track=p1.locator('#partyLobby .pl-card').filter({hasText:'南方大道赛车'})
+  await track.getByRole('button',{name:'邀请好友赛车'}).click()
+  await p2.locator('#partyInvite').getByRole('button',{name:'加入'}).click()
+  for(const p of [p1,p2]){
+    await p.waitForSelector('#contestHud.race li:nth-child(2)')
+    assert.equal(await p.locator('#contestHud.race li').count(),2)
+    assert.match(await p.textContent('#mission header'),/南方大道/)
+    await p.waitForSelector('#nitroGauge:not([hidden])')
+  }
+  await p1.screenshot({path:`${out}/friend-race.png`})
+  for(const p of [p1,p2]){
+    await p.locator('#mission button[aria-label="放弃任务"]').dblclick()
+    await p.waitForSelector('#contestHud',{state:'detached'})
+  }
+  console.log('Friend race invitation, grid, nitro HUD and exit passed')
+
   // Leave room on both pages
   await p1.click('#mpBadge');await p1.click('#mpLeave');await p1.click('#close')
+  await p2.waitForFunction(()=>document.querySelector('#mpBadge').textContent.includes('1 人'))
+  assert(!await p2.locator('#handset').isVisible(),'A departed friend must not reopen a closed conversation')
   await p2.click('#mpBadge');await p2.click('#mpLeave');await p2.click('#close')
-  assert(await p1.locator('#mpBadge').isHidden())
+  for(const p of [p1,p2]){
+    assert(await p.locator('#mpBadge').isHidden())
+    assert(await p.locator('#voiceMic').isHidden())
+    assert(await p.locator('#handset').isHidden())
+  }
 
   // 2. Manual compressed SDP code packing check (zero third-party)
   await p1.click('#hudMenu');await p1.click('#multiplayer');await p1.click('#mpTabManual')

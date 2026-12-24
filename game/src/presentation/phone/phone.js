@@ -22,7 +22,7 @@ export const glyph=icon
 const clock=h=>[Math.floor(h),Math.floor(h*60)%60].map(n=>String(n).padStart(2,'0')).join(':')
 const moods=[[5,'天刚亮'],[8,'上午好'],[11.5,'中午好'],[13.5,'下午好'],[18,'傍晚好'],[21.5,'夜深了']]
 
-export function createPhone({state,box,apps,clear,chime,place,hand}){
+export function createPhone({state,box,apps,clear,chime,place,hand,extra}){
   const dialog=el('dialog',{id:'handset','aria-label':'手机',tabindex:'-1'}),game=document.querySelector('#game')
   const time=el('b'),spot=el('span',{class:'ph-place'})
   const status=el('div',{class:'ph-status'},time,spot,el('span',{class:'ph-signs'},icon(Signal),icon(Wifi),icon(BatteryFull)))
@@ -37,8 +37,9 @@ export function createPhone({state,box,apps,clear,chime,place,hand}){
 
   function tick(){
     time.textContent=clock(state.hour);spot.textContent=place()
-    badge.hidden=!box.unread;badge.textContent=box.unread>9?'9+':box.unread
-    button.classList.toggle('ringing',box.unread>0)
+    const unread=box.unread+(extra?.()??0)
+    badge.hidden=!unread;badge.textContent=unread>9?'9+':unread
+    button.classList.toggle('ringing',unread>0)
   }
   function home(){
     current=null;device.dataset.app='home';tick()
@@ -105,7 +106,8 @@ export function createPhone({state,box,apps,clear,chime,place,hand}){
     tick();chime(988);setTimeout(()=>chime(1318),110)
     if(dialog.open){if(!current)home();return}
     clearTimeout(hideBanner)
-    const card=el('button',{class:'ph-banner',onclick:()=>{holder.replaceChildren();open('messages',m)}},
+    // A banner opens the app it came from: the inbox unless it says otherwise.
+    const card=el('button',{class:'ph-banner',onclick:()=>{holder.replaceChildren();open(m.app??'messages',m.app?m.param:m)}},
       el('span',{class:'ph-icon',style:'--a:#2f8f7f;--b:#1a5f57'},icon(glyphOf(m.icon))),el('span',{},el('b',{text:m.from}),el('span',{text:m.text})),el('kbd',{text:'U'}))
     holder.replaceChildren(card)
     hideBanner=setTimeout(()=>{card.classList.add('gone');setTimeout(()=>card.remove(),320)},7000)

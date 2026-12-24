@@ -1,0 +1,7 @@
+#voiceMic{display:flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:100px;border:1px solid #ffffff66;background:rgba(12,32,39,.72);color:#fff8e6;font-size:13px;font-weight:600;backdrop-filter:blur(10px);box-shadow:0 3px 12px #00131b24}
+#voiceMic[hidden]{display:none}
+#voiceMic svg{width:16px;height:16px;color:#ffb4a8}
+#voiceMic.live svg{color:#7ff0bf}
+#voiceMic.talking{border-color:#7ff0bf;box-shadow:0 0 0 3px #7ff0bf55,0 3px 12px #00131b24}
+#voiceMic kbd{font:600 11px/1 ui-monospace,monospace;padding:3px 5px;border-radius:4px;border:1px solid #ffffff66;color:#ffe39a}
+@media(pointer:coarse){#voiceMic kbd{display:none}}

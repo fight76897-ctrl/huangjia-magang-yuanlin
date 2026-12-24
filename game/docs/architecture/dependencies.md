@@ -7,18 +7,18 @@
 | core | actors、gameplay、narrative、physics、presentation、shared、vehicles、world | `index.html` 載入 |
 | world | shared、actors、gameplay、presentation、vehicles | actors、core、gameplay、narrative、physics、presentation、shared、vehicles |
 | actors | world、physics、vehicles、shared、gameplay、narrative | core、gameplay、narrative、physics、presentation、vehicles、world |
-| vehicles | world、actors、physics | actors、core、gameplay、physics、presentation、world |
-| physics | world、actors、vehicles | actors、core、vehicles |
-| gameplay | actors、vehicles、world、shared、narrative | actors、core、narrative、presentation、world |
+| vehicles | world、actors、physics、gameplay | actors、core、gameplay、physics、presentation、world |
+| physics | world、actors、vehicles | actors、core、gameplay、vehicles |
+| gameplay | actors、vehicles、world、shared、narrative、physics、presentation | actors、core、narrative、presentation、vehicles、world |
 | narrative | actors、gameplay、world | actors、core、gameplay、presentation |
-| presentation | world、vehicles、shared、actors、gameplay、narrative | core、world |
+| presentation | world、vehicles、shared、actors、gameplay、narrative | core、gameplay、world |
 | shared | world 的地面與邊界資料 | actors、core、gameplay、presentation、world |
 
 例如 `actors` 的步態讀取 `physics/movement/motion.js`，而 `physics/collision/life.js` 會建立行人。判斷初始化循環時要追蹤實際檔案和匯入方向。
 
 ## 更新流程
 
-1. 從根目錄執行 `npm run check:modules`。它與 `npm run check:repo` 共用[檢查器](../../tools/validation/check-repo.mjs)，只讀取檔案和 Git 狀態。
+1. 從倉庫根目錄進入 `game/` 後執行 `npm run check:modules`。它與 `npm run check:repo` 共用[檢查器](../../tools/validation/check-repo.mjs)，只讀取檔案和 Git 狀態。
 2. 依錯誤的檔名和行號修正大小寫、失效匯入或資源。出現 `circular import` 時，沿報出的回路檢查初始化順序，可將確實共用的資料拆到沒有反向引用的檔案。
 3. 有增刪檔案、匯入或資源時，執行 `npm run docs:dependencies` 重建 `dependencies.json`，檢查差異後再執行 `npm run check:repo`。若模組之間的關係變動，一併更新上表。
 4. 執行 `node --test tests/integration/repo-tools.mjs`、相關功能測試及[離線驗收](release.md)。

@@ -399,5 +399,5 @@ export function createInteractions({state,hero,scene,mp,people,rules,api}){
   })
   mp.on('reset',()=>{end(false);pending=incoming=null;hits=[]})
 
-  return {update,after,key,click,punch:swing,cancel,grab,prompt,get struggling(){return !!struggle}}
+  return {update,after,key,click,punch:swing,cancel,grab,prompt,get struggling(){return !!struggle},get asking(){return !!incoming}}
 }

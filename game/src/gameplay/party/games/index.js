@@ -13,8 +13,9 @@ import landlord from '../tables/landlord.js'
 import rps from '../tables/rps.js'
 import gomoku from '../tables/gomoku.js'
 import {contests} from './contests.js'
+import {raceGames} from './races.js'
 
 export const partyGames=[redLight,bombTag,propHunt,carBall,hex,spinner,chairs,brawl,waterGun]
 export const tableGames=[uno,landlord,rps,gomoku]
-export {contests}
-export const games=[...partyGames,...tableGames,...contests]
+export {contests,raceGames}
+export const games=[...partyGames,...tableGames,...contests,...raceGames]

@@ -10,7 +10,7 @@ Mixamo 的取得、授權、轉換和驗收方式見[來源與重定向](../char
 
 ## 動作封裝
 
-遊戲使用校園 Student 角色，43 段中有 24 段整合 Mixamo，19 段保留原動作。每段接入 21 條身體旋轉軌、骨盆位移及 10 條手指控制軌。Blender 以 `Reference.` 前綴保留被取代的動作。`node tests/actors/external-motion.mjs` 用 Git 的 `4f657d0` 核對最早三段步態。`node tests/actors/semester-motion.mjs` 逐批核對本機已登記來源、烘焙檔、靜態模型與正式資產。`node tests/actors/motion-clips.mjs` 會記錄實際採樣的片段，無需原始 FBX。
+正式 Student 角色含 45 段動作，可用 `node tests/actors/character-delivery.mjs` 核對。早期 43 段的封裝批次中有 24 段整合 Mixamo，19 段保留原動作。每段接入 21 條身體旋轉軌、骨盆位移及 10 條手指控制軌。Blender 以 `Reference.` 前綴保留被取代的動作。`node tests/actors/external-motion.mjs` 用 Git 的 `4f657d0` 核對最早三段步態。`node tests/actors/semester-motion.mjs` 逐批核對本機已登記來源、烘焙檔、靜態模型與正式資產。`node tests/actors/motion-clips.mjs` 會記錄實際採樣的片段，無需原始 FBX。
 
 依[來源流程](../characters/Mixamo.md)完成登記、重定向、驗證和封裝後，使用 Blender 執行 `tools/animation/student-library.py`，可將已核對的三個 Action 整合到 `../local/exports/student-actions/` 的兩套來源候選。正式替換前確認 `packing.json`、模型雜湊及可恢復的 Git 基準。替換後跑 `tests/actors/waist-source.py`、`node tests/actors/hand-closeup.mjs` 和 `node tests/actors/skin-tone.mjs`。手指和膚色修正於共用模板載入時建立，原始貼圖仍保留。
 

@@ -20,6 +20,7 @@
 .mp-chat-log b{color:var(--accent);margin-right:4px}
 .mp-note{font-size:12px;line-height:1.5;color:#546c68;margin:6px 0}
 .mp-switch{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:#2c4a46;margin:10px 0}
-#mpBadge{position:absolute;left:var(--edge);bottom:max(22px,env(safe-area-inset-bottom));z-index:3;height:36px;padding:0 14px;border-radius:100px;border:1px solid #ffffff66;background:rgba(12,32,39,.72);color:#fff8e6;font-size:13px;font-weight:600;backdrop-filter:blur(10px);box-shadow:0 3px 12px #00131b24}
+#mpBar{position:absolute;left:var(--edge);bottom:max(22px,env(safe-area-inset-bottom));z-index:3;display:flex;gap:8px;align-items:center}
+#mpBadge{height:36px;padding:0 14px;border-radius:100px;border:1px solid #ffffff66;background:rgba(12,32,39,.72);color:#fff8e6;font-size:13px;font-weight:600;backdrop-filter:blur(10px);box-shadow:0 3px 12px #00131b24}
 #mpBadge svg{width:16px;height:16px;color:var(--gold)}
-@media(pointer:coarse){#mpBadge{bottom:auto;top:calc(var(--edge) + 52px)}}
+@media(pointer:coarse){#mpBar{bottom:auto;top:calc(var(--edge) + 52px)}}

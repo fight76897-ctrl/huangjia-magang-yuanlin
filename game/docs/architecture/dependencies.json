@@ -322,14 +322,18 @@
     "src/gameplay/interaction/night-entry.js",
     "src/gameplay/interaction/pet-session.js",
     "src/gameplay/missions/missions.js",
+    "src/gameplay/missions/race.js",
     "src/gameplay/multiplayer/multiplayer.js",
     "src/gameplay/multiplayer/seats.js",
+    "src/gameplay/multiplayer/voice.js",
+    "src/gameplay/multiplayer/webrtc-room.js",
     "src/gameplay/party/party.js",
     "src/gameplay/photography/photography.js",
     "src/gameplay/photography/poses.css",
     "src/gameplay/photography/poses.js",
     "src/gameplay/shopping/commerce.js",
     "src/gameplay/shopping/convenience.js",
+    "src/gameplay/social/chat.js",
     "src/gameplay/social/interactions.js",
     "src/gameplay/social/student-union.js",
     "src/gameplay/sports/basketball.js",
@@ -432,6 +436,10 @@
     "src/world/map/places.js",
     "src/world/map/routes.js"
   ],
+  "src/gameplay/missions/friend-race.js": [
+    "src/gameplay/missions/race.js",
+    "src/gameplay/party/contest.css"
+  ],
   "src/gameplay/missions/inbox.js": [],
   "src/gameplay/missions/mission-scene.js": [
     "src/actors/avatar/avatar-mesh.js",
@@ -442,6 +450,7 @@
     "src/gameplay/missions/delivery.js",
     "src/gameplay/missions/encounters.js",
     "src/gameplay/missions/events.js",
+    "src/gameplay/missions/friend-race.js",
     "src/gameplay/missions/inbox.js",
     "src/gameplay/missions/mission-scene.js",
     "src/gameplay/missions/missions.css",
@@ -454,6 +463,7 @@
     "src/presentation/phone/phone-apps.js",
     "src/presentation/phone/phone.js",
     "src/vehicles/car/car-models.js",
+    "src/vehicles/drift.js",
     "src/world/map/routes.js"
   ],
   "src/gameplay/missions/orders.js": [],
@@ -537,6 +547,10 @@
   "src/gameplay/multiplayer/seats.js": [
     "src/vehicles/car/car-models.js"
   ],
+  "src/gameplay/multiplayer/voice.css": [],
+  "src/gameplay/multiplayer/voice.js": [
+    "src/gameplay/multiplayer/voice.css"
+  ],
   "src/gameplay/multiplayer/webrtc-room.js": [
     "src/gameplay/multiplayer/mqtt-ws.js"
   ],
@@ -577,6 +591,7 @@
     "src/gameplay/party/games/contests.js",
     "src/gameplay/party/games/hex.js",
     "src/gameplay/party/games/prop-hunt.js",
+    "src/gameplay/party/games/races.js",
     "src/gameplay/party/games/red-light.js",
     "src/gameplay/party/games/spinner.js",
     "src/gameplay/party/games/water-gun.js",
@@ -589,6 +604,7 @@
     "src/gameplay/party/arena.js",
     "src/gameplay/party/stage.js"
   ],
+  "src/gameplay/party/games/races.js": [],
   "src/gameplay/party/games/raft.js": [
     "src/gameplay/party/arena.js",
     "src/world/map/layout.js"
@@ -674,6 +690,12 @@
   "src/gameplay/social/campus-arcade.css": [],
   "src/gameplay/social/campus-arcade.js": [
     "src/gameplay/social/campus-arcade.css"
+  ],
+  "src/gameplay/social/chat.css": [],
+  "src/gameplay/social/chat.js": [
+    "src/gameplay/multiplayer/room-view.js",
+    "src/gameplay/social/chat.css",
+    "src/presentation/phone/phone.js"
   ],
   "src/gameplay/social/comic-club.css": [],
   "src/gameplay/social/comic-club.js": [
@@ -1034,6 +1056,11 @@
     "src/physics/movement/motion.js",
     "src/vehicles/bicycle/cycling.js",
     "src/vehicles/car/car-models.js"
+  ],
+  "src/vehicles/drift.css": [],
+  "src/vehicles/drift.js": [
+    "src/gameplay/missions/mission-scene.js",
+    "src/vehicles/drift.css"
   ],
   "src/vehicles/scooter/board-scooter.js": [
     "src/actors/avatar/avatar-mesh.js",
