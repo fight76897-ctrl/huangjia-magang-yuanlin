@@ -1,22 +1,252 @@
+<div align="center">
+
+<a href="media/MGCollege-v1.10-Trailer.mp4?raw=true"><img src="media/screenshots/MGCollege-v1.10-Trailer.webp" alt="点击观看皇家马岗园林 MGCollege v1.10 宣传片" width="100%"></a>
+
 # 皇家马岗园林 · MGCollege v1.10
 
-骑车穿过南方医科大学顺德校区，在景湖跳水，去如意坊赴一场夜宵局。
+**[观看 v1.10 宣传片 · 60 秒](media/MGCollege-v1.10-Trailer.mp4?raw=true)**
 
-**[下载游戏](./MGCollege.html?raw=true)** · [下载 ZIP](./MGCollege.zip?raw=true) · [操作指南](game/docs/guides/PLAY.txt)
+骑车穿过南方医科大学顺德校区，在景湖跳水，去如意坊赴一场夜宵局，还能开房拉朋友一起逛校园。
 
-用 Chrome 或 Edge 打开 `MGCollege.html` 即可离线游玩。进度保存在当前浏览器中。
+[动作预告《夜宵行动》](media/MGCollege-v1.02-Night-Run.mp4?raw=true) · [剧情预告《第六张凳子》](media/MGCollege-v1.02.mp4?raw=true) · [顺德校区实机航拍](media/Shunde-Explorer-Scenic.mp4) · [景湖全景](media/screenshots/banner.webp)
 
-<a href="media/MGCollege-v1.10-Trailer.mp4?raw=true"><img src="media/screenshots/MGCollege-v1.10-Trailer.webp" width="520" alt="点击观看 v1.10 宣传片"></a>
+**MGCollege · Ma Gang College · 在真实还原的校园里，过一天自己的大学生活**
 
-[观看 v1.10 宣传片 · 60 秒](media/MGCollege-v1.10-Trailer.mp4?raw=true) · [观看《夜宵行动》 · 45 秒](media/MGCollege-v1.02-Night-Run.mp4?raw=true) · [校园玩法](game/docs/gameplay/README.md) · [更新记录](game/docs/CHANGELOG.md)
+<a href="./MGCollege.html?raw=true"><img alt="下载单文件游戏" src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-%E5%8D%95%E6%96%87%E4%BB%B6%E6%B8%B8%E6%88%8F-2ea44f?style=for-the-badge&logo=html5&logoColor=white"></a>
+<a href="./MGCollege.zip?raw=true"><img alt="下载 ZIP" src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-ZIP%20%E5%8E%8B%E7%BC%A9%E5%8C%85-0969da?style=for-the-badge&logo=files&logoColor=white"></a>
+<a href="#community"><img alt="QQ 交流群 1140923735" src="https://img.shields.io/badge/QQ%E7%BE%A4-1140923735-12B7F5?style=for-the-badge&logo=tencentqq&logoColor=white"></a>
+<a href="game/docs/creator-support.md" title="支持创作者"><img alt="支持创作者" src="https://img.shields.io/badge/%E6%94%AF%E6%8C%81%E5%88%9B%E4%BD%9C%E8%80%85-b42356?style=for-the-badge&logo=githubsponsors&logoColor=white"></a>
 
-<details id="community">
-<summary>交流与开发</summary>
+<img alt="WebGL 2" src="https://img.shields.io/badge/WebGL-2.0-990000?logo=webgl&logoColor=white">
+<img alt="Three.js" src="https://img.shields.io/badge/Three.js-0.187-000000?logo=threedotjs&logoColor=white">
+<img alt="cannon-es" src="https://img.shields.io/badge/%E7%89%A9%E7%90%86-cannon--es-ff6f00">
+<img alt="Vite" src="https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white">
+<img alt="离线可玩" src="https://img.shields.io/badge/%E7%A6%BB%E7%BA%BF-%E5%8D%95%E6%96%87%E4%BB%B6%E5%8F%AF%E7%8E%A9-3fb950">
 
-[QQ 群 1140923735](media/qq-group.png) · [反馈问题](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/issues) · [支持创作者](game/docs/creator-support.md)
+[操作指南](game/docs/guides/PLAY.txt) · [玩法与地点](game/docs/gameplay/README.md) · [更新记录](game/docs/CHANGELOG.md) · [参与开发](.github/CONTRIBUTING.md)
 
-[游戏工程](game/) · [项目文档](game/docs/README.md) · [参与开发](.github/CONTRIBUTING.md) · [素材与授权](game/docs/architecture/asset-pipeline.md)
+</div>
+
+**v1.10 亮点**：按 `U` 打开手机「马岗 One」（外卖、赛事、活动、商城、钱包），篮球／羽毛球／乒乓球／网球即时对战，牵手掌心相对十指相扣，男女身高分开，球场与操场平时有人运动，衣服新增 13 种花色与搭配，并新增**免服务器联机房间**（最多 8 人开房逛校园与聊天）。
+
+**三场饭局，六张照片。** 按 `J` 打开「校园日记」，在「饭局」里查看邀请和赴约地点；「医学题库」保留原版五科 30 题。
+
+[三场饭局与人物行程](game/docs/gameplay/README.md#v102-饭局) · [题库与毕老师随堂考](game/docs/architecture/medical-cards.md) · [v1.10 更新记录](game/docs/CHANGELOG.md#v110)
+
+<br>
+
+> 傍晚去秋实堂找许欣怡排舞，或者骑车到景湖边，从石阶跃入水中，游向虹桥。
+> 路上遇到的人和事，会随时间、天气和你的选择变化。
+
+## ✨ 游戏特色
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+**🏫 真实校园**
+按校方资料与 OpenStreetMap 考证还原道路、建筑与室内，可从任意方向自由探索。
+
+</td>
+<td width="50%" valign="top">
+
+**🚲 骑行、游泳与航拍**
+骑车穿过南方大道，从景湖石阶走进水中游向虹桥，再让无人机绕凌云塔飞一圈。
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+**📱 手机、外卖与赛事**
+按 `U` 打开「马岗 One」：取餐送餐、环校赛、水枪大战、定向越野、球类即时对战与各种限时活动。
+
+</td>
+<td valign="top">
+
+**👥 会生活的同学与联机**
+课间结伴上下课、牵手散步、球场打球；也可用右上角「联机房间」免租服务器开房，最多 8 人一起逛校园。
+
+</td>
+</tr>
+</table>
+
+## 🎮 开始漫游
+
+1. [下载单文件游戏](./MGCollege.html?raw=true)，或[下载 ZIP](./MGCollege.zip?raw=true) 后解压。
+2. 用支持 **WebGL 2** 的浏览器（Chrome、Edge 等）打开 `MGCollege.html`。
+3. 单人无需安装、无需联网，双击即玩。
+
+> [!TIP]
+> 两个入口是同一份单文件游戏，ZIP 另附操作说明、版本校验值和授权声明。
+> 游戏进度保存在当前浏览器中，切换设备、浏览器或文件路径前请先确认存档。
+
+## 🌐 免服务器联机房间
+
+打开右上角快捷菜单 → **「联机房间」**（最多 8 人，单人离线游玩不受影响）：
+
+- **房号联机（默认）**：房主点「创建房间」获得 6 位房号，朋友输入房号加入。优先尝试 WebRTC 点对点直连；若校园网／代理限制直连，将自动切换至公共 WSS 中继，同机多标签离线也能互通。
+- **口令直连（零外部服务）**：切换至「口令直连」，用微信／QQ 互贴一次 `MGC1:...` 邀请与应答口令即可建立纯 WebRTC 直连。
+- 当前同步：玩家位置、朝向、动作状态、完整穿搭、聊天与头顶气泡，以及可选的房主时间／天气同步（仅同一室内房间互见）。
+
+## 📸 校园生活
+
+<table>
+<tr>
+<td width="50%"><img src="media/screenshots/lake-dusk.webp" alt="黄昏的景湖西阶，水面倒映晚霞，岸边停着龙舟"></td>
+<td width="50%"><img src="media/screenshots/ride.webp" alt="早晨骑单车穿过南方大道"></td>
+</tr>
+<tr>
+<td align="center"><sub>🌇 黄昏的景湖西阶与龙舟</sub></td>
+<td align="center"><sub>🚲 早晨骑车穿过南方大道</sub></td>
+</tr>
+<tr>
+<td><img src="media/screenshots/rain.webp" alt="雨天撑伞走在校道上，身旁驶过电动车"></td>
+<td><img src="media/screenshots/aerial-view.webp" alt="航拍俯瞰景湖、凌云塔、教学区与运动场"></td>
+</tr>
+<tr>
+<td align="center"><sub>🌧️ 雨天撑伞走过校道</sub></td>
+<td align="center"><sub>🛩️ 航拍俯瞰景湖与教学区</sub></td>
+</tr>
+<tr>
+<td><img src="media/screenshots/anatomy.webp" alt="局解实验室里的骨骼模型与实验台"></td>
+<td><img src="media/screenshots/canteen.webp" alt="午饭时间陶然轩餐厅门前的同学"></td>
+</tr>
+<tr>
+<td align="center"><sub>🦴 局解实验室</sub></td>
+<td align="center"><sub>🍜 午饭时间的陶然轩餐厅</sub></td>
+</tr>
+</table>
+
+<p align="center"><sub>以上均为游戏实机画面，截图时隐藏了界面按钮</sub></p>
+
+### 🗺️ 第一天推荐路线
+
+| 时段 | 去哪里 | 做什么 |
+| :---: | --- | --- |
+| ☀️ 上午 | 秋实堂四栋二楼局解实验室 | 找毕老师抽问，答错的题会留在医学题库里 |
+| 🌤️ 午后 | 综合馆社团活动室 | 找许欣怡，试着用 600 元办一场活动，再到约好的场地跟负责人碰面 |
+| 🌇 傍晚 | 景湖西阶 | 找阿泽划龙舟，或者直接跳水自由游泳 |
+| 🌙 夜晚 | 如意坊 | 找红阿姨吃碗 12 元的面；宿舍大门午夜关到早上六点 |
+
+想了解更多人物的地点与作息，见[玩法说明](game/docs/gameplay/README.md)。
+
+## ⌨️ 游戏说明与操作
+
+| 操作 | 键盘与鼠标 |
+| --- | --- |
+| 移动与跑步 | `WASD` 移动，`Shift + W` 跑步，`C` 快走 |
+| 转动视角 | 拖动鼠标，滚轮调整距离，`V` 切换视角 |
+| 手机「马岗 One」 | `U` 打开（消息、外卖、赛事、活动、商城、钱包、操作手册） |
+| 互动与背包 | `E` 互动，`I` 背包，`J` 日记 |
+| 饭局与毕业册 | `J` →「饭局」→「前往」，到桌边按 `E` 查看约定，再选「赴约」 |
+| 医学题库 | `J` →「医学题库」，也可到秋实堂四栋二楼局解实验室找毕老师 |
+| 景湖游泳 | 从东阶或西阶走向长艇间的水道，或按空格跳水，`WASD` 游泳，`E` 上岸或返回入水处 |
+| 校园小游戏 | `J` 打开校园日记，进入「自由活动」，选择地标翻牌、花雨节拍或校园拼影 |
+| 交通 | 短按 `B` 切换单车，长按 `B` 选择载具，空格刹车 |
+| 地图与航拍 | `M` 地图，`G` 建筑目录，`H` 全校总览，`F` 无人机，`R` 环绕，`Esc` 退出 |
+| 联机房间 | 右上角快捷菜单 →「联机房间」（支持房号联机与口令直连） |
+
+📱 手机可用摇杆和扇形菜单操作。右上角菜单可选性别、服装花色和学院。详见[完整操作指南](game/docs/guides/PLAY.txt)。
+
+<a id="community"></a>
+
+## 💬 加入交流群
+
+<div align="center">
+
+<img alt="QQ 交流群 1140923735" src="https://img.shields.io/badge/QQ%20%E4%BA%A4%E6%B5%81%E7%BE%A4-1140923735-12B7F5?style=for-the-badge&logo=tencentqq&logoColor=white">
+
+**QQ 群号：`1140923735`**
+
+<a href="media/qq-group.png"><img src="media/qq-group.png" alt="雲游順德 QQ 交流群二维码，群号 1140923735" width="231"></a>
+
+用 QQ 扫码加入「雲游順德」，也可以搜索上方群号。
+
+反馈 Bug、分享截图、提建议、聊校园回忆，都欢迎进群。
+
+</div>
+
+<a id="support"></a>
+
+## 💖 支持创作者
+
+<div align="center">
+
+谢谢你来《皇家马岗园林》逛顺德校区。游戏免费下载和游玩，喜欢的话可以通过微信或支付宝自愿赞赏，支持我继续完善校园。
+
+<p>
+  <a href="media/support/wechat-pay.jpg"><img src="media/support/wechat-pay.jpg" alt="微信支付收款码，点击查看原图" width="260"></a>
+  <a href="media/support/alipay.jpg"><img src="media/support/alipay.jpg" alt="支付宝收款码，点击查看原图" width="236"></a>
+</p>
+
+**[支持创作者详情页](game/docs/creator-support.md)** · [微信支付原图](media/support/wechat-pay.jpg) · [支付宝原图](media/support/alipay.jpg)
+
+</div>
+
+也可以在 [Issues](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/issues) 提交问题，或阅读[参与开发](.github/CONTRIBUTING.md)贡献代码。
+
+## 🛠️ 本地开发
+
+开发工程位于 `game/` 目录，使用 Three.js 渲染场景，cannon-es 模拟碰撞，Vite 构建离线页。正式模型和贴图已随仓库提供。开发建议使用 Node.js 26 与 npm，浏览器回归需要本机 Chrome。美术制作另用 Blender 和 Python。
+
+```sh
+cd game
+npm ci
+npm run dev
+```
+
+<details>
+<summary><b>检查、构建与发布</b></summary>
+
+<br>
+
+从[功能索引](game/docs/architecture/module-index.md)查找代码、资源和对应测试。开发入口是 `game/index.html`，离线候选页是 `game/dist/index.html`。修改导入或资源引用后用 `npm run docs:dependencies` 更新[依赖清单](game/docs/architecture/dependencies.md)，再运行以下检查。
+
+```sh
+npm run check:repo
+npm run build
+npm test
+npm run test:semester
+npm run test:offline
+```
+
+`npm run build:offline` 与普通建置等价。确认待发布的源码范围后运行 `npm run release:offline`，该命令重新建置、离线验收并核对压缩包，成功后更新根目录的 HTML 和 ZIP。详见[建置与发布](game/docs/architecture/release.md)。
 
 </details>
 
-<sub>非官方校园游戏 · 地图数据 © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></sub>
+<details>
+<summary><b>目录结构</b></summary>
+
+<br>
+
+| 目录 | 用途 |
+| --- | --- |
+| `game/src/` | 游戏逻辑、场景、运行模型和贴图 |
+| `game/art/`、`game/data/` | 可编辑模型、设计图、地图输入和资料清单 |
+| `game/docs/`、`media/` | 工程文档、校园考证、正式展示截图与视频 |
+| `game/tools/`、`game/tests/` | 生成与发布脚本、自动化测试 |
+| `game/dist/`、`local/` | 可重建候选页、本地备份与开发输出，不提交 |
+
+</details>
+
+[游戏工程](game/) · [文档目录](game/docs/README.md) · [项目结构](game/docs/architecture/overview.md) · [模型与素材](game/docs/architecture/asset-pipeline.md) · [更新记录](game/docs/CHANGELOG.md) · [功能索引](game/docs/architecture/module-index.md)
+
+## 📄 素材与声明
+
+<details>
+<summary>展开查看素材来源与授权</summary>
+
+<br>
+
+地图位置和建筑考证见[校园资料](game/docs/campus/Campus-evidence.md)与[校方来源清单](game/data/manifests/campus-references.json)。照片、图纸等权利归各自权利人所有，未经确认可再发布的原始材料仅在本地保存。角色局部几何采用 MakeHuman 社区 HM08 的 CC0 数据，详见[角色工程说明](game/docs/characters/Character-build.md)。第三方运行库授权见离线页和 ZIP 内 `LICENSES.txt`。
+
+人物共用 45 段动画，其中整合了重定向后的 Mixamo 动作，包括步态、挥手、踩水、倒地与起身。[动画制作与素材范围](game/docs/characters/Mixamo.md)列有来源及处理流程。原始 FBX 和本地制作缓存不随仓库分发。仓库目前未指定统一开源许可证。
+
+</details>
+
+<div align="center">
+
+<sub>非官方校园游戏。人物、剧情与作息为游戏设定。地图数据 © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></sub>
+
+</div>
