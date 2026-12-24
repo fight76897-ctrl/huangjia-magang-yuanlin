@@ -1237,12 +1237,14 @@ async function boot(){
   function adaptQuality(elapsed){
     if(!state.autoQuality||state.activity||lens.active||aerial.active||state.wheelOpen){sampleTime=frames=headroom=0;return}
     sampleTime+=elapsed;frames++
-    if(sampleTime<4)return
+    if(sampleTime<2.2)return
     const rate=frames/sampleTime,level=state.quality,target=small?30:60
+    if(rate<target*.72&&level>0){
+      state.quality--;headroom=0;sampleTime=frames=0;resize();return
+    }
+    if(sampleTime<4)return
     headroom=rate>target*.97?headroom+1:0
-    if(rate<target*.7&&level>0)state.quality--
-    else if(headroom>=5&&level<3)state.quality++
-    if(level!==state.quality){resize();headroom=0}
+    if(headroom>=5&&level<3){state.quality++;resize();headroom=0}
     sampleTime=frames=0
   }
   function beginDetention(officer){

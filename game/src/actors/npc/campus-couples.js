@@ -75,7 +75,7 @@ export function cuddle(people,t,hug,kiss){
 
 // A couple on a bench somewhere near the player. They turn up at random, stay a
 // while, and leave with a remark when their bench gets a third person.
-export function benchCouple(parent,benches,world,{make,index=0,say}){
+export function benchCouple(parent,benches,world,{make,release,index=0,say}){
   const group=new T.Group();group.name='BenchCouple'+index;group.visible=false;parent.add(group)
   const people=[],cap=new Capsule(new T.Vector3(),new T.Vector3(),.3),at=new T.Vector3(),last=new T.Vector3()
   const remark=picker(seatRemarks),nosy=picker(stareRemarks)
@@ -102,7 +102,10 @@ export function benchCouple(parent,benches,world,{make,index=0,say}){
     floor=ground(bench.x,bench.z)
     if(Math.abs(bench.y-floor)>1.1){vacate();return}
     const cast=castOf()
-    for(let i=0;i<2;i++){people[i]?.root.removeFromParent();people[i]=make(group,900+index*2+i,cast[i])}
+    for(let i=0;i<2;i++){
+      if(release)release(people[i]);else people[i]?.root.removeFromParent()
+      people[i]=make(group,900+index*2+i,cast[i])
+    }
     phase='seated';mode='chat';next=3+Math.random()*4;hug=kiss=0;stay=100+Math.random()*160;stare=0;told=false;since=0
   }
   const shift=()=>Math.min(.30,Math.max(0,bench.length/2-.62))
@@ -171,5 +174,5 @@ export function benchCouple(parent,benches,world,{make,index=0,say}){
     }
     for(const p of people)p.root.userData.correctClothing?.()
   }
-  return {group,people,onSit,update,vacate,set(m){mode=m;next=99},place(b){vacate();wait=99;bench=b;b.socialReserved=true;floor=ground(b.x,b.z);const cast=[false,true];for(let i=0;i<2;i++){people[i]?.root.removeFromParent();people[i]=make(group,900+index*2+i,cast[i])}phase='seated';stay=1e9},get phase(){return phase},get mode(){return mode},get bench(){return bench}}
+  return {group,people,onSit,update,vacate,set(m){mode=m;next=99},place(b){vacate();wait=99;bench=b;b.socialReserved=true;floor=ground(b.x,b.z);const cast=[false,true];for(let i=0;i<2;i++){if(release)release(people[i]);else people[i]?.root.removeFromParent();people[i]=make(group,900+index*2+i,cast[i])}phase='seated';stay=1e9},get phase(){return phase},get mode(){return mode},get bench(){return bench}}
 }

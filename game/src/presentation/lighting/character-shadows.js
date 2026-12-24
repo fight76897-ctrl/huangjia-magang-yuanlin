@@ -357,11 +357,17 @@ export function characterShadows({renderer,scene,state,hero,floorAt=ground}){
       parts=actorParts(root);cache.set(root,parts)
     }
     const dist=point.setFromMatrixPosition(root.matrixWorld).distanceToSquared(focus)
-    const cast=root===player||root.name==='CampusWildlife'||dist<(level<=1?32:level===2?50:72)**2
+    // Match the sun shadow frustum half-width ([16,16,23,32] m) with margin for oblique shadows.
+    const castLimit=level<=1?19:level===2?27:36
+    const cast=root===player||root.name==='CampusWildlife'||dist<castLimit*castLimit
     for(const m of parts.meshes){
-      m.castShadow=!!(cast&&m.visible&&m.layers.mask&&visible(m,root))
-      if(m.castShadow&&m.isSkinnedMesh){m.receiveShadow=true;m.material.shadowSide=T.DoubleSide}
-      if(!m.castShadow||!level)continue
+      const nextCast=!!(cast&&m.visible&&m.layers.mask&&visible(m,root))
+      if(m.castShadow!==nextCast)m.castShadow=nextCast
+      if(nextCast&&m.isSkinnedMesh){
+        if(!m.receiveShadow)m.receiveShadow=true
+        if(m.material.shadowSide!==T.DoubleSide)m.material.shadowSide=T.DoubleSide
+      }
+      if(!nextCast||!level)continue
       stats.casters++;if(m.isSkinnedMesh)stats.skins++
     }
     if(dist>range*range||state.aerial||root===player&&(state.boat||state.swim||state.lookout))return

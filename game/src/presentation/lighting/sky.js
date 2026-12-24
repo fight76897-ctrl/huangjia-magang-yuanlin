@@ -354,8 +354,9 @@ export function atmosphere(scene,small){
   const moon=vec(.48,.39,-1).normalize(),aerialOrigin=vec(170,0,-440),aerialSun=vec(-1080,1230,830)
   let activeLamp=null,brightness=0
   const reducedMotion=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-  const emitters={cats:[],bikes:[],motors:[]}
-  let wide=false,materials,previous,quality,fall=0,lastWeather,children=-1
+  const emitters={cats:[],bikes:[],motors:[]},shoreTmp=vec(0,0,0),shoreAt=vec(Infinity,0,0)
+  const reflectRanges=small?[0,75,110,150]:[0,100,140,200]
+  let wide=false,materials,previous,quality,fall=0,lastWeather,children=-1,shoreDist=Infinity
   function update(t,p,dusk,state,heading=0){
     const {night=0,weather=0,aerial=false,boat,hour=10.5}=state
     const preset=weatherPresets[weather]||weatherPresets[0]
@@ -440,9 +441,15 @@ export function atmosphere(scene,small){
     lake.material.uniforms.hull.value.set(boat?hull.x:-3000,hull.z)
     uniforms.wakePower.value=boat?T.MathUtils.smoothstep(Math.abs(state.speed??2),.06,2.1):0
     lake.material.uniforms.bow.value.set(Math.sin(heading),-Math.cos(heading))
-    lake.visible=!aerial&&level>0
+    const skipReflect=aerial||level===0||boat||p.y>10
+    if(!skipReflect&&(p.x-shoreAt.x)**2+(p.z-shoreAt.z)**2>1){
+      shoreAt.set(p.x,0,p.z);shoreDist=nearestShore(p,shoreTmp)
+    }
+    // Live Reflector spans all three water rings merged into one 971x909 m box.
+    // Skip its extra full-scene render when far from every bank behind fog/buildings.
+    lake.visible=!aerial&&level>0&&(boat||p.y>10||shoreDist<=reflectRanges[level])
     rocks.visible=grass.visible=lake.visible&&p.z< -210&&p.z> -725&&p.x> -265&&p.x<385
-    distantWater.visible=!lake.visible
+    distantWater.visible=!aerial&&!lake.visible
     sky.visible=!aerial
     if(wide!==aerial){wide=aerial;sun.shadow.needsUpdate=true}
     sky.position.copy(p)

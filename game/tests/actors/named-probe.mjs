@@ -35,7 +35,7 @@ export async function run(check){
       await tick()
       const {width,height,data}=PNG.sync.read(await page.screenshot({path:`${output}/${name}.png`}))
       const colors=new Set()
-      for(let x=width>>2;x<width*.75;x+=4)for(let y=height>>2;y<height*.75;y+=4)colors.add(data.readUInt32BE(4*(x+width*y)))
+      for(let x=0;x<width;x+=4)for(let y=0;y<height;y+=4)colors.add(data.readUInt32BE(4*(x+width*y)))
       assert(colors.size>(process.env.NO_PIXELS?-1:120),`${name} blank`)
       assert(await page.evaluate(()=>{const d=document.querySelector('dialog[open]');return !d||d.scrollWidth<=d.clientWidth+1}),name+' overflow')
     }

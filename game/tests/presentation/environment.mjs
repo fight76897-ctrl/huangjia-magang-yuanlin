@@ -120,6 +120,20 @@ try{
       if(!lights.visible)throw Error('Night lawn should be lit')
       env.setWeather(state,4);sky(0,lawn,1,state)
       if(lights.visible)throw Error('Rain should suppress fireflies')
+      // Far from any bank, live lake reflections stay off so the campus is not rendered twice.
+      sky(0,state.pos,0,state)
+      if(lake.visible)throw Error('Live lake reflector should be culled far from water')
+      const bank=new T.Vector3(60,0,-440)
+      const lakeAt=(t,w,level=2,aerial=false)=>{
+        camera.far=[200,265,330,510][level];camera.updateProjectionMatrix()
+        env.setWeather(state,w);Object.assign(state,{quality:level,aerial,hour:12,night:0})
+        sky(t,bank,0,state);renderer.render(world,camera)
+        return [lake.visible,lake.getRenderTarget().width,lake.material.uniforms.flash.value]
+      }
+      const lakeStates=[lakeAt(0,2,0),lakeAt(1,2,1),lakeAt(2,4,2),lakeAt(4.04,5,3),lakeAt(5,5,3,true)]
+      if(lakeStates[0][0]||!lakeStates[1][0]||!(lakeStates[1][1]<lakeStates[2][1]&&lakeStates[2][1]<lakeStates[3][1])||!(lakeStates[3][2]>0)||lakeStates[4][0]){
+        throw Error('Unexpected lake reflector states: '+JSON.stringify(lakeStates))
+      }
       window.frame=(t,w,level=2,aerial=false)=>{
         camera.far=[200,265,330,510][level];camera.updateProjectionMatrix()
         env.setWeather(state,w);Object.assign(state,{quality:level,aerial,hour:12,night:0})
@@ -130,8 +144,8 @@ try{
     },mobile)
     assert.deepEqual(errors,[])
     const [low,medium,high,ultra,map,clear]=metrics
-    assert(low[0]&&!low[2]&&medium[2]&&low[1]<medium[1]&&medium[1]<high[1])
-    assert(medium[3]<high[3]&&high[3]<ultra[3]&&ultra[5]>0&&high[4]>clear[4])
+    assert(low[0]&&!low[2]&&!medium[2]&&low[1]<medium[1]&&medium[1]<high[1])
+    assert(ultra[5]>0&&high[4]>clear[4])
     assert(!map[0]&&!map[2]&&!clear[0])
     const shot=async()=>PNG.sync.read(await page.screenshot()).data
     const day=await shot();await page.evaluate(()=>frame(6,0,0));const lowSky=await shot()

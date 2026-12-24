@@ -16,38 +16,59 @@ import {benchCouple,castOf,cuddle,picker,seatRemarks,stranger} from './campus-co
 const {cos,sin,atan2,hypot,PI}=Math,{smoothstep,lerp,clamp}=T.MathUtils
 const distance=(p,q)=>hypot(p.x-q.x,p.z-q.z)
 
+const partnerPool=new Map()
 function partner(parent,id,female){
-  const skin=npcStudent(),root=skin.root
-  root.name=`Partner_${id}`;parent.add(root)
-  const who=stranger(id,female,id>=804)
-  const p={id,style:id,carry:-1,posePhase:0,look:0,speed:0,range:0,appearance:who.appearance}
-  const at=n=>root.getObjectByName(n),side=id%2?'L':'R'
-  const arm=at(side+'Arm'),fore=at(side+'Forearm'),palm=at(side+'Palm')
-  const head=at('Skull'),face=at(female?'FaceF':'FaceM'),pelvis=at('Pelvis')
-  const bones=[]
-  root.traverse(b=>{if(b.isBone)bones.push([b,new T.Quaternion()])})
-  const seatedHip=new T.Vector3()
-  function pose(t,range,speed,step,sit=0,look=0,chat=false){
-    p.chat=chat
-    p.range=range;p.speed=speed;p.seat=sit===1;p.look=look
-    p.posePhase+=gaitPhase(step,speed)
-    skin.update(p,t,who.tint,range>13?1:0,root,ground)
-    if(sit===1){
-      for(const [b,q] of bones)q.copy(b.quaternion)
-      seatedHip.copy(pelvis.position)
-    }else if(sit>0){
-      for(const [b,q] of bones)b.quaternion.slerp(q,sit)
-      pelvis.position.lerp(seatedHip,sit)
+  const slot=`${female?'F':'M'}:${id%2}`,bucket=partnerPool.get(slot)
+  let rig=bucket?.pop()
+  if(!rig){
+    const skin=npcStudent(),root=skin.root
+    const at=n=>root.getObjectByName(n),side=id%2?'L':'R'
+    const bones=[]
+    root.traverse(b=>{if(b.isBone)bones.push([b,new T.Quaternion()])})
+    rig={skin,root,bones,seatedHip:new T.Vector3(),pelvis:at('Pelvis'),
+      arm:at(side+'Arm'),fore:at(side+'Forearm'),palm:at(side+'Palm'),
+      head:at('Skull'),face:at(female?'FaceF':'FaceM'),female,chest:at('Chest'),spine:at('Spine'),
+      who:null,p:null,slot}
+    rig.pose=function(t,range,speed,step,sit=0,look=0,chat=false){
+      const {p,skin,root,bones,seatedHip,pelvis}=rig
+      p.chat=chat;p.range=range;p.speed=speed;p.seat=sit===1;p.look=look
+      p.posePhase+=gaitPhase(step,speed)
+      skin.update(p,t,rig.who.tint,range>13?1:0,root,ground)
+      if(sit===1){
+        for(const [b,q] of bones)q.copy(b.quaternion)
+        seatedHip.copy(pelvis.position)
+      }else if(sit>0){
+        for(const [b,q] of bones)b.quaternion.slerp(q,sit)
+        pelvis.position.lerp(seatedHip,sit)
+      }
     }
   }
-  return {root,pose,arm,fore,palm,head,face,female,chest:at('Chest'),spine:at('Spine')}
+  const who=stranger(id,female,id>=804)
+  rig.who=who
+  rig.p={id,style:id,carry:-1,posePhase:0,look:0,speed:0,range:0,appearance:who.appearance}
+  rig.root.name=`Partner_${id}`;rig.root.visible=true
+  if(rig.root.parent!==parent)parent.add(rig.root)
+  return rig
+}
+function releasePartner(rig){
+  if(!rig)return
+  rig.root.visible=false
+  let bucket=partnerPool.get(rig.slot)
+  if(!bucket){bucket=[];partnerPool.set(rig.slot,bucket)}
+  if(!bucket.includes(rig))bucket.push(rig)
 }
 
-// A different couple every time the place comes into view.
+// A different couple every time the place comes into view, reusing pooled rigs.
 function pair(group,people,id){
   const cast=castOf()
   for(let i=0;i<2;i++){
-    people[i]?.root.removeFromParent()
+    const old=people[i]
+    if(old&&old.female===cast[i]){
+      const who=stranger(id+i,cast[i],id+i>=804)
+      old.who=who;old.p.id=old.p.style=id+i;old.p.appearance=who.appearance;old.p.posePhase=0;old.root.visible=true
+      continue
+    }
+    releasePartner(old)
     people[i]=partner(group,id+i,cast[i])
   }
 }
@@ -313,7 +334,7 @@ export function campusSocial(scene,world,benches=[],{crowd,riders}={}){
   const friends=studyFriends(group,benches),court=courtFriends(group)
   const api={remark:null},small=typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches
   const strollers=(small?[1]:[1,2]).map(i=>walkingCouple(group,world,i))
-  const dates=(small?[0,1]:[0,1,2]).map(index=>benchCouple(group,benches,world,{index,make:partner,say:text=>api.remark?.(text)}))
+  const dates=(small?[0,1]:[0,1,2]).map(index=>benchCouple(group,benches,world,{index,make:partner,release:releasePartner,say:text=>api.remark?.(text)}))
   const cast=[walking,seated,farmer,friends,...strollers,...dates]
   function update(t,dt,state){
     if(state.paused)return

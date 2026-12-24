@@ -89,13 +89,13 @@ try{
       await page.reload();await ready();await near('收获番茄');await allBedsVisible();await frame('harvest')
       assert(await page.evaluate(()=>game.garage.fleet.has('panzer')&&!!game.scene.getObjectByName('CampusTank')))
       await click('#interact');await near('播种')
-      assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('smu:commerce:v1')).cash),1040)
+      assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('smu:commerce:v1')).cash),240)
       for(const [key,crop] of [['a','小白菜'],['d','胡萝卜']]){
         await page.keyboard.down(key);await near('收获'+crop);await page.keyboard.up(key)
         await click('#interact');await near('播种')
       }
       assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('smu:garden:1'))),[null,null,null])
-      assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('smu:commerce:v1')).cash),1076)
+      assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('smu:commerce:v1')).cash),276)
       await click('#map');await page.fill('#guideSearch','種菜');await click('.gardenRow[data-key="garden"] .guideGo')
       await near('播种');await tick()
       assert.deepEqual(await page.evaluate(()=>[game.state.pos.x,game.state.pos.z]),[gx,gz])

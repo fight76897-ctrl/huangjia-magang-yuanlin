@@ -185,7 +185,8 @@ for(let count=1;count<=5;count++){
   const result=teamStep(team,count*dt,dt,walker,count)
   assert(!result.caught&&result.distance>10)
   assert.equal(team.guards,guards);assert.equal(guards.length,count)
-  assert.equal(field.children.length,count)
+  assert.equal(field.children.filter(o=>o.name.startsWith('NightPatrolPursuit')).length,count)
+  assert.equal(field.children.length,count*3) // guard root + torch lamp + ground light pool
   for(const g of guards){
     assert(g.model&&g.phase!==undefined&&g.speed>0&&typeof g.pose==='function')
     for(const other of guards)if(g!==other){
@@ -216,7 +217,8 @@ teamStep(team,48,dt,walker,0,1)
 team.reset()
 assert(guards.every(g=>!g.root.visible&&g.speed===0&&g.phase===0))
 teamStep(team,49,dt,walker,5)
-assert.equal(field.children.length,5)
+assert.equal(field.children.filter(o=>o.name.startsWith('NightPatrolPursuit')).length,5)
+assert.equal(field.children.length,15) // 5 guards * (root + torch lamp + ground light pool)
 for(const [i,g] of guards.entries()){
   assert.equal(g,members[i]);assert.equal(g.model,models[i])
   for(const side of ['L','R'])assert.equal(g.root.getObjectsByProperty('name','SecurityBand'+side).length,1)
