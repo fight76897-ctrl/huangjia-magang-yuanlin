@@ -336,7 +336,7 @@ export function createRemotePlayers({scene,world,effects={}}){
       }
     }else if(a.gun)a.gun.visible=false
     if(i.em&&!held(a)&&a.shown==='walk'&&!a.fall)pairPose(model,root,i.em[0],i.em[1],i.em[2]+(performance.now()-a.emAt)/1000)
-    if(i.dr&&a.mode==='car')effects.drift?.(root.position,-a.yaw)
+    if(i.dr&&(a.mode==='car'||a.mode==='scooter'))effects.drift?.(root.position,-a.yaw,a.mode)
     if(i.ni&&(a.mode==='car'||a.mode==='scooter'))effects.nitro?.(root.position,-a.yaw,a.mode)
   }
 

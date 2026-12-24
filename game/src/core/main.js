@@ -738,6 +738,8 @@ async function boot(){
         if(drive.braking)out.br=true
         if(drive.reverse)out.rv=true
         if(state.headlights!=null)out.lt=state.headlights
+        if(state.drift?.on&&state.speed>3)out.dr=true
+        if(state.nitro)out.ni=true
         if(v)out.ve=[v.color,v.style||'',v.model??null,v.glass?1:0,v.width,v.height,v.length,v.radius??0]
       }else{
         if(state.pose)out.po=state.pose
@@ -832,6 +834,8 @@ async function boot(){
     turn(x,y){if(state.paused)return;state.yaw+=x;pitch=clamp(pitch+y,-.8,.94)},
     bump(kept){motion.scale(kept);shake(.35,'thud')},
     free:(x,z)=>state.mode==='car'?fitsCar(x,z,heading):canStep(pos.x,pos.z,x,z)}})
+  // Friends' slides and nitro are drawn by the same effects as this player's.
+  Object.assign(mp.effects,quests.drift.effects)
   function openStop(key){
     if(detention)return
     finish()
@@ -994,6 +998,7 @@ async function boot(){
     return false
   }
   function walk(dt,draw=true){
+    state.drift=null
     if(dive)return advanceDive(dt,draw)
     if(state.rest){
       if(joyX||joyZ)getUp()
@@ -1033,7 +1038,7 @@ async function boot(){
     if(xInput||zInput)state.pose=null
     state.surface=state.swim?'water':surfaceAt(state,sites)
     const strafe=state.first||state.shoulder||(!boost&&zInput>=0&&!!(xInput||zInput))
-    const {speed:signed,rotation,steering,braking}=motion.advance({mode:state.swim?'swim':state.boat?'boat':state.tank?'tank':state.mode,
+    const {speed:signed,rotation,steering,braking,drifting,slip}=motion.advance({mode:state.swim?'swim':state.boat?'boat':state.tank?'tank':state.mode,
       x:xInput,z:zInput,yaw:state.yaw,heading,boost,brisk:key('KeyC'),strafe,brake:state.brake||key('Space'),
       wet:isRaining(state),surface:state.surface,air:lift>0,tune:state.tune},dt)
     let canTurn=!driving||!rotation||fitsCar(pos.x,pos.z,heading+rotation)
@@ -1045,10 +1050,12 @@ async function boot(){
     }
     if(canTurn)heading+=rotation
     drive.steer=steering;drive.braking=!!braking;drive.reverse=signed<-.05
+    if(motor&&!state.tank)state.drift={on:drifting,slip}
     if(motor){
       if(canTurn)state.yaw+=rotation
       else vel.set(Math.sin(heading)*signed,0,-Math.cos(heading)*signed)
-      if(!drag&&signed>1&&!state.tank)state.yaw+=Math.sin(heading-state.yaw)*dt*4
+      // While sliding the camera looks where the car is going, not where it points.
+      if(!drag&&signed>1&&!state.tank)state.yaw+=Math.sin(heading-slip*.7-state.yaw)*dt*4
     }
     hero.root.rotation.y=-heading
     const speed=vel.length()

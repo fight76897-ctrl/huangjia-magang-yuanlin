@@ -455,6 +455,7 @@
     "src/presentation/phone/phone-apps.js",
     "src/presentation/phone/phone.js",
     "src/vehicles/car/car-models.js",
+    "src/vehicles/drift.js",
     "src/world/map/routes.js"
   ],
   "src/gameplay/missions/orders.js": [],
@@ -1041,6 +1042,11 @@
     "src/physics/movement/motion.js",
     "src/vehicles/bicycle/cycling.js",
     "src/vehicles/car/car-models.js"
+  ],
+  "src/vehicles/drift.css": [],
+  "src/vehicles/drift.js": [
+    "src/gameplay/missions/mission-scene.js",
+    "src/vehicles/drift.css"
   ],
   "src/vehicles/scooter/board-scooter.js": [
     "src/actors/avatar/avatar-mesh.js",
