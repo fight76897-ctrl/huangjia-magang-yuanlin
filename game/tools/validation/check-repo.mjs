@@ -9,6 +9,8 @@ import {blendData,clearEditorPaths} from './portable-blend.mjs'
 
 const script=fileURLToPath(import.meta.url)
 const rootFiles=['.gitignore','.gitattributes','README.md',html,zip]
+// GitHub's community files may sit at the root, but the repository does not need them.
+const communityFiles=['SECURITY.md']
 const rootDirs=['game','media','.github']
 const gameFiles=['package.json','package-lock.json','index.html']
 const gameDirs=['src','tools','tests','art','data','docs']
@@ -179,7 +181,7 @@ export function checkRepository(root){
           if(trackedDocs.has(file))errors.push(`tracked Markdown in generated or private directory: ${file}`)
           else continue
         }
-        const allowed=dir==='.'?(entry.isDirectory()?rootDirs:rootFiles):(entry.isDirectory()?gameDirs:gameFiles)
+        const allowed=dir==='.'?(entry.isDirectory()?rootDirs:[...rootFiles,...communityFiles]):(entry.isDirectory()?gameDirs:gameFiles)
         if(!allowed.includes(entry.name)){
           errors.push(`unexpected ${dir==='.'?'root':'game'} entry: ${file}`)
           if(entry.isDirectory()&&!trackedDocs.has(file))continue
