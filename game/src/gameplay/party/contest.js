@@ -43,6 +43,7 @@ export function createContest({game,config,net,done,chime,finish}){
     const again=host?node('button',{type:'button',className:'main',textContent:'再比一局',onclick:()=>done.again()}):null
     const back=node('button',{type:'button',textContent:'返回',onclick:()=>{const running=session;close();if(running)finish()}})
     result.replaceChildren(node('h3',{textContent:verdict}),node('small',{textContent:game.name}),
+      done.receipt??'',
       node('ol',{},...ranked.map((r,i)=>node('li',{className:r.id===me?'me':''},
         node('s',{textContent:r.left?'—':medals[i]??i+1}),node('span',{textContent:r.id===me?'我':r.name}),
         node('em',{textContent:r.left?'中途离开':r.done?r.text:`${r.text}（超时）`})))),
@@ -66,7 +67,9 @@ export function createContest({game,config,net,done,chime,finish}){
     if(phase==='over')return
     phase='over';count.textContent=''
     document.body.classList.add('contest-over')
-    const first=order()[0]
+    const ranked=order(),first=ranked[0]
+    const draw=ranked.some(r=>r.left||!r.done)||ranked[1]?.score===first.score
+    done.result?.(draw?0:first.id===me?1:-1)
     chime?.(first.id===me?784:392,.4,.1,first.id===me?1568:262)
     quit.hidden=true
     render()

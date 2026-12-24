@@ -12,7 +12,7 @@ try{
   await server.listen()
   const url=server.resolvedUrls.local[0]
   browser=await chromium.launch({channel:process.env.BROWSER||'chrome',args:['--enable-unsafe-swiftshader']})
-  const ctx=await browser.newContext({viewport:{width:1280,height:800}})
+  const ctx=await browser.newContext({viewport:{width:1280,height:800},deviceScaleFactor:.75})
   const p1=await ctx.newPage(),p2=await ctx.newPage()
   const errors=[]
   for(const [tag,p] of [['host',p1],['guest',p2]]){
@@ -25,7 +25,8 @@ try{
 
   // 1. Room-code join (WebRTC P2P primary, seamless fallback relay if UDP/ICE is blocked)
   await p1.click('#hudMenu')
-  await p1.click('#multiplayer')
+  await p1.click('#party')
+  await p1.click('#partyLobby .pl-room')
   await p1.waitForSelector('#mpCreate')
   await p1.fill('#mpName','房主小陈')
   await p1.click('#mpCreate')
@@ -37,8 +38,9 @@ try{
   await p2.click('#multiplayer')
   await p2.waitForSelector('#mpCode')
   await p2.fill('#mpName','队友小李')
-  await p2.fill('#mpCode',code)
-  await p2.click('#mpJoin')
+  await p2.fill('#mpCode',code.toLowerCase())
+  assert.equal(await p2.inputValue('#mpCode'),code)
+  await p2.press('#mpCode','Enter')
 
   try{
     await p1.waitForFunction(()=>document.querySelectorAll('.mp-peers li').length===2,null,{timeout:12000})
@@ -49,6 +51,10 @@ try{
     throw e
   }
   const hostStatus=(await p1.textContent('.mp-status')).trim()
+  assert(!await p1.locator('.mp-settings').evaluate(el=>el.open))
+  await p1.click('.mp-settings summary')
+  assert(await p1.isVisible('#mpSyncWorld'))
+  await p1.click('.mp-settings summary')
   await p1.screenshot({path:`${out}/host-connected.png`})
 
   // Send chat from guest -> host
@@ -89,14 +95,17 @@ try{
   await p2.click('#handset .ph-shut')
   console.log('Phone chat, typing preview and private delivery passed')
 
-  await p1.click('#mpBadge');await p1.click('#mpParty')
-  const track=p1.locator('#partyLobby .pl-card').filter({hasText:'南方大道赛车'})
+  await p1.click('#phone');await p1.click('#handset button[data-app="chat"]')
+  await p1.click('#handset .ph-party')
+  await p1.waitForSelector('#handset',{state:'hidden'})
+  const track=p1.locator('#partyLobby [data-game="race-avenue"]')
+  assert.equal(await track.locator('select[name=seats]').inputValue(),'2')
   await track.getByRole('button',{name:'邀请好友赛车'}).click()
   await p2.locator('#partyInvite').getByRole('button',{name:'加入'}).click()
   for(const p of [p1,p2]){
     await p.waitForSelector('#contestHud.race li:nth-child(2)')
     assert.equal(await p.locator('#contestHud.race li').count(),2)
-    assert.match(await p.textContent('#mission header'),/南方大道/)
+    assert.match(await p.textContent('#mission header'),/图书馆.*凌云塔/)
     await p.waitForSelector('#nitroGauge:not([hidden])')
   }
   await p1.screenshot({path:`${out}/friend-race.png`})
@@ -105,6 +114,47 @@ try{
     await p.waitForSelector('#contestHud',{state:'detached'})
   }
   console.log('Friend race invitation, grid, nitro HUD and exit passed')
+
+  // Race together with a larger field, then check both clients see one holder.
+  await p1.click('#mpBadge');await p1.click('#mpParty')
+  await track.locator('select[name=seats]').selectOption('5')
+  await track.locator('select[name=mode]').selectOption('car')
+  await track.getByRole('button',{name:'邀请好友赛车'}).click()
+  await p2.locator('#partyInvite').getByRole('button',{name:'加入'}).click()
+  for(const p of [p1,p2]){
+    await p.waitForSelector('#contestHud.race li:nth-child(5)')
+    assert.equal(await p.locator('#contestHud.race li').count(),5)
+    assert.equal(await p.locator('#contestHud.race li').filter({hasText:'AI'}).count(),3)
+  }
+  for(const p of [p1,p2]){
+    await p.locator('#mission button[aria-label="放弃任务"]').dblclick()
+    await p.waitForSelector('#contestHud',{state:'detached'})
+  }
+  await p1.click('#mpBadge');await p1.click('#mpParty')
+  const bomb=p1.locator('#partyLobby [data-game=bomb]')
+  await p2.click('#phone');await p2.click('#handset button[data-app="chat"]')
+  await bomb.locator('select[name=seats]').selectOption('7')
+  await bomb.getByRole('button',{name:'邀请好友一起'}).click()
+  await p2.locator('#handset #partyInvite').waitFor()
+  await p2.screenshot({path:`${out}/phone-invitation.png`})
+  await p2.locator('#handset #partyInvite').getByRole('button',{name:'加入'}).click()
+  await p2.waitForSelector('#handset',{state:'hidden'})
+  for(const p of [p1,p2]){
+    try{
+      await p.waitForFunction(()=>Array.from(document.querySelectorAll('.pt-roster em')).some(e=>e.textContent==='💣'),null,{timeout:90000})
+    }catch(error){
+      for(const [i,screen] of [p1,p2].entries()){
+        await screen.screenshot({path:`${out}/phone-failure-${i}.png`})
+        console.error(i,await screen.evaluate(()=>({open:[...document.querySelectorAll('dialog[open]')].map(d=>d.id),body:document.body.innerText.slice(-480)})))
+      }
+      throw error
+    }
+    assert.equal(await p.locator('.pt-roster li').count(),7)
+    assert.equal(await p.locator('.pt-roster em').filter({hasText:'💣'}).count(),1)
+  }
+  await p1.keyboard.press('Escape')
+  for(const p of [p1,p2])await p.waitForSelector('#partyHud',{state:'detached'})
+  console.log('Five-driver race with three bots and single bomb for seven players passed')
 
   // Leave room on both pages
   await p1.click('#mpBadge');await p1.click('#mpLeave');await p1.click('#close')

@@ -7,7 +7,10 @@ import {compressModels} from '../../tools/build/offline-game.mjs'
 import {PNG} from 'pngjs'
 import {lakeSteps,waterLevel,hong,deyue,mixPoint} from '../../src/world/map/layout.js'
 
-const dir=process.env.JING_LAKE_OUT||'local/test-output/semester',views=[]
+const dir=process.env.JING_LAKE_OUT||'local/test-output/semester',views=[],vaults=[]
+const bridgeOnly=process.argv.includes('--bridge-only'),failures=[]
+const [bridgeX,bridgeZ]=mixPoint(...hong.points,.5)
+const bridgeYaw=Math.atan2(hong.points[1][1]-hong.points[0][1],hong.points[1][0]-hong.points[0][0])
 // Reuse the two stair approaches and the measured launch points on both shores.
 // The contact positions are exact tangencies against the slanted railings.
 const stairs=lakeSteps.map((s,i)=>[i?'east-steps':'west-steps',...s.at(s.length-.7,i?1.2:2.7)])
@@ -21,6 +24,27 @@ mkdirSync(dir,{recursive:true})
 const probe={name:'jing-lake',enforce:'pre',transform(code,id){
   if(id.endsWith('/src/core/main.js'))return code.replace('openStop(firstStop)',`window.lake={
     state,travel,changeMode,sail,swimRootDepth,gender,
+    // Advance the real fixed-step controller. Hold the selected frame while
+    // Playwright encodes the screenshot, independent of GPU and I/O latency.
+    hold(){renderer.setAnimationLoop(null)},
+    advance(seconds){
+      const n=Math.max(1,Math.ceil(seconds*30)),render=renderer.render
+      try{
+        renderer.render=()=>{}
+        for(let i=1;i<n;i++)frame(prev+seconds*1000/n)
+      }finally{renderer.render=render}
+      frame(prev+seconds*1000/n)
+    },
+    bridge(){
+      const model=hero.avatar.model,path=dive?.path
+      const joint=name=>hero.root.worldToLocal(model.getObjectByName(name).getWorldPosition(new T.Vector3()))
+      const l=joint('LAnkle'),r=joint('RAnkle'),lp=joint('LPalm'),rp=joint('RPalm')
+      return {x:pos.x,y:pos.y,z:pos.z,yaw:state.yaw,ground:ground(pos.x,pos.z),onBridge:nearPath(hong,pos.x,pos.z),
+        vault:!!path?.vault,side:path?.side,progress:dive?dive.elapsed/path.duration:null,duration:path?.duration,
+        air:!!state.air,swim:!!state.swim,atWater:this.atWater,mode:state.mode,boat:!!state.boat,speed:state.speed,
+        ripples:this.ripples,action:state.near?.label,view:this.view(),
+        feet:[l.y,r.y],hands:[lp.y,rp.y],span:rp.x-lp.x,reach:joint('Skull').z-Math.max(lp.z,rp.z)}
+    },
     view(){
       const model=hero.avatar.model,bank=scene.getObjectByName('Lake_StoneBanks')
       const joint=name=>model.getObjectByName(name).getWorldPosition(new T.Vector3())
@@ -53,7 +77,7 @@ try{
     const page=await browser.newPage({viewport:{width,height:i?844:760},hasTouch:!!i,isMobile:!!i}),errors=[]
     page.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)})
     await page.route('**/*',r=>r.request().isNavigationRequest()?r.fulfill({contentType:'text/html',body:html}):r.abort())
-    await page.goto('http://lake.test/#'+(i?'eastSteps':'westSteps'))
+    await page.goto('http://lake.test/#'+(bridgeOnly?'hongqiao':i?'eastSteps':'westSteps'),{timeout:90000})
     await page.waitForFunction(()=>window.lake&&document.querySelector('#load[hidden]'),null,{timeout:90000})
     await page.evaluate(f=>lake.gender(f),!!i)
     const tick=()=>page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))))
@@ -76,6 +100,93 @@ try{
     const go=async p=>{await page.evaluate(p=>lake.travel(p),p);await tick()}
     const jump=()=>i?page.locator('#jump').tap():page.keyboard.press('Space')
     const interact=()=>i?page.locator('#interact').tap():page.keyboard.press('e')
+    async function bridge(){
+      await page.evaluate(()=>{
+        lake.hold()
+        lake.inputs=[]
+        for(const type of ['pointerdown','pointerup','click','keydown'])document.addEventListener(type,e=>{
+          const id=e.target.closest?.('button,#stick')?.id||e.target.id
+          lake.inputs.push({type,id,code:e.code,pointer:e.pointerType,trusted:e.isTrusted,time:Math.round(e.timeStamp)})
+        },true)
+      })
+      const advance=async(seconds,gesture=false)=>{
+        const started=performance.now()
+        const frame=await page.evaluate(seconds=>{lake.advance(seconds);return lake.bridge()},seconds)
+        // Touch recognition runs on the browser clock. Compressing a long hold
+        // into a quick swipe can suppress the tap that follows a fling.
+        const remaining=seconds*1000-(performance.now()-started)
+        if(i&&gesture&&remaining>0)await page.waitForTimeout(remaining)
+        return frame
+      }
+      for(const side of [-1,1])for(const control of ['jump','interact']){
+        const yaw=bridgeYaw+(side<0?Math.PI:0),dx=Math.sin(yaw),dz=-Math.cos(yaw)
+        const label=`hongqiao-${width}-${side<0?'east':'west'}-${control}`
+        const run={label,width,side,control,frames:{}}
+        const outward=p=>(p.x-bridgeX)*dx+(p.z-bridgeZ)*dz
+        const along=p=>(p.x-bridgeX)*dz-(p.z-bridgeZ)*dx
+        const check=(ok,why,p)=>assert(ok,`${label} ${why} ${JSON.stringify(p)}`)
+        async function record(name,p,capture=true){
+          run.frames[name]=p
+          if(capture)await shot(label+'-'+name)
+          const v=p.view
+          check(v.visible&&!v.covered&&v.sex===(i?'F':'M')&&v.screen.every(x=>Math.abs(x)<1),name+' framing',p)
+        }
+        try{
+          await page.evaluate(p=>{lake.inputs.length=0;lake.travel(p)},{x:bridgeX,z:bridgeZ,yaw,field:true,pitch:.25})
+          const center=await advance(.18)
+          check(center.onBridge&&!center.air&&!center.swim&&Math.abs(outward(center))<.1,'midpoint',center)
+          const release=await move()
+          try{await advance(1.53,true)}finally{await release()}
+          const start=await advance(.28,true)
+          await record('ready',start,control==='jump')
+          check(start.onBridge&&outward(start)>2.25&&outward(start)<3.22&&Math.abs(along(start))<.15,'approach',start)
+          check(start.action==='翻越栏杆跳水'&&await page.locator('#interact').isVisible(),'rail action',start)
+          if(control==='jump')await jump()
+          else await interact()
+          // On touch Chromium dispatches the synthesized click after touchend.
+          await page.waitForFunction(()=>lake.diving||lake.state.air,null,{timeout:3500})
+          let p=await page.evaluate(()=>lake.bridge())
+          check(p.vault&&p.side===side&&p.air&&!p.swim,'launch',p)
+          for(const [name,u] of [['brace',.21],['tuck',.44],['spread',.635],['dive',.85]]){
+            p=await advance((u-p.progress)*p.duration)
+            await record(name,p,control==='jump'||name==='tuck')
+            check(p.vault&&p.side===side&&Math.abs(p.progress-u)<.012&&p.air&&!p.swim&&!p.boat,name,p)
+          }
+          const {brace,tuck,spread,dive}=run.frames
+          check(brace.hands.every(h=>Math.abs(h+brace.y-start.y-1.115)<.09),'hands at rail',brace)
+          check(tuck.y>start.y+1.4&&Math.min(...tuck.feet)>.62,'feet over rail',tuck)
+          check(spread.span>1.05&&dive.reach>.18,'extension',dive)
+          const water=await advance((1-p.progress)*p.duration+.45)
+          await record('tread',water,control==='jump')
+          check(water.atWater&&!water.vault&&water.view.clip==='Tread'&&water.view.head>.05&&outward(water)>7,'splash',water)
+          const stop=await move()
+          let swim
+          try{swim=await advance(1.25,true);await record('swim',swim,control==='jump')}finally{await stop()}
+          check(swim.atWater&&swim.ripples>0&&outward(swim)-outward(water)>.85&&['Swim','Breaststroke'].includes(swim.view.clip),'swim',swim)
+          const resting=await advance(.45,true)
+          check(resting.action==='返回入水处'&&await page.locator('#interact').isVisible(),'return button',resting)
+          await interact()
+          await page.waitForFunction(()=>!lake.state.swim,null,{timeout:3500})
+          const back=await advance(.3),inset=outward(start)-outward(back)
+          await record('return',back,control==='jump')
+          check(back.onBridge&&!back.vault&&!back.swim&&!back.air&&!back.boat&&back.mode==='walk'&&Math.abs(back.y-back.ground)<.02&&
+            Math.abs(along(back))<.18&&outward(back)>0&&inset>.4&&inset<1.75,'return to same side',back)
+          assert.deepEqual(errors,[])
+          run.passed=true
+          console.log(label,'passed, swim distance',+(outward(swim)-outward(water)).toFixed(3),'return inset',+inset.toFixed(3))
+        }catch(error){
+          run.error=error.message
+          run.failureState=await page.evaluate(()=>lake.bridge()).catch(()=>null)
+          await page.screenshot({path:`${dir}/${label}-failed.png`}).catch(()=>{})
+          console.error(label,error.message)
+          failures.push(error)
+        }finally{
+          run.inputs=await page.evaluate(()=>lake.inputs).catch(()=>[])
+          vaults.push(run);writeFileSync(dir+'/hongqiao.json',JSON.stringify(vaults,null,2)+'\n')
+        }
+      }
+    }
+    if(bridgeOnly){await bridge();await page.close();continue}
     async function tread(name){
       const samples=await page.evaluate(async()=>{
         const frames=[]
@@ -145,7 +256,9 @@ try{
     console.log(width,'takeoff, free swim, exit, return, interrupt, bridge and 8 treading views passed')
     await page.evaluate(()=>lake.sail());await tick()
     assert(await page.evaluate(()=>lake.state.boat&&!lake.state.swim&&!lake.diving));assert.deepEqual(errors,[])
+    await bridge()
     await page.close()
   }
-  writeFileSync(dir+'/jing-lake-views.json',JSON.stringify(views,null,2)+'\n')
+  if(!bridgeOnly)writeFileSync(dir+'/jing-lake-views.json',JSON.stringify(views,null,2)+'\n')
+  if(failures.length)throw new AggregateError(failures,'Hongqiao vault checks failed')
 }finally{await browser.close()}

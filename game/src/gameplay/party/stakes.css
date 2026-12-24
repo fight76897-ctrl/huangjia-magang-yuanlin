@@ -1,0 +1,15 @@
+#partyStakeConfirm{width:min(370px,92vw);max-height:90dvh;overflow:auto;padding:20px;border:1px solid #c9dbd4;border-radius:8px;color:#183c36;background:#fff}
+#partyStakeConfirm::backdrop{background:#031a1baa}
+#partyStakeConfirm h3{margin:0 0 16px;font-size:18px;line-height:1.4}
+#partyStakeConfirm label,#partyStakeConfirm footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px;font-weight:700}
+#partyStakeConfirm select{flex:1;min-width:100px;max-width:100%;padding:6px;border:1px solid #bfd1cd;border-radius:6px;background:#fff;color:inherit;font:inherit;min-height:40px}
+#partyStakeConfirm p{margin:14px 0 6px;font-size:14px;line-height:1.65}
+#partyStakeConfirm small{display:block;color:#526b63;font-size:13px}
+#partyStakeConfirm footer{justify-content:flex-end;margin-top:18px}
+#partyStakeConfirm button,:is(body,#game)>#partyInvite.with-stake button{padding:10px 14px;min-height:42px;border:0;border-radius:6px;font:inherit;font-weight:700;cursor:pointer}
+#partyStakeConfirm button:first-child{background:#e2ece7;color:#22453c}
+#partyStakeConfirm button:last-child{background:#126652;color:white}
+#partyStakeConfirm button:disabled{opacity:.5;cursor:default}
+:is(body,#game)>#partyInvite.with-stake{width:min(440px,92vw);max-height:80dvh;overflow:auto;flex-wrap:wrap;justify-content:flex-end;border-radius:8px;line-height:1.55}
+:is(body,#game)>#partyInvite.with-stake>div{width:100%;overflow-wrap:anywhere}
+:is(body,#game)>#partyInvite.with-stake span{display:block;margin-top:5px;color:#405e56;font-size:14px}

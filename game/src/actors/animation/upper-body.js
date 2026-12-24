@@ -3,13 +3,14 @@
 import * as T from 'three'
 
 const {smoothstep}=T.MathUtils
-export const punchTime=.42
-export const punchStrike=.17 // the moment the fist arrives
+export const punchTime=.38
+export const punchStrike=.125 // first frame at full reach
+export const punchCooldown=.44,punchBuffer=.1
 
 export function punchPhase(age){
   if(!(age>=0&&age<punchTime))return null
-  return {w:smoothstep(age,0,.07)*(1-smoothstep(age,.3,punchTime)),
-    k:smoothstep(age,.07,punchStrike)*(1-smoothstep(age,.24,.36))}
+  return {w:smoothstep(age,0,.055)*(1-smoothstep(age,.25,punchTime)),
+    k:smoothstep(age,.045,punchStrike)*(1-smoothstep(age,.185,.32))}
 }
 
 const up=new T.Vector3(0,1,0),ahead=new T.Vector3(),right=new T.Vector3()

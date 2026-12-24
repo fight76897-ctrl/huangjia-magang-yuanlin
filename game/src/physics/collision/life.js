@@ -62,8 +62,12 @@ export function impact(a,b,c,d,dt,vehicle,rider,car=false){
   const offset=(dz*normal.x-dx*normal.z)/Math.sqrt(travel2)
   const playerClosing=(ux*normal.x+uz*normal.z)/dt
   const otherClosing=impactSpeed-playerClosing
-  const other=playerClosing>0||incoming!=='walk'&&impactSpeed>=3.5
-  const player=mode!=='car'&&(incoming!=='walk'||impactSpeed>=3.5&&mode!=='scooter'||mode==='scooter'&&impactSpeed>=6.5)
+  // Two walkers approaching each other can exceed the fall speed together.
+  // Require the runner's own speed along the contact normal as well.
+  const foot=mode==='walk'&&incoming==='walk'
+  const runner=playerClosing>=3.5-1e-8&&impactSpeed>=3.5
+  const other=foot?runner:playerClosing>0||incoming!=='walk'&&impactSpeed>=3.5
+  const player=foot?runner:mode!=='car'&&(incoming!=='walk'||impactSpeed>=3.5&&mode!=='scooter'||mode==='scooter'&&impactSpeed>=6.5)
   return {mode,playerMode:incoming!=='walk'&&otherClosing>0?incoming:mode,player,other,
     normal,impactSpeed,force:impactSpeed,closingSpeed:impactSpeed,side:offset<0?-1:1,offset,
     dx:normal.x,dz:normal.z,timeOfImpact:u*dt,radius}
@@ -95,7 +99,7 @@ const studentIds=new Set(['lin-zhixia','chen-yuhang','zhou-yuan','su-qing','lian
 
 // Each pair must separate before another impulse can be applied.
 const contacts=new WeakMap()
-export function contactImpact(actor,a,b,dt,mode,onStudentHit,hull=null){
+export function contactImpact(actor,a,b,dt,mode,onStudentHit,hull=null,running=true){
   const d=actor.root.position,latched=contacts.get(actor),solid=hull?.active
   if(latched){
     if(solid?hull.gap(d.x,d.z)<personRadius+.16:b.distanceToSquared(d)<latched*latched)return null
@@ -106,6 +110,7 @@ export function contactImpact(actor,a,b,dt,mode,onStudentHit,hull=null){
   const hit=solid?hullImpact(a,b,actor.previous,d,dt,mode,rider,hull):impact(a,b,actor.previous,d,dt,mode,rider)
   if(!hit)return null
   contacts.set(actor,hit.radius+.2)
+  if(mode==='walk'&&!rider&&!running)return null
   if(onStudentHit&&hit.other&&hit.mode!=='walk'&&actor.visitor==null&&
     (actor.student||actor.riding||studentIds.has(actor.id))){
     // An oncoming rider can launch even against a stationary vehicle. Require
@@ -233,7 +238,7 @@ export function campusLife(scene,world,owned=()=>false){
       if(flee)s.stride+=gaitPhase(s.root.position.distanceTo(s.previous),flee)
       s.down=false
       if(active&&previous&&(!playerHit||wheels)&&t>s.protectedUntil&&s.previous.distanceToSquared(s.root.position)<1){
-        const hit=contactImpact(s,previous,state.pos,dt,state.mode,state.onStudentHit,state.hull)
+        const hit=contactImpact(s,previous,state.pos,dt,state.mode,state.onStudentHit,state.hull,!!state.runningContact)
         if(hit){
           state.onContact?.(hit,s)
           if(hit.player||state.mode==='car'&&hit.impactSpeed>=3.5)playerHit??=hit

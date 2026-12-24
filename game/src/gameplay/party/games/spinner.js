@@ -5,7 +5,7 @@ import {waterLevel} from '../../../world/map/layout.js'
 import {yawOf,flat} from '../stage.js'
 import {sectors} from './raft.js'
 
-const C={x:70,z:-468},TOP=waterLevel+1.6,INNER=4.8,R=8.5,LOW=.42,HIGH=2.05
+const C={x:70,z:-468},TOP=waterLevel+1.6,INNER=5.6,R=10.8,LOW=.42,HIGH=2.05
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
 // Angle of each bar as a function of the time alone, so all screens agree.
 const sweep=(t,base,gain,top)=>{const knee=(top-base)/gain;return t<knee?base*t+gain*t*t/2:base*knee+gain*knee*knee/2+top*(t-knee)}
@@ -18,8 +18,9 @@ export default {
   buttons:{punch:'出拳',jump:'跳'},
   create(S){
     const art=S.art
-    const raft=sectors(art,{x:C.x,z:C.z,top:TOP,inner:INNER,outer:R,count:10,colors:[0x6db6e8,0xf7c948],start:40,gap:2.6,random:S.rng})
-    art.disc(INNER-.06,0xfff1c9,C.x,TOP+.006,C.z,undefined,undefined,INNER-.4)
+    const start=S.actors.length<=3?28:40
+    const raft=sectors(art,{x:C.x,z:C.z,top:TOP,inner:INNER,outer:R,count:12,colors:[0x6db6e8,0xf7c948],start,gap:2.6,random:S.rng})
+    const rim=art.disc(INNER-.06,0xfff1c9,C.x,TOP+.006,C.z,undefined,undefined,INNER-.4)
     art.cyl(.62,.72,2.6,0x2f6f66,C.x,TOP+1.3,C.z)
     art.ball(.55,0xef5b5b,C.x,TOP+2.75,C.z)
     const arm=(height,radius,color,length)=>{
@@ -36,8 +37,13 @@ export default {
       const dx=a.pos.x-C.x,dz=a.pos.z-C.z,d=Math.hypot(dx,dz),h=a.pos.y-TOP
       if(d<.8||d>R+.6||h<-.2)return null
       const phi=Math.atan2(dz,dx),t=S.time
-      for(const [angle,dir,width,hits] of [[low(t),1,.47,h<LOW+.12],[high(t),-1,.44,h>HIGH-1.75&&h<HIGH]]){
-        if(!hits||Math.abs(wrap(phi-angle))>width/d)continue
+      const prev=a.data.sweep
+      a.data.sweep={phi,t}
+      for(const [rotation,dir,width,hits] of [[low,1,.47,h<LOW+.12],[high,-1,.44,h>HIGH-1.75&&h<HIGH]]){
+        const angle=rotation(t),gap=wrap(phi-angle)
+        // The far tip can move farther than its own diameter in a single tick.
+        const crossed=prev&&t-prev.t<=.08&&Math.abs(gap)<.6&&gap*wrap(prev.phi-rotation(prev.t))<=0
+        if(!hits||!crossed&&Math.abs(gap)>width/d)continue
         // Flung the way the bar is moving, and outward.
         return {x:-Math.sin(angle)*dir*.85+dx/d*.55,z:Math.cos(angle)*dir*.85+dz/d*.55}
       }
@@ -46,12 +52,13 @@ export default {
     const knock=(a,dir)=>S.hit(a,null,{dir,force:9.5,up:4.2,down:1.1})
     const G={
       rules:'红色低杆扫过来时按空格跳过去；紫色高杆经过时不要跳。\n被扫中会飞出去，掉进湖里出局。\n出拳或 Shift 冲撞能把别人顶到杆子上、撞下水，撞空会踉跄。',
+      bounds:{...C,radius:R},
       camDist:11,pitch:.62,camFloor:TOP,killY:waterLevel-.9,
-      spawn(i,n){const a=(i+.5)/n*Math.PI*2;return {x:C.x+Math.cos(a)*4,z:C.z+Math.sin(a)*4,y:TOP,yaw:yawOf(-Math.cos(a),-Math.sin(a))}},
+      spawn(i,n){const a=(i+.65)/n*Math.PI*2;return {x:C.x+Math.cos(a)*5,z:C.z+Math.sin(a)*5,y:TOP,yaw:yawOf(-Math.cos(a),-Math.sin(a))}},
       floor:(x,z,y)=>y<TOP-.45?null:raft.holds(x,z)?TOP:null,
       collide(a){
         const dx=a.pos.x-C.x,dz=a.pos.z-C.z,d=Math.hypot(dx,dz)
-        if(d<1){a.pos.x=C.x+dx/(d||1);a.pos.z=C.z+dz/(d||1)}
+        if(d<1){a.pos.x=C.x+(d?dx/d:1);a.pos.z=C.z+(d?dz/d:0)}
       },
       special(a,v){if(v?.bar&&a.alive)knock(a,{x:v.bar[0],z:v.bar[1]})},
       local(){
@@ -64,8 +71,9 @@ export default {
         const intent={x:0,z:0,jump:false},d=a.data
         const cx=a.pos.x-C.x,cz=a.pos.z-C.z,r=Math.hypot(cx,cz)||1,phi=Math.atan2(cz,cx),edge=raft.edge(phi)
         // Stay on the planks, a comfortable way from the hub.
-        const want=Math.min(edge-1.3,d.ring??=2.6+S.rng()*2.2)
-        intent.x=-cx/r*(r-want)*.5;intent.z=-cz/r*(r-want)*.5
+        const want=Math.max(1.15,Math.min(edge-1.3,d.ring??=3+S.rng()*4.6))
+        const inward=Math.max(-.9,Math.min(.9,(r-want)*.55))
+        intent.x=-cx/r*inward;intent.z=-cz/r*inward
         d.drift=(d.drift??0)+(S.rng()-.5)*dt*3;d.drift*=.99
         intent.x+=-cz/r*Math.sin(d.drift)*.4;intent.z+=cx/r*Math.sin(d.drift)*.4
         // Time until the low bar arrives here.
@@ -96,11 +104,12 @@ export default {
       fell(a){if(a.alive){S.emit({e:'splash',x:a.pos.x,z:a.pos.z});S.out(a,'掉进湖里了')}},
       render(dt){
         raft.update(S.time,dt,S.chime)
+        rim.scale.setScalar(raft.scale)
         lowBar.rotation.y=-low(S.time);highBar.rotation.y=-high(S.time)
         const turn=Math.floor(low(S.time)/(Math.PI*2))
         if(turn!==last){last=turn;S.chime(300+speed(S.time)*90,.07,.04)}
       },
-      hud:()=>({time:S.time,info:`横杆转速 ${speed(S.time).toFixed(1)}${S.time<40?'':' · 浮台在掉板'}`})
+      hud:()=>({time:S.time,info:`横杆转速 ${speed(S.time).toFixed(1)}${S.time<start?'':raft.scale<1?' · 浮台在缩小':' · 浮台在掉板'}`})
     }
     return G
   }

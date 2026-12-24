@@ -63,14 +63,20 @@ function host({seats,say,name,random}){
   const board=Array(N*N).fill(0)
   const black=random()<.5?0:1
   let turn=black,last=null,line=null,winner=null,moves=0
-  const stone=seat=>seat===black?1:2
+  // Sides alternate even when one has an extra player. Teammates take turns.
+  const stone=seat=>seat%2===black?1:2
+  const players=seats.map(s=>s.index)
+  const teams=[0,1].map(side=>players.filter(i=>i%2===side))
   function act(seat,a){
     if(winner!=null||seat!==turn||a.k!=='put'||!Number.isInteger(a.i)||a.i<0||a.i>=N*N||board[a.i])return false
     board[a.i]=stone(seat);last=a.i;moves++
     line=fiveThrough(board,a.i)
     if(line){winner=seat;say(`${name(seat)} 五连！`,'good',{beep:[784,.35,.14,1568]})}
     else if(moves>=N*N)winner=-1
-    else turn=1-turn
+    else{
+      const team=teams[1-turn%2]
+      turn=team[Math.floor(moves/2)%team.length]
+    }
     return true
   }
   return {
@@ -80,15 +86,17 @@ function host({seats,say,name,random}){
     act,
     view(seat){
       return {board,black,last,line,turn,moves,
-        seats:seats.map(s=>({tag:s.index===black?'● 黑':'○ 白',turn:s.index===turn})),
-        status:winner!=null?winner<0?'和棋':`${name(winner)} 赢了`:turn===seat?`轮到你（${seat===black?'黑':'白'}棋）`:`${name(turn)} 在想…`}
+        seats:seats.map(s=>({tag:stone(s.index)===1?'● 黑':'○ 白',turn:s.index===turn})),
+        status:winner!=null?winner<0?'和棋':`${name(winner)} 赢了`:turn===seat?`轮到你（${stone(seat)===1?'黑':'白'}棋）`:`${name(turn)} 在想…`}
     },
     bot:seat=>({k:'put',i:choose(board,stone(seat),random,.18)}),
     auto:seat=>({k:'put',i:choose(board,stone(seat),random)}),
     over(){
       if(winner==null)return null
-      if(winner<0)return {rank:[0,1],note:'棋盘下满，和棋',rewards:{0:40,1:40}}
-      return {rank:[winner,1-winner],winners:[winner],note:`${moves} 手分出胜负`,rewards:{[winner]:120,[1-winner]:20}}
+      if(winner<0)return {rank:players,winners:[],note:'棋盘下满，和棋',rewards:players.map(()=>40)}
+      const winners=teams[winner%2]
+      return {rank:[winner,...winners.filter(i=>i!==winner),...teams[1-winner%2]],winners,
+        note:`${stone(winner)===1?'黑':'白'}方胜 · ${moves} 手`,rewards:players.map(i=>winners.includes(i)?120:20)}
     }
   }
 }
@@ -145,8 +153,8 @@ function screen(ui){
 }
 
 export default {
-  id:'gomoku',name:'五子棋',ref:'连珠五子棋',players:2,table:true,
-  brief:'黑白落子，先连成五个的赢。单挑朋友或电脑。',
-  rules:'轮流落子，横、竖、斜任意方向先连成 5 个就赢。\n每步 30 秒，超时自动落子。',
+  id:'gomoku',name:'五子棋',ref:'连珠五子棋',players:2,table:true,teams:2,
+  brief:'两人单挑，三人以上分黑白两队接力落子。',
+  rules:'黑白交替落子，同队轮流出手。横、竖、斜先连成 5 个的一方赢。\n每步 30 秒，超时自动落子。',
   host,screen
 }

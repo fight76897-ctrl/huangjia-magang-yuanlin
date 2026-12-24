@@ -84,7 +84,7 @@ try{
       tick()
       for(const actor of [p,guard])check(actor.root.position.distanceTo(actor.previous)<.18,'shift jump '+actor.root.name)
     }
-    check(p.stop.label.includes('巡逻')&&!p.down&&!guard.down&&guard.cone.visible,'shift did not resume')
+    check(p.stop.label.includes('巡逻')&&!p.down&&!guard.down&&guard.light.lamp.visible&&guard.light.pool.visible,'shift did not resume')
     for(const actor of [p,guard])check(actor.knockDown(time,1,hit),'outdoor transition hit')
     for(let i=0;i<10;i++)tick()
     check(p.flight.air>0&&guard.flight.air>0,'transition must start in the air')
@@ -125,11 +125,16 @@ try{
       const adjacent=solids.filter(o=>o.box.distanceToPoint(start)<1.5)
       check(!actor.knockDown(time,1,hit),'indoor vehicle launch')
       for(const [speed,dx,dz] of [[2,1,0],[7.2,1,0],[7.2,-1,0],[7.2,0,1],[7.2,0,-1]]){
+        state.runningContact=speed>=3.5
         const a=start.clone().addScaledVector(new T.Vector3(dx,0,dz),-.527-speed*dt*.5)
         pos.copy(a);pos.x+=speed*dt*dx;pos.z+=speed*dt*dz
         sight.origin.copy(a);sight.origin.y+=.68;sight.direction.set(dx,0,dz)
         const blocked=room.world.rayIntersect(sight)?.distance<.527+speed*dt*.5-.04
         if(blocked){check(!indoors(a),'impact through furniture');pos.set(0,0,3);indoors(pos);continue}
+        if(!state.runningContact){
+          check(!indoors(a)&&!actor.down&&!actor.flight,actor.root.name+' fell during walking contact')
+          pos.set(0,0,3);indoors(pos);continue
+        }
         check(indoors(a)&&actor.down,actor.root.name+' missing indoor reaction')
         const flight=actor.flight
         const furniture={depth:0,frames:0}

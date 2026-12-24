@@ -14,6 +14,16 @@ mkdirSync(dir,{recursive:true})
 const speeds=[3,5,6.5,8,10,13,16],rates=[30,60,120],modes=['board','bike','scooter','car']
 const flat=()=>0,near=(a,b,t=1e-7)=>assert(Math.abs(a-b)<t,`${a} vs ${b}`)
 const p=(x=0,z=0)=>new Vector3(x,0,z)
+for(const fps of rates){
+  const dt=1/fps
+  for(const [speed,otherSpeed,running,knocks] of [[2,2,false,false],[2.4,2.4,false,false],[2,4,true,false],[5,0,false,false],[5,0,true,true],[5,-2,true,false]]){
+    const start=.527+(speed+otherSpeed)*dt/2
+    const person={root:{visible:true,position:p(start-otherSpeed*dt)},previous:p(start)}
+    const hit=contactImpact(person,p(),p(speed*dt),dt,'walk',null,null,running)
+    assert.equal(!!hit?.player,knocks);assert.equal(!!hit?.other,knocks)
+    assert.equal(contactImpact(person,p(),p(6*dt),dt,'walk',null,null,true),null)
+  }
+}
 const scenarios={front:[1,0,0],side:[.2,Math.sqrt(.96),0],oblique:[Math.SQRT1_2,Math.SQRT1_2,0],rear:[1,0,2],oncoming:[1,0,-2]}
 const rows=[]
 assert.deepEqual(impulseScale,{walk:1,board:.55,bike:.8,scooter:1,car:1.35})

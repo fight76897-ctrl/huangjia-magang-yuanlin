@@ -6,7 +6,7 @@ import {shuffle} from '../arena.js'
 
 export function sectors(art,{x,z,top,inner,outer,count,colors,start,gap,random}){
   const step=Math.PI*2/count
-  art.cyl(inner,inner,.45,colors[0],x,top-.225,z,undefined,48)
+  const hub=art.cyl(inner,inner,.45,colors[0],x,top-.225,z,undefined,48)
   const order=shuffle([...Array(count).keys()],random)
   const pieces=order.map((k,i)=>{
     const shape=new T.Shape(),a0=k*step+.012,a1=(k+1)*step-.012
@@ -18,20 +18,25 @@ export function sectors(art,{x,z,top,inner,outer,count,colors,start,gap,random})
     return {k,mesh,at:start+i*gap,fallen:false}
   })
   const byIndex=[];for(const p of pieces)byIndex[p.k]=p
-  let time=0
+  let time=0,radius=inner
+  const closing=start+count*gap+6
   const index=angle=>Math.floor((((angle%(Math.PI*2))+Math.PI*2)%(Math.PI*2))/step)%count
   return {
+    get scale(){return radius/inner},
     // Is there still a plank under this point?
     holds(px,pz){
       const dx=px-x,dz=pz-z,d=Math.hypot(dx,dz)
-      if(d<=inner)return true
+      if(d<radius)return true
       if(d>outer)return false
       return time<byIndex[index(Math.atan2(dz,dx))].at
     },
     // How far one can walk in this direction.
-    edge(angle){return time<byIndex[index(angle)].at-1.2?outer:inner},
+    edge(angle){return time<byIndex[index(angle)].at-1.2?outer:radius},
     update(now,dt,chime){
       time=now
+      // After the rim is gone two cautious players must still meet.
+      radius=Math.max(0,inner-Math.max(0,now-closing)*.24)
+      hub.scale.set(radius/inner,1,radius/inner)
       for(const p of pieces){
         const left=p.at-now
         if(left>1.2){p.mesh.position.set(x,top,z);p.mesh.rotation.set(0,0,0);p.mesh.visible=true}

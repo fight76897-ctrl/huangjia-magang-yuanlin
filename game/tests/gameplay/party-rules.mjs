@@ -41,6 +41,24 @@ for(const [game,configs] of [[uno,[{},{seats:2}]],[landlord,[{}]],[rps,[{seats:2
   }
 }
 
+for(const game of [uno,landlord,rps,gomoku]){
+  for(let seats=2;seats<=8;seats++){
+    for(let seed=1;seed<=5;seed++)play(game,{seats},seed)
+  }
+  console.log(game.id,'2 through 8 seats completed with full rankings')
+}
+
+// Seven players still alternate black and white, rotating within each side.
+{
+  const seats=Array.from({length:7},(_,index)=>({index}))
+  const rules=gomoku.host({seats,say(){},name:String,random:()=>0})
+  for(const [i,seat] of [0,1,2,3,4,5,6,1,0].entries()){
+    assert.deepEqual(rules.pending(),[seat])
+    assert(rules.act(seat,{k:'put',i:15*(i%2)+Math.floor(i/2)}))
+  }
+  assert.deepEqual(rules.over().winners,[0,2,4,6])
+}
+
 // The dance floor.
 for(let seed=1;seed<=50;seed++){
   const chart=makeChart(seeded(seed))

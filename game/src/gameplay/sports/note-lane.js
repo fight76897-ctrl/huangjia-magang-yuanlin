@@ -14,7 +14,9 @@ export function noteLane(parent,{span=2.4,before=null}={}){
     element:lane,
     // Each note is {id, at, text, tone, state}; `at` is on the same clock as now.
     draw(now,notes){
+      let due=null
       for(const note of notes){
+        if(note.at<=now)due=note.id
         const ahead=(note.at-now)/span
         let dot=shown.get(note.id)
         if(ahead<-.14||ahead>1){
@@ -29,7 +31,6 @@ export function noteLane(parent,{span=2.4,before=null}={}){
         if(dot.dataset.state!==state)dot.dataset.state=state
         dot.style.left=ring+ahead*(100-ring)+'%'
       }
-      const due=notes.findLast(note=>note.at<=now)?.id??null
       if(due!==pulsed){
         pulsed=due
         if(due!==null)target.animate?.([{scale:1.3},{scale:1}],{duration:190,easing:'ease-out'})

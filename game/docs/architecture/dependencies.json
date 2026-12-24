@@ -57,6 +57,9 @@
     "src/actors/animation/social-poses.js",
     "src/vehicles/bicycle/cycling.js"
   ],
+  "src/actors/animation/rail-vault.js": [
+    "src/actors/rig/arm-hold.js"
+  ],
   "src/actors/animation/shoulder-line.js": [],
   "src/actors/animation/social-poses.js": [
     "src/actors/avatar/avatar-mesh.js"
@@ -135,6 +138,7 @@
     "src/actors/wardrobe/avatar-gear.js",
     "src/actors/wardrobe/stature.js",
     "src/physics/collision/life.js",
+    "src/physics/impact/resident-impact.js",
     "src/world/map/layout.js"
   ],
   "src/actors/npc/court-friends.js": [
@@ -302,6 +306,7 @@
     "src/actors/animals/campus-cats.js",
     "src/actors/animals/wetland-herd.js",
     "src/actors/animals/wildlife.js",
+    "src/actors/animation/rail-vault.js",
     "src/actors/avatar/avatar-runtime.js",
     "src/actors/npc/athletes.js",
     "src/actors/npc/campus-social.js",
@@ -314,6 +319,7 @@
     "src/actors/wardrobe/character-editor.js",
     "src/actors/wardrobe/character-look.js",
     "src/actors/wardrobe/hair-styles.js",
+    "src/gameplay/demolition/session.js",
     "src/gameplay/dormitory/dorm.js",
     "src/gameplay/dormitory/eating.js",
     "src/gameplay/interaction/benches.js",
@@ -383,6 +389,24 @@
     "src/world/vegetation/garden.js",
     "src/world/vegetation/groundcover.js",
     "src/world/vegetation/wish-tree.js"
+  ],
+  "src/gameplay/demolition/effects.js": [
+    "src/shared/utils/draw.js",
+    "src/world/map/layout.js"
+  ],
+  "src/gameplay/demolition/session.css": [],
+  "src/gameplay/demolition/session.js": [
+    "src/gameplay/demolition/effects.js",
+    "src/gameplay/demolition/session.css",
+    "src/gameplay/demolition/structures.js",
+    "src/gameplay/sports/court/court-pad.js",
+    "src/physics/collision/vehicle-hull.js",
+    "src/vehicles/car/campus-tank.js",
+    "src/world/map/layout.js"
+  ],
+  "src/gameplay/demolition/structures.js": [
+    "src/world/map/layout.js",
+    "src/world/vegetation/foliage-trees.js"
   ],
   "src/gameplay/dormitory/dorm.js": [
     "src/actors/avatar/avatar-mesh.js"
@@ -532,6 +556,7 @@
     "src/gameplay/multiplayer/seat-poses.js",
     "src/gameplay/multiplayer/seats.js",
     "src/physics/impact/knockdown.js",
+    "src/shared/utils/chinese-canvas.js",
     "src/vehicles/bicycle/cycling.js",
     "src/vehicles/car/campus-tank.js",
     "src/vehicles/car/player-car.js",
@@ -539,7 +564,9 @@
     "src/vehicles/traffic/fleet-models.js",
     "src/world/map/layout.js"
   ],
-  "src/gameplay/multiplayer/room-view.js": [],
+  "src/gameplay/multiplayer/room-view.js": [
+    "src/gameplay/multiplayer/webrtc-room.js"
+  ],
   "src/gameplay/multiplayer/seat-poses.js": [
     "src/actors/avatar/avatar-student.js",
     "src/vehicles/bicycle/cycling.js"
@@ -555,6 +582,7 @@
     "src/gameplay/multiplayer/mqtt-ws.js"
   ],
   "src/gameplay/party/arena.js": [
+    "src/shared/utils/chinese-canvas.js",
     "src/shared/utils/random.js"
   ],
   "src/gameplay/party/contest.css": [],
@@ -570,15 +598,34 @@
     "src/gameplay/party/stage.js",
     "src/world/map/layout.js"
   ],
-  "src/gameplay/party/games/car-ball.js": [
+  "src/gameplay/party/games/capture-flag.js": [
     "src/gameplay/party/stage.js",
     "src/world/map/layout.js"
+  ],
+  "src/gameplay/party/games/car-ball-physics.js": [
+    "src/world/map/layout.js"
+  ],
+  "src/gameplay/party/games/car-ball.js": [
+    "src/gameplay/party/games/car-ball-physics.js",
+    "src/gameplay/party/stage.js"
   ],
   "src/gameplay/party/games/chairs.js": [
     "src/gameplay/party/arena.js",
     "src/gameplay/party/stage.js"
   ],
+  "src/gameplay/party/games/color-rush.js": [
+    "src/gameplay/party/arena.js",
+    "src/gameplay/party/stage.js"
+  ],
   "src/gameplay/party/games/contests.js": [],
+  "src/gameplay/party/games/control-zone.js": [
+    "src/gameplay/party/arena.js",
+    "src/gameplay/party/stage.js"
+  ],
+  "src/gameplay/party/games/crown.js": [
+    "src/gameplay/party/arena.js",
+    "src/gameplay/party/stage.js"
+  ],
   "src/gameplay/party/games/hex.js": [
     "src/gameplay/party/stage.js",
     "src/world/map/layout.js"
@@ -586,15 +633,20 @@
   "src/gameplay/party/games/index.js": [
     "src/gameplay/party/games/bomb-tag.js",
     "src/gameplay/party/games/brawl.js",
+    "src/gameplay/party/games/capture-flag.js",
     "src/gameplay/party/games/car-ball.js",
     "src/gameplay/party/games/chairs.js",
+    "src/gameplay/party/games/color-rush.js",
     "src/gameplay/party/games/contests.js",
+    "src/gameplay/party/games/control-zone.js",
+    "src/gameplay/party/games/crown.js",
     "src/gameplay/party/games/hex.js",
     "src/gameplay/party/games/prop-hunt.js",
     "src/gameplay/party/games/races.js",
     "src/gameplay/party/games/red-light.js",
+    "src/gameplay/party/games/shootout.js",
     "src/gameplay/party/games/spinner.js",
-    "src/gameplay/party/games/water-gun.js",
+    "src/gameplay/party/games/territory.js",
     "src/gameplay/party/tables/gomoku.js",
     "src/gameplay/party/tables/landlord.js",
     "src/gameplay/party/tables/rps.js",
@@ -613,25 +665,48 @@
     "src/gameplay/party/stage.js",
     "src/world/map/layout.js"
   ],
+  "src/gameplay/party/games/rifle-rules.js": [
+    "src/world/map/layout.js",
+    "src/world/map/routes.js"
+  ],
+  "src/gameplay/party/games/shootout-view.js": [
+    "src/actors/animation/upper-body.js",
+    "src/actors/avatar/avatar-mesh.js",
+    "src/gameplay/party/games/rifle-rules.js",
+    "src/gameplay/party/games/shootout.css"
+  ],
+  "src/gameplay/party/games/shootout.css": [],
+  "src/gameplay/party/games/shootout.js": [
+    "src/gameplay/party/arena.js",
+    "src/gameplay/party/games/rifle-rules.js",
+    "src/gameplay/party/games/shootout-view.js",
+    "src/gameplay/party/stage.js",
+    "src/world/map/layout.js",
+    "src/world/map/routes.js"
+  ],
   "src/gameplay/party/games/spinner.js": [
     "src/gameplay/party/games/raft.js",
     "src/gameplay/party/stage.js",
     "src/world/map/layout.js"
   ],
-  "src/gameplay/party/games/water-gun.js": [
-    "src/actors/animation/upper-body.js",
-    "src/actors/avatar/avatar-mesh.js",
-    "src/gameplay/missions/water-fight.js",
-    "src/gameplay/party/arena.js",
-    "src/gameplay/party/stage.js"
+  "src/gameplay/party/games/territory.js": [
+    "src/gameplay/party/stage.js",
+    "src/world/map/layout.js"
   ],
   "src/gameplay/party/party.css": [],
   "src/gameplay/party/party.js": [
     "src/gameplay/party/contest.js",
     "src/gameplay/party/games/index.js",
     "src/gameplay/party/party.css",
+    "src/gameplay/party/race-preview.js",
     "src/gameplay/party/stage.js",
+    "src/gameplay/party/stakes.css",
+    "src/gameplay/party/stakes.js",
     "src/gameplay/party/table.js"
+  ],
+  "src/gameplay/party/race-preview.js": [
+    "src/gameplay/missions/race.js",
+    "src/world/map/layout.js"
   ],
   "src/gameplay/party/stage.js": [
     "src/actors/animation/upper-body.js",
@@ -642,6 +717,8 @@
     "src/gameplay/party/party.css",
     "src/gameplay/sports/court/court-pad.js"
   ],
+  "src/gameplay/party/stakes.css": [],
+  "src/gameplay/party/stakes.js": [],
   "src/gameplay/party/table.css": [],
   "src/gameplay/party/table.js": [
     "src/gameplay/party/table.css"

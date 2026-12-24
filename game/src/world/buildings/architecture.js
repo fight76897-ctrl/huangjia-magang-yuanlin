@@ -215,9 +215,11 @@ export async function architecture(k) {
 
   northGate(k,plaque,relief(archive,392,2229,484,123),relief(name,0,0,name.width,name.height),
     [0,250].map(x=>relief(sides,x,0,250,228)))
+  k.building?.(22)
   k.local(...towerPoint,1,1,1,tower,pi+towerAzimuth,'Lingyun_Tower',towerBase.podium)
+  k.building?.(null)
   buildBlocks(k,roof,roofMat,sites,chunfeng,slateMat,dormSigns,samples[3])
   buildBridges(k,deyueMaterials)
   guideGardens(k)
-  wetlandPark(k);academicHallEntrance(k)
+  wetlandPark(k);k.building?.(1);academicHallEntrance(k);k.building?.(null)
 }

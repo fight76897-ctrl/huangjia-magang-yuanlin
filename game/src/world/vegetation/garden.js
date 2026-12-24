@@ -139,6 +139,9 @@ function groundMesh(k){
 export function garden(k){
   const {box,orb,cyl,wall,blob}=k
   const treePositions=[],beds=[]
+  function trunk(x,z,w,d,h){
+    k.building?.(treePositions.at(-1));wall(x,z,w,d,h);k.building?.(null)
+  }
   const onPaving=groundMesh(k)
   buildParking(k);gateParking(k)
   buildYiyuanWall(k,yiCourt)
@@ -174,7 +177,7 @@ export function garden(k){
     const point=verge(x,z)
     if(!point)return
     treePositions.push([...point,h,flowers,true])
-    wall(...point,h*.046,h*.046,h*.58)
+    trunk(...point,h*.046,h*.046,h*.58)
   }
   function border(x,z,len,wide){
     const w=wide?len:2,d=wide?2:len
@@ -224,7 +227,7 @@ export function garden(k){
       const x=a+side*offset*Math.cos(yaw)-distance*Math.sin(yaw),z=b+side*offset*Math.sin(yaw)+distance*Math.cos(yaw)
       if(wet(x,z)||lanes.some(r=>nearPath(r,x,z,.75)))continue
       const point=verge(x,z)
-      if(point){treePositions.push([...point,h,false,true]);wall(...point,.34,.34,h*.48)}
+      if(point){treePositions.push([...point,h,false,true]);trunk(...point,.34,.34,h*.48)}
       for(let j=0;j<13;j++){
         const u=x+1.71*Math.sin(j*.4833),v=z+1.71*Math.cos(j*.4833)
         if(!wet(u,v)&&treesClear(u,v)){
@@ -238,7 +241,7 @@ export function garden(k){
   for(const [x,z,h] of [[116,-359,10],[120,-368,11],[127,-380,9],[125,-388,10],
     [149,-359,10],[158,-361,11],[167,-366,11],[167,-375,10],[155,-384,7.8],[162,-381,7]]){
     if(wet(x,z)||!treesClear(x,z)||pavedBank(x,z,.85))continue
-    treePositions.push([x,z,h,false,true]);wall(x,z,.35,.35,h*.56)
+    treePositions.push([x,z,h,false,true]);trunk(x,z,.35,.35,h*.56)
     for(let i=0;i<11;i++){
       const u=x+2.1*Math.cos(i*2.4),v=z+2.1*Math.sin(i*2.4)
       if(!wet(u,v)&&treesClear(u,v)&&!pavedBank(u,v,.8))shrub(k,beds,u,.59,v,false,true)
@@ -249,7 +252,7 @@ export function garden(k){
     const [x,z]=towerBase.at(a*s,b)
     if(wet(x,z)||lanes.some(l=>nearPath(l,x,z,.8)))continue
     const point=verge(x,z)
-    if(point){treePositions.push([...point,h,false,true]);wall(...point,.42,.42,h*.57)}
+    if(point){treePositions.push([...point,h,false,true]);trunk(...point,.42,.42,h*.57)}
   }
   // Retain the planted wedge between the event space, lakeside and the bend
   // in Zhujiang Avenue. Keep trunks and underplanting away from the crossing.
@@ -257,7 +260,7 @@ export function garden(k){
     [168,-571,7],[178,-574,10],[185,-576,8],[157,-556,8],[159,-581,9],[170,-585,8],
     [219,-552,7],[226,-544,8],[225,-559,9],[227,-579,7],[232,-586,8],[192,-594,7]]){
     if(wet(x,z)||!treesClear(x,z)||segmentDistance(x,z,tower,clinicDoor)<5||Math.hypot(x-culture[0],z-culture[1])<24.8)continue
-    treePositions.push([x,z,h,h===7?'gold':false,true]);wall(x,z,.31,.31,h*.54)
+    treePositions.push([x,z,h,h===7?'gold':false,true]);trunk(x,z,.31,.31,h*.54)
     for(let i=0;i<9;i++){
       const u=x+Math.sin(i*2.4)*2.5,v=z+Math.cos(i*2.4)*2.5
       if(!lanes.some(l=>nearPath(l,u,v,.65)))shrub(k,beds,u,.38,v,i%4===0,false)
@@ -295,7 +298,7 @@ export function garden(k){
       if(!contains(boundary,x+dx,z+dz)||wet(x+dx,z+dz))return
     }
     treePositions.push([x,z,h,flowers])
-    if(h>2.5)wall(x,z,.32,.32,h*.49)
+    if(h>2.5)trunk(x,z,.32,.32,h*.49)
   }
   for(const lane of lanes.filter(r=>!r.foot&&!r.bridge))for(let i=1;i<lane.points.length;i++){
     const [x,z]=lane.points[i-1],[u,v]=lane.points[i],d=Math.hypot(u-x,v-z)
@@ -321,7 +324,7 @@ export function garden(k){
       if(wet(x,z)||lanes.some(l=>nearPath(l,x,z,.59)))continue
       const point=verge(x,z)
       if(!point)continue
-      treePositions.push([...point,h,false,true]);wall(...point,.36,.36,h*.49)
+      treePositions.push([...point,h,false,true]);trunk(...point,.36,.36,h*.49)
       for(let i=0;i<13;i++){
         const u=point[0]+1.68*Math.sin(i*2.4),v=point[1]+1.67*Math.cos(i*2.4)
         if(!paved(u,v,.59)&&!wet(u,v)&&treesClear(u,v)&&Math.abs(v-s.z)>s.width/2+.8)shrub(k,beds,u,.363,v,false)

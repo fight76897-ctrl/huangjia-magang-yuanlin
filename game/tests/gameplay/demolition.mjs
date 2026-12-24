@@ -1,0 +1,148 @@
+// Offline in-memory build with a test-only inspection hook. No release writes.
+import assert from 'node:assert/strict'
+import {mkdirSync,writeFileSync} from 'node:fs'
+import {build} from 'vite'
+import {viteSingleFile} from 'vite-plugin-singlefile'
+import {chromium} from 'playwright'
+import {compressModels} from '../../tools/build/offline-game.mjs'
+
+const out='local/test-output/party-b/demolition'
+mkdirSync(out,{recursive:true})
+const probe={name:'demolition-probe',enforce:'pre',transform(code,id){
+  if(id.endsWith('/src/core/main.js'))return code.replace('openStop(firstStop)',`
+    window.demo={state,scene,camera,world,trees,pursuit,hero,get session(){return session},get s(){return session?.stage}}
+    openStop(firstStop)`)
+  if(id.endsWith('/demolition/session.js'))return code.replace('stage:{map,effects,tank',`stage:{map,effects,tank,ray,detonate,trace,aim,
+    point(x,y,z){yaw=Math.atan2(x-pos.x,pos.z-z);elevation=Math.atan2(y-pos.y-1.62,Math.hypot(x-pos.x,z-pos.z));aim()},
+    catchNow(){alertAt=time},get reload(){return reload}`)
+}}
+const {output}=await build({configFile:false,publicDir:false,plugins:[probe,viteSingleFile()],build:{write:false},logLevel:'error'})
+const html=compressModels(output.find(file=>file.fileName==='index.html').source)
+const browser=await chromium.launch({channel:process.env.BROWSER||'chrome',args:['--enable-unsafe-swiftshader']})
+const report=[]
+try{
+  for(const mobile of [false,true]){
+    const viewport=mobile?{width:390,height:844}:{width:1180,height:720},label=mobile?'touch':'desktop'
+    const page=await browser.newPage({viewport,hasTouch:mobile,isMobile:mobile}),errors=[]
+    // A touch-enabled Windows host advertises ten contacts even in headless Chrome.
+    if(!mobile)await page.addInitScript(()=>Object.defineProperty(navigator,'maxTouchPoints',{value:0}))
+    page.setDefaultTimeout(30000)
+    page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
+    page.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.error(m.text().slice(0,650))}})
+    await page.route('**/*',r=>r.fulfill({contentType:'text/html',body:html}))
+    const click=s=>mobile?page.tap(s):page.click(s)
+    const frames=n=>page.evaluate(async n=>{while(n--)await new Promise(requestAnimationFrame)},n)
+    const shot=async name=>{
+      const count=await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>{
+        const c=document.createElement('canvas');c.width=128;c.height=72
+        const ctx=c.getContext('2d');ctx.drawImage(document.querySelector('#scene'),0,0,128,72)
+        resolve(new Set(new Uint32Array(ctx.getImageData(0,0,128,72).data.buffer)).size)
+      })))
+      assert(count>180,`${name} canvas blank`)
+      await page.screenshot({path:`${out}/${label}-${name}.jpg`,quality:84})
+    }
+    try{
+      await page.goto('https://demolition.test/#north')
+      await page.waitForFunction(()=>window.demo&&document.querySelector('#load').hidden,null,{timeout:100000})
+      const before=await page.evaluate(()=>({pos:demo.state.pos.toArray(),wallet:localStorage.getItem('smu:commerce:v1'),fleet:localStorage.getItem('smu:parking:2')}))
+      const secret=async code=>{
+        await click('#pause');await click('#secret');await page.fill('#secretCode',code);await click('#applyCode')
+      }
+      await secret('wrong-code');assert.equal(await page.textContent('#codeMessage'),'代码无效')
+      await page.fill('#secretCode','unaaaaaaxie');await click('#applyCode')
+      assert.match(await page.textContent('#demolitionWarning'),/免责声明/)
+      assert.equal(await page.locator('#demolitionHud').count(),0)
+      await click('#cancelDemolition');await frames(2)
+      await secret('unaaaaaaxie');await click('#startDemolition');await frames(3)
+      const stats=await page.evaluate(()=>{
+        const {s,world}=demo
+        const ids=new Set(),walk=n=>{for(const t of n.triangles)if(t.structure!=null)ids.add(t.structure);for(const child of n.subTrees)walk(child)}
+        walk(world)
+        const buildings=[...s.map.parts.keys()].filter(id=>typeof id==='number')
+        return {buildings:buildings.length,missing:buildings.filter(id=>!ids.has(id)),trees:[...ids].filter(Array.isArray).length,
+          capacity:s.effects.capacity,limit:s.effects.fireLimit,parts:s.map.parts.size}
+      })
+      console.log(label,stats)
+      assert(stats.buildings>=44&&stats.trees>100)
+      assert.deepEqual(stats.missing,[])
+      assert.equal(stats.capacity,mobile?28:60)
+      await shot('start')
+      // Aim at a generic nearby piece of scenery, never at an actor.
+      const choose=await page.evaluate(()=>{
+        const {s,state}=demo
+        for(const angle of [0,.16,-.16,.31,-.31,.47,-.47,1,-1,2,-2,3])for(const y of [10,14,6,4]){
+          s.point(state.pos.x+Math.sin(angle)*42,y,state.pos.z-Math.cos(angle)*42)
+          const hit=s.trace(s.ray,true)
+          if(s.map.parts.has(hit.id)&&hit.length>6){
+            window.piece={id:hit.id,point:hit.point.clone(),line:s.ray.clone(),src:s.map.parts.get(hit.id).map(m=>[m,m.material,m.matrix.clone(),m.visible])}
+            return true
+          }
+        }
+        return false
+      })
+      assert(choose,'no visible damageable piece')
+      const fire=async()=>{
+        await page.waitForFunction(()=>demo.s.reload===0)
+        if(mobile)await click('#courtPad .cp-actions button.main');else await page.keyboard.press('x')
+      }
+      await fire();await page.waitForFunction(()=>demo.s.map.damage.size===1)
+      await frames(1);await shot('damage')
+      assert(await page.evaluate(()=>demo.s.effects.fires.length>0&&demo.s.effects.chunks.count>0&&piece.src.every(([m,mat])=>m.material!==mat)))
+      await click('#courtPad .cp-actions button:not(.main)');await fire()
+      await page.waitForFunction(()=>demo.s.map.damage.get(piece.id)?.hits===3)
+      await fire();await page.waitForFunction(()=>demo.s.map.falling.size===1)
+      await frames(5);await shot('falling')
+      await page.waitForFunction(()=>demo.s.map.fallen.has(piece.id))
+      await shot('ruins')
+      assert(await page.evaluate(()=>piece.src.every(([m])=>!m.visible)&&demo.world.rayIntersect(piece.line).triangle.structure===piece.id&&demo.s.map.collision.rayIntersect(piece.line)?.triangle?.structure!==piece.id))
+      assert(await page.evaluate(()=>demo.s.effects.fires.every(f=>f.id!==piece.id||f.p.y<.3)),'floating fire')
+      const limits=await page.evaluate(()=>{
+        const {s,trees}=demo,tree=trees.find(p=>p[2]>6),p=demo.state.pos.clone()
+        window.treeId=tree
+        s.detonate({id:tree,end:p.set(tree[0],1,tree[1]),line:p.clone().set(1,0,1),power:1})
+        const record=s.map.timber.get(tree);window.slice=record.slices[0]
+        s.map.update(1.1)
+        const changed=slice.original.some((x,i)=>x!==slice.position.array[slice.start+i])
+        const bridge=[...s.map.parts.keys()].find(k=>String(k).startsWith('bridge:'))
+        s.map.strike(bridge,p,2);s.map.strike(bridge,p,2);s.map.update(2)
+        for(let i=0;i<70;i++)s.effects.impact(p,{road:true,power:2})
+        s.effects.update(.02,demo.camera)
+        const burst={changed,bridge:s.map.fallen.has(bridge),fire:s.effects.fires.length,pieces:s.effects.chunks.count,pits:s.effects.pits.length}
+        const ms=[]
+        for(let i=0;i<120;i++){
+          const start=performance.now();s.effects.update(1/60,demo.camera);ms.push(performance.now()-start)
+        }
+        burst.simulationP95=ms.sort((a,b)=>a-b)[113]
+        for(let i=0;i<90;i++)s.effects.update(.06,demo.camera)
+        burst.cleared=!s.effects.chunks.count&&!s.effects.fires.length
+        return burst
+      })
+      assert(limits.changed&&limits.bridge&&limits.cleared);assert.equal(limits.pieces,stats.capacity);assert.equal(limits.fire,stats.limit);assert.equal(limits.pits,32)
+      await click('#demolitionHud nav button:first-child');await frames(2)
+      assert(await page.evaluate(()=>!demo.s.map.damage.size&&!demo.s.map.fallen.size&&!demo.s.effects.fires.length&&piece.src.every(([m,mat,matrix,visible])=>m.visible===visible&&m.material===mat&&m.matrix.equals(matrix))&&slice.original.every((x,i)=>x===slice.position.array[slice.start+i])))
+      await page.keyboard.press('3')
+      assert.equal(await page.textContent('.dm-charge b'),'速射炮')
+      await page.evaluate(()=>{const {s,state:{pos:p}}=demo;s.point(p.x,0,p.z-10)})
+      await fire();await page.waitForFunction(()=>demo.s.effects.pits.length===1)
+      await click('#demolitionHud nav button:first-child');await frames(2)
+      if(mobile){
+        const stick=await page.locator('.cp-stick').boundingBox();assert(stick)
+        await page.locator('.cp-stick').dispatchEvent('pointerdown',{pointerType:'touch',pointerId:2,clientX:stick.x+stick.width/2,clientY:stick.y+2})
+      }else await page.keyboard.down('w')
+      await page.waitForFunction(z=>demo.state.pos.z<z-.4,before.pos[2]);await page.keyboard.up('w')
+      if(mobile)await page.locator('.cp-stick').dispatchEvent('pointerup',{pointerId:2})
+      await page.evaluate(()=>demo.s.catchNow())
+      await page.waitForFunction(()=>demo.s.phase==='over',null,{timeout:60000})
+      assert.match(await page.innerText('.dm-end h2'),/保安/)
+      await click('.dm-end button:first-of-type');await frames(2)
+      assert.equal(await page.evaluate(()=>demo.s.phase),'play')
+      await click('#demolitionHud nav button:last-child');await frames(2)
+      const after=await page.evaluate(()=>({pos:demo.state.pos.toArray(),wallet:localStorage.getItem('smu:commerce:v1'),fleet:localStorage.getItem('smu:parking:2')}))
+      assert.deepEqual(after,before);assert.equal(await page.locator('#demolitionHud,#courtPad').count(),0)
+      assert(await page.evaluate(()=>!demo.session&&demo.hero.root.visible&&!demo.scene.getObjectByName('DemolitionRound')))
+      assert.deepEqual(errors,[]);report.push({label,stats,limits,errors});console.log(label,'OK',limits)
+    }catch(error){await page.screenshot({path:`${out}/${label}-failed.jpg`});throw error}
+    finally{await page.close()}
+  }
+  writeFileSync(`${out}/report.json`,JSON.stringify(report,null,2))
+}finally{await browser.close()}

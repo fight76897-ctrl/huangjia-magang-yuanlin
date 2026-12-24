@@ -15,6 +15,19 @@
 .tb-seats li span:empty{display:none}
 .tb-seats li.turn{border-color:#ffd34d;box-shadow:0 0 14px #ffd34d99}
 .tb-seats li.out{opacity:.45}
+#partyTable .tb-seats{max-width:100%;min-height:32px;max-height:25%;overflow-y:auto}
+#partyTable .tb-center{justify-content:safe center}
+#partyTable .tb-hand{justify-content:safe center;flex-shrink:0}
+@media(max-width:560px),(max-height:510px){
+  #partyTable .tb-seats{gap:3px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+  #partyTable .tb-seats li{padding:2px 5px;font-size:11px;gap:4px;min-width:0}
+  #partyTable .tb-seats li span{margin-left:auto;white-space:nowrap}
+  #partyTable .tb-seats li b{min-width:0}
+  #partyTable .tb-play{min-height:40px;padding:3px 6px}
+  #partyTable .tb-actions button{padding:7px 10px}
+  #partyTable .tb-rps{gap:4px}
+  #partyTable .tb-rps div{padding:6px;min-width:65px}
+}
 .tb-center{flex:1;min-height:0;width:min(720px,100%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;overflow:auto}
 .tb-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:9px;min-height:44px}
 .tb-actions button,#partyTable .tb-result button{border:0;border-radius:13px;padding:10px 19px;font-size:15px;font-weight:800;background:#f1ecd9;color:#17322f;box-shadow:0 3px 0 #00000040}

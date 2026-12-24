@@ -19,7 +19,10 @@ const notes=['放门口就好，敲两下。','我在楼下等你，穿拖鞋那
 const thanks=[['凉了，也洒了……下次小心点吧。','这还剩半碗吗？'],['谢谢啊，辛苦了。','收到，麻烦你跑一趟。'],['还是热的！谢谢！','这么快？我刚把手机放下。','五星好评，下次还找你。']]
 
 export const ranks=[[0,'新手骑手'],[3,'熟手骑手'],[8,'金牌骑手'],[16,'校园飞侠'],[28,'马岗外卖王']]
-export const rankOf=done=>ranks.findLastIndex(([n])=>done>=n)
+export function rankOf(done){
+  for(let i=ranks.length-1;i>=0;i--)if(done>=ranks[i][0])return i
+  return -1
+}
 
 export const reference=5.6      // metres per second that the clock allows for
 export function limitFor(distance,kind='plain'){return Math.round((distance/reference+34)*kinds[kind].time/5)*5}

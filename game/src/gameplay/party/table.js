@@ -132,19 +132,22 @@ export function createTable(kit,game,config,net,done){
 
   // ---------------------------------------------------------------- the result
   function show({rank,note,winners,rewards}){
+    if(over)return
     over=true;deadline=0;timeText.textContent=''
     const place=rank.indexOf(me),team=winners?.includes(me)
     const reward=rewards?.[me]??(winners?(team?100:20):(REWARD[place]??10))
-    kit.account.earn('派对游戏 · '+game.name,reward)
+    if(!config.options?.stake)kit.account.earn('派对游戏 · '+game.name,reward)
     const won=winners?team:place===0
-    shout(won?'胜利！':winners?'惜败':`第 ${place+1} 名`,won?'good':'')
+    const draw=winners?.length===0||winners?.length===seats.length
+    const settlement=done.result?.(draw?0:won?1:-1)
+    shout(draw?'平局':won?'胜利！':winners?'惜败':`第 ${place+1} 名`,won?'good':'')
     chime(won?784:392,.3,.12,won?1568:220)
     // A short pause, so that the last card or move can be seen.
     setTimeout(()=>{
       if(leaving)return
       card.innerHTML=''
-      const h=document.createElement('h3');h.textContent=(won?'胜利 · ':'结束 · ')+game.name
-      const p=document.createElement('p');p.textContent=(note?note+' · ':'')+`到账 ¥${reward}`
+      const h=document.createElement('h3');h.textContent=(draw?'平局 · ':won?'胜利 · ':'结束 · ')+game.name
+      const p=document.createElement('p');p.textContent=[note,!config.options?.stake&&`到账 ¥${reward}`,!done.receipt&&settlement].filter(Boolean).join('\n')
       const list=document.createElement('ol')
       for(const [i,seat] of rank.entries()){
         const li=document.createElement('li');li.className=seat===me?'me':''
@@ -156,7 +159,7 @@ export function createTable(kit,game,config,net,done){
       const row=document.createElement('div')
       const again=ui.button(authority?'再来一局':'等房主开下一局',()=>{again.disabled=true;done.again?.()},{main:true,disabled:!authority})
       row.append(again,ui.button('返回校园',()=>kit.finish()))
-      card.append(h,p,list,row);card.dataset.show='result'
+      card.append(h,p,done.receipt??'',list,row);card.dataset.show='result'
     },1400)
   }
 

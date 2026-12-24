@@ -177,7 +177,7 @@ export function residenceKit(k,reference,roof){
     const corners=block.ring.flatMap(([u,v])=>[u,lobby,v,u,eaves,v])
     const envelope=surface(corners,[0,1,2,2,1,3,2,3,4,4,3,5,4,5,6,6,5,7,6,7,0,0,7,1],Array(16).fill(0),masonry,zone+'_structure')
     const source=buildingRecord(block)
-    envelope.userData={osmId:block.id,zone,levels:6,source:source.refs.map(key=>archive[key][1]).join(' '),scope:source.uncertainty}
+    envelope.userData={...envelope.userData,osmId:block.id,zone,levels:6,source:source.refs.map(key=>archive[key][1]).join(' '),scope:source.uncertainty}
     k.local(x,z,1,1,1,()=>{
       const {box,wall}=k
       box(0xbfb5a2,0,.006,-depth/2,span,.036,depth)
@@ -287,5 +287,8 @@ export function residenceKit(k,reference,roof){
     },yaw,zone)
     if(site.link)k.local(...site.link.point,1,1,1,gardenEntrance,site.link.yaw,'CollegeGate_Chunfeng',.46)
   }
-  return sites=>{for(const id of chunfengSites)residence(sites[id])}
+  return sites=>{
+    for(const id of chunfengSites){k.building?.(id);residence(sites[id])}
+    k.building?.(null)
+  }
 }

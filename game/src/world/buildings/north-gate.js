@@ -135,6 +135,7 @@ export function northGate(k,plaque,inscription,schoolName,inkPanels){
       for(let j=0;j<3;j++)box(j===2?wood:brick,u,y+.42+j*.156,s*(d/2+.31+j*.22),.21+j*.167,.156,.54+j*.29)
     }
   }
+  k.building?.('gate')
   k.local(gateway.x,gateway.z,1,1,1,()=>{
     arch(0,7.39,2.35,11.42,7.18,.59,'NorthGate_Arch')
     for(const s of [-1,1]){
@@ -193,6 +194,7 @@ export function northGate(k,plaque,inscription,schoolName,inkPanels){
   },Math.atan2(.14,56.98),'NorthGate_1580039819')
 
   // The screen is distinct from the arch. The campus project photo shows a taller central panel.
+  k.building?.('screen')
   k.local(screenWall.x,screenWall.z,1,1,1,()=>{
     const charcoal=[0x293342,0x343c51,0x202836,0x3e4962,0x293043]
     wall(0,0,17,2.84,5.4)
@@ -244,4 +246,5 @@ export function northGate(k,plaque,inscription,schoolName,inkPanels){
       wall(x,z,.307,.307,.634)
     }
   },0,'Zhaobi')
+  k.building?.(null)
 }

@@ -32,18 +32,40 @@ export function createPhone({state,box,apps,clear,chime,place,hand,extra}){
   dialog.append(device,shut);document.body.append(dialog)
   const button=document.querySelector('#phone'),badge=el('em',{hidden:true});button.append(badge)
   const holder=el('div',{id:'phoneBanner',role:'status','aria-live':'polite'});game.append(holder)
-  let current=null,opening=false,hideBanner
+  let current=null,opening=false,hideBanner,invitation=null
+  function mountInvite(){
+    if(!invitation)return
+    const parent=dialog.open?device:document.querySelector('dialog[open]')??game
+    if(parent&&invitation.parentNode!==parent)parent.append(invitation)
+  }
+  function invite(box){
+    if(invitation!==box)invitation?.remove()
+    invitation=box
+    if(box){
+      clearTimeout(hideBanner);holder.replaceChildren()
+      box.setAttribute('role','alert');box.setAttribute('aria-live','polite')
+      box.addEventListener('click',e=>{
+        if(!e.target.closest('button'))return
+        if(dialog.open)dialog.close()
+        else if(opening)put()
+      },true)
+      mountInvite()
+    }
+    tick()
+  }
+  const observer=new MutationObserver(mountInvite)
+  observer.observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']})
   const list=()=>typeof apps==='function'?apps():apps
 
   function tick(){
     time.textContent=clock(state.hour);spot.textContent=place()
-    const unread=box.unread+(extra?.()??0)
+    const unread=box.unread+(extra?.()??0)+Number(!!invitation)
     badge.hidden=!unread;badge.textContent=unread>9?'9+':unread
     button.classList.toggle('ringing',unread>0)
   }
   function home(){
     current=null;device.dataset.app='home';tick()
-    const greeting=moods.findLast(([h])=>state.hour>=h)?.[1]??'夜深了'
+    const greeting=moods.reduce((last,[h,label])=>state.hour>=h?label:last,'夜深了')
     const latest=box.rows.find(m=>!m.read)
     const tile=app=>el('button',{class:'ph-app',onclick:()=>open(app.id),'data-app':app.id},
       el('span',{class:'ph-icon',style:`--a:${app.colors[0]};--b:${app.colors[1]}`},icon(app.icon),app.badge?.()?el('em',{text:app.badge()}):null),el('small',{text:app.name}))
@@ -79,7 +101,7 @@ export function createPhone({state,box,apps,clear,chime,place,hand,extra}){
   function reveal(){
     opening=false;state.hold=false
     if(!state.phoneOpen)return
-    state.paused=true;dialog.showModal();dialog.focus();chime(880)
+    state.paused=true;dialog.showModal();mountInvite();dialog.focus();chime(880)
   }
   function put(){
     if(opening){opening=false;state.hold=false}
@@ -88,7 +110,7 @@ export function createPhone({state,box,apps,clear,chime,place,hand,extra}){
   dialog.addEventListener('close',()=>{
     put()
     if(!document.querySelector('#overlay').open)state.paused=false
-    clear();tick()
+    clear();mountInvite();tick()
   })
   dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close()})
   dialog.addEventListener('keydown',e=>{
@@ -103,6 +125,7 @@ export function createPhone({state,box,apps,clear,chime,place,hand,extra}){
   }
   function banner(m,glyphOf){
     if(!m)return
+    if(invitation){tick();return}
     tick();chime(988);setTimeout(()=>chime(1318),110)
     if(dialog.open){if(!current)home();return}
     clearTimeout(hideBanner)
@@ -113,5 +136,5 @@ export function createPhone({state,box,apps,clear,chime,place,hand,extra}){
     hideBanner=setTimeout(()=>{card.classList.add('gone');setTimeout(()=>card.remove(),320)},7000)
   }
   box.watch(tick);tick();button.prepend(icon(Smartphone));button.onclick=()=>{toggle();button.blur()}
-  return {open,toggle,banner,tick,close:()=>{if(opening)put();else if(dialog.open)dialog.close()},get shown(){return dialog.open}}
+  return {open,toggle,banner,invite,tick,close:()=>{if(opening)put();else if(dialog.open)dialog.close()},get shown(){return dialog.open}}
 }

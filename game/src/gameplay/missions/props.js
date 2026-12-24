@@ -9,7 +9,7 @@ export const props=[
   {id:'motor',name:'小电驴竞速电机',price:1500,level:2,icon:'Gauge',text:'小电驴提速 18%，赛事也有效。'},
   {id:'pump',name:'高压水枪',price:680,level:0,icon:'Droplets',text:'水枪大战用。射得更远，一箱水更多。'},
   {id:'trail',name:'彩虹尾迹',price:220,level:0,icon:'Rainbow',text:'骑行和驾驶时留下一道彩虹。'},
-  {id:'nitro',name:'氮气瓶',price:45,level:0,icon:'Zap',text:'驾驶时按 N 或点闪电，冲刺三秒。',use:true},
+  {id:'nitro',name:'氮气瓶',price:45,level:0,icon:'Zap',text:'仅限汽车和电动车比赛。发车后按 N 或点闪电，冲刺三秒。',use:true},
   {id:'balloon',name:'水气球',price:12,level:0,icon:'Droplet',text:'水枪大战里按 Q 投出，溅湿一片。',use:true},
   {id:'firework',name:'手持烟花',price:30,level:0,icon:'Sparkles',text:'室外燃放，晚上最好看。',use:true},
   {id:'cap',name:'路人伪装帽',price:160,level:0,icon:'HatGlasses',text:'被追捕时戴上。保安离你 10 米以上就会跟丢。',use:true},

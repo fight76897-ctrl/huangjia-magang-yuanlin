@@ -7,7 +7,7 @@ import {lakeRailings,railObstacle} from '../../src/world/water/lake-railings.js'
 import {buildBridges} from '../../src/world/buildings/blocks.js'
 import {water,lakeSteps,wet,waterLevel,ground,canStep,walkable,onLakeSteps,canRow,mooring,
   bridges,hong,spans,mixPoint,berthedBoats,footprints,insideBlock} from '../../src/world/map/layout.js'
-import {canSwim,lakeJump,lakeWade,lakeExit,lakeReturn} from '../../src/physics/movement/lake-entry.js'
+import {bridgeVault,canSwim,lakeJump,lakeWade,lakeExit,lakeReturn} from '../../src/physics/movement/lake-entry.js'
 
 // Use the in-game collision builders. Only the decorative canvas paint is stubbed.
 const scene=new T.Scene(),k=kit(scene),stone=new T.MeshBasicMaterial()
@@ -143,6 +143,28 @@ for(const bridge of bridges)for(let i=1;i<bridge.points.length;i++)for(let j=0;j
 }
 for(let i=1;i<spans;i++)assert(!canSwim(...mixPoint(...hong.points,i/spans)),'Bridge pier')
 const [a,b]=hong.points,angle=Math.atan2(b[1]-a[1],b[0]-a[0]),[x,z]=mixPoint(a,b,.5)
+for(const side of [-1,1]){
+  let successful=0
+  for(let k=2;k<=14;k++){
+    const [cx,cz]=mixPoint(a,b,(k+.5)/spans),yaw=angle+(side<0?Math.PI:0)
+    const xx=cx+Math.sin(yaw)*3.12,zz=cz-Math.cos(yaw)*3.12
+    const start={x:xx,y:ground(xx,zz),z:zz}
+    assert(!bridgeVault(start,yaw+Math.PI,world))
+    assert(!bridgeVault({...start,y:start.y+.6},yaw,world))
+    const path=lakeJump(start,yaw,world)
+    if(!path)continue
+    assert(path.vault&&path.side===side&&canSwim(path.to.x,path.to.z))
+    const landing=lakeReturn(path.from,world)
+    assert(landing&&clear(landing))
+    for(let j=0;j<=100;j++){
+      const p=path.at(j/100)
+      assert(clear(p),'Hongqiao vault touched the railing')
+    }
+    successful++
+  }
+  assert(successful>=10,`Missing bridge launches, side ${side}: ${successful}`)
+  console.log('Hongqiao',side,successful,'clear vaults')
+}
 for(let i=-80;i<=80;i++)assert(canSwim(x-.1*i*Math.sin(angle),z+.1*i*Math.cos(angle)),'Central arch')
 for(const [x,z] of [[-65,-628],[-240,-344],[-120,-814],[0,-460],[0,0],[NaN,1]]){
   assert(!canSwim(x,z));assert(!lakeJump({x,z},0,world));assert(!lakeExit({x,z},world))

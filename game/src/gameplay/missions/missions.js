@@ -61,6 +61,10 @@ export function missions({scene,world,state,hero,camera,named,actors,ui,api,gara
     },
     clear(mission){
       if(current!==mission)return
+      if(mission.id==='race'){
+        boost=0;state.nitro=false;state.tune=1;drift.reset()
+        nitro.b.hidden=true;tools.hidden=honk.b.hidden&&hat.b.hidden
+      }
       current=null;card.hidden=true;light.hide();arrows.hide();lastRoute=null
     },
     pack(on){carrying=on;if(!on)bag.hide()},
@@ -85,7 +89,7 @@ export function missions({scene,world,state,hero,camera,named,actors,ui,api,gara
       if(garage.active?.id==='car')return false
       gear.useBody(id);garage.restyle(carModel(id));return true
     }}
-  kit.raceFriends=()=>{phone.close();raceFriends?.()}
+  kit.raceFriends=game=>{phone.close();raceFriends?.(game)}
   const delivery=kit.delivery=deliveries(kit)
   const race=kit.race=racing(kit),events=kit.events=campusEvents(kit),fight=kit.fight=waterFight(kit),orient=kit.orient=orienteering(kit),toybox=kit.toys=toys(kit),street=encounters(kit)
   const hand=phoneHand({hero,camera,world,state,scene})
@@ -97,8 +101,9 @@ export function missions({scene,world,state,hero,camera,named,actors,ui,api,gara
 
   // ------------------------------------------------------------------ gadgets
   const driving=()=>['car','scooter','bike','board'].includes(state.mode)&&!state.tank
+  const canBoost=()=>state.racing&&current?.id==='race'&&!state.ride&&!state.tank&&['car','scooter'].includes(state.mode)
   function useNitro(){
-    if(!driving()||state.hold||boost>0)return false
+    if(!canBoost()||state.hold||boost>0)return false
     // What drifting filled goes first; bought bottles last a little longer.
     if(drift.take()){boost=2.5;ui.chime(300,.5,.08,1500);return true}
     if(!gear.take('nitro')){ui.notice(state.mode==='car'||state.mode==='scooter'?'没有氮气了：漂移可以攒，手机商城也有卖。':'没有氮气瓶了，手机商城有卖。');return true}
@@ -159,8 +164,9 @@ export function missions({scene,world,state,hero,camera,named,actors,ui,api,gara
   }
   function update(t,dt,speed){
     now=t
+    if(!canBoost())boost=0
     if(boost>0){boost=Math.max(0,boost-dt);if(driving())dust.emit(state.pos.x-Math.sin(-hero.root.rotation.y)*(state.mode==='car'?1.8:.9),state.pos.y+.32,state.pos.z+Math.cos(hero.root.rotation.y)*(state.mode==='car'?1.8:.9),(Math.random()-.5)*2,Math.random()*1.4,(Math.random()-.5)*2,Math.random()<.5?0x66ccff:0xffb14d,.42,-1)}
-    state.nitro=boost>0&&driving()
+    state.nitro=boost>0&&canBoost()
     drift.update(dt,speed,boost)
     horn=Math.max(0,horn-dt)
     toybox.update(t,dt);street.update(t,dt)
@@ -177,7 +183,7 @@ export function missions({scene,world,state,hero,camera,named,actors,ui,api,gara
       drawAt=t;draw();phone.tick()
       const drive=driving()
       const bottles=gear.count('nitro')+(state.mode==='car'||state.mode==='scooter'?drift.stock:0)
-      nitro.b.hidden=!drive||!bottles;nitro.n.textContent=bottles
+      nitro.b.hidden=!canBoost()||!bottles;nitro.n.textContent=bottles
       honk.b.hidden=!drive||state.mode==='board'||!gear.has('horn');honk.n.hidden=true
       hat.b.hidden=!rules.wanted||!gear.count('cap');hat.n.textContent=gear.count('cap')
       tools.hidden=nitro.b.hidden&&honk.b.hidden&&hat.b.hidden

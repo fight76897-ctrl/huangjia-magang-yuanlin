@@ -4,6 +4,7 @@ import {plantRandom,barkTexture,leafMaterial} from './foliage-textures.js'
 import shapes from './crown-shapes.json' with {type:'json'}
 
 const tau=Math.PI*2,turn=2.39996
+export const treeParts=new WeakMap()
 const barkHighlight=new T.Color(0xc3ac87)
 const bedTones=[0x94b94e,0x588f42,0x589340,0x4e843b,0x75a044,0x41783e,0x679c4b,0x396944]
 const banyan={reach:.31,depth:.16,rise:.71,bark:0x95836b,leaf:0,tones:[0x295d48,0x488148,0x79a640,0xa6c951]}
@@ -53,6 +54,10 @@ export class PlantBatch {
     g.setIndex(this.indices)
     const mesh=k.mesh(g,mat,0,0,0)
     mesh.name=name
+    for(const [tree,start,end] of this.ranges??[]){
+      if(!treeParts.has(tree))treeParts.set(tree,[])
+      treeParts.get(tree).push({position:g.attributes.position,start,end})
+    }
     if(!nearOnly||!mesh.parent)return
     // Only fine detail drops out. The exporter sees one complete, visible mesh,
     // with no duplicate low-poly model and no dependency on a camera or shader.
@@ -250,7 +255,15 @@ export function foliage(k,trees,beds=[]){
   for(const bed of beds)cell(bed.x,bed.z).beds.push(bed)
   for(const [key,items] of cells){
     const wood=new PlantBatch(),leaves=new PlantBatch(),fineWood=new PlantBatch(),fineLeaves=new PlantBatch()
-    for(const tree of items.trees)grow(wood,leaves,fineWood,fineLeaves,tree)
+    // Keep the original batches and LOD; identify just the vertices of a struck tree.
+    const batches=[wood,leaves,fineWood,fineLeaves]
+    for(const tree of items.trees){
+      for(const batch of batches)batch.start=batch.positions.length
+      grow(wood,leaves,fineWood,fineLeaves,tree)
+      for(const batch of batches)if(batch.start<batch.positions.length){
+        batch.ranges??=[];batch.ranges.push([tree,batch.start,batch.positions.length])
+      }
+    }
     for(const bed of items.beds)dressBed(fineLeaves,bed)
     wood.draw(k,bark,'Canopy_Boughs_'+key)
     leaves.draw(k,leaf,'Canopy_'+key)

@@ -25,13 +25,30 @@ export function paint(w,h,draw,editable=false) {
   return map
 }
 
+// Tag the collision triangles before the octree partitions them. fromGraphNode
+// emits the solid meshes in insertion order, expanding indexed faces first.
+class StructureTree extends Octree {
+  build(){
+    let first=0
+    for(const m of this.source.children){
+      const end=first+(m.geometry.index??m.geometry.attributes.position).count/3
+      if(m.userData.structure!=null)for(let i=first;i<end;i++)this.triangles[i].structure=m.userData.structure
+      first=end
+    }
+    this.source=null
+    return super.build()
+  }
+}
+
 export function kit(scene) {
   const cube=new T.BoxGeometry(), tube=new T.CylinderGeometry(1,1,1,12)
   const ball=new T.IcosahedronGeometry(1,0), oval=new T.SphereGeometry(1,12,8)
   const bulk=new Map(), dummy=new T.Object3D(), tmp=new T.Color()
   const matte=new T.MeshLambertMaterial(), solid=new T.Group()
   const benches=[]
-  let frame=null,zone=''
+  let frame=null,zone='',structure=null
+  function building(id){structure=id}
+  function tag(m){if(structure!=null)m.userData.structure=structure;return m}
   function local(x,z,w,h,d,create,yaw=0,label='',base=0){
     frame=new T.Matrix4().makeRotationY(-yaw).scale(vec(w,h,d)).setPosition(x,base,z)
     zone=label
@@ -39,8 +56,8 @@ export function kit(scene) {
   }
   function instance(geo,c,x,y,z,w,h,d,rot,shadow=true){
     // Batch scenery spatially so that the GPU can skip whole groves and buildings.
-    const key = `${zone}/${geo.id}/${Math.round(x/140)}/${Math.round(z/140)}/${shadow}`
-    if(!bulk.has(key)) bulk.set(key,{geo,items:[],shadow,zone})
+    const key = `${zone}/${geo.id}/${Math.round(x/140)}/${Math.round(z/140)}/${shadow}/${structure??''}`
+    if(!bulk.has(key)) bulk.set(key,{geo,items:[],shadow,zone,structure})
     dummy.position.set(x,y,z); dummy.scale.set(w,h,d)
     if(rot?.isQuaternion) dummy.quaternion.copy(rot)
     else dummy.rotation.set(...(rot||[0,0,0]))
@@ -58,7 +75,7 @@ export function kit(scene) {
     instance(rect?cube:tube,c,m.x,m.y,m.z,r,length,r,new T.Quaternion().setFromUnitVectors(vec(0,1,0),dir.normalize()))
   }
   function wall(x,z,w,d,h=7,y=0,yaw=0){
-    const m=new T.Mesh(cube,matte)
+    const m=tag(new T.Mesh(cube,matte))
     m.scale.set(w,h,d);m.rotation.y=yaw; m.position.set(x,y+h/2,z); solid.add(m)
     if(frame)m.applyMatrix4(frame)
   }
@@ -72,9 +89,9 @@ export function kit(scene) {
     }
     benches.push({x:center.x,y:center.y,z:center.z,length:edge.length(),yaw:Math.atan2(edge.z,edge.x),both})
   }
-  function obstacle(geo){solid.add(new T.Mesh(geo,matte))}
+  function obstacle(geo){solid.add(tag(new T.Mesh(geo,matte)))}
   function mesh(geo,material,x,y,z,shadow=true){
-    const m=new T.Mesh(geo,material)
+    const m=tag(new T.Mesh(geo,material))
     m.position.set(x,y,z); m.receiveShadow=true; m.castShadow=shadow; scene.add(m)
     if(zone)m.userData.zone=zone
     if(frame)m.applyMatrix4(frame)
@@ -93,20 +110,22 @@ export function kit(scene) {
     mesh(new T.PlaneGeometry(w,h),new T.MeshLambertMaterial({map,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.26}),x,y,z,false).rotateY(angle)
   }
   function finish(){
-    for(const {geo,items,shadow,zone} of bulk.values()){
+    for(const {geo,items,shadow,zone,structure} of bulk.values()){
       const group = new T.InstancedMesh(geo,matte,items.length)
+      if(structure!=null)group.userData.structure=structure
       if(zone)group.userData.zone=zone
       group.castShadow=shadow; group.receiveShadow=true
       items.forEach(([m,c],i)=>{ group.setMatrixAt(i,m); group.setColorAt(i,tmp.set(c)) })
       scene.add(group)
     }
     bulk.clear()
-    const tree = new Octree()
+    const tree = new StructureTree()
+    tree.source=solid
     tree.maxLevel=8
     tree.trianglesPerLeaf=22
     return tree.fromGraphNode(solid)
   }
   const placements=[]
   function register(kind,x,z,w,d,yaw=0){placements.push({kind,x,z,w,d,yaw})}
-  return {box,cyl,orb,blob,beam,wall,mesh,sign,instance,finish,local,obstacle,bench,benches,register,placements}
+  return {box,cyl,orb,blob,beam,wall,mesh,sign,instance,finish,local,obstacle,bench,benches,register,placements,building}
 }

@@ -166,21 +166,22 @@ function strength(hand){
   return s
 }
 
-function host({seats,say,name,random}){
+function dealGame({count,say,name,random}){
+  const roles=Array.from({length:count},(_,i)=>i)
   let hands,bottom,phase='bid',turn,landlord=null,highest=0,bidder=null,bidCount=0,last=null,passes=0,stake=1,winner=null,redeals=0
   let table=[null,null,null],played=[0,0,0]
   function deal(){
     const deck=shuffle(Array.from({length:54},(_,i)=>i),random)
-    hands=[0,1,2].map(i=>deck.slice(i*17,i*17+17).sort(order));bottom=deck.slice(51)
-    turn=Math.floor(random()*3);highest=0;bidder=null;bidCount=0;table=[null,null,null]
+    hands=roles.map(i=>deck.slice(i*17,i*17+17).sort(order));bottom=deck.slice(51)
+    turn=Math.floor(random()*count);highest=0;bidder=null;bidCount=0;table=roles.map(()=>null)
   }
   deal()
   function crown(seat,bid){
     landlord=seat;stake=bid;hands[seat].push(...bottom);hands[seat].sort(order)
-    phase='play';turn=seat;table=[null,null,null]
+    phase='play';turn=seat;table=roles.map(()=>null)
     say(`${name(seat)} 当地主`,'good',{beep:[660,.25,.12,990]})
   }
-  const next=s=>(s+1)%3
+  const next=s=>(s+1)%count
   function act(seat,a){
     if(winner!=null||seat!==turn)return false
     if(phase==='bid'){
@@ -188,7 +189,7 @@ function host({seats,say,name,random}){
       table[seat]=a.v?`叫 ${a.v} 分`:'不叫';bidCount++
       if(a.v){highest=a.v;bidder=seat}
       if(a.v===3)crown(seat,3)
-      else if(bidCount>=3){
+      else if(bidCount>=count){
         if(bidder!=null)crown(bidder,highest)
         else if(++redeals<3){say('都不叫，重新发牌');deal()}
         else crown(turn,1)
@@ -199,7 +200,7 @@ function host({seats,say,name,random}){
       if(!last||last.seat===seat)return false
       table[seat]='不出';passes++
       turn=next(seat)
-      if(passes>=2){last=null;passes=0;table=[null,null,null]}
+      if(passes>=count-1){last=null;passes=0;table=roles.map(()=>null)}
       else table[turn]=null
       return true
     }
@@ -222,11 +223,11 @@ function host({seats,say,name,random}){
       const want=s>=17?3:s>=13?2:s>=10?1:0
       return {k:'bid',v:want>highest?want:0}
     }
-    const enemies=[0,1,2].filter(i=>i!==seat&&(seat===landlord||i===landlord))
+    const enemies=roles.filter(i=>i!==seat&&(seat===landlord||i===landlord))
     if(!last||last.seat===seat){
       const enemyLeft=Math.min(...enemies.map(i=>hands[i].length))
       // Hand the lead to a partner who is nearly out.
-      const partner=seat!==landlord?[0,1,2].find(i=>i!==seat&&i!==landlord):null
+      const partner=seat!==landlord?roles.find(i=>i!==seat&&i!==landlord):null
       if(partner!=null&&hands[partner].length===1&&next(seat)===partner){
         const low=[...hand].sort((a,b)=>rank(a)-rank(b))[0]
         return {k:'play',cards:[low]}
@@ -269,13 +270,46 @@ function host({seats,say,name,random}){
     },
     over(){
       if(winner==null)return null
-      const lord=winner===landlord,winners=[0,1,2].filter(i=>lord?i===landlord:i!==landlord)
+      const lord=winner===landlord,winners=roles.filter(i=>lord?i===landlord:i!==landlord)
       // Spring: the other side never got a card down.
-      const spring=lord?[0,1,2].every(i=>i===landlord||!played[i]):played[landlord]<=1
+      const spring=lord?roles.every(i=>i===landlord||!played[i]):played[landlord]<=1
       const times=stake*(spring?2:1)
-      const rewards=Object.fromEntries([0,1,2].map(i=>[i,winners.includes(i)?Math.min(400,(i===landlord?60:30)*times+40):10]))
-      return {rank:[winner,...winners.filter(i=>i!==winner),...[0,1,2].filter(i=>!winners.includes(i))],winners,rewards,
+      const rewards=Object.fromEntries(roles.map(i=>[i,winners.includes(i)?Math.min(400,(i===landlord?60:30)*times+40):10]))
+      return {rank:[winner,...winners.filter(i=>i!==winner),...roles.filter(i=>!winners.includes(i))],winners,rewards,
         note:`${lord?'地主':'农民'}胜 · ${times} 倍${spring?'（春天）':''}`}
+    }
+  }
+}
+
+// A two-player game leaves one hand undealt. In larger games, partners share
+// one of the three hands and alternate on each successful bid, play or pass.
+function host({seats,say,name,random}){
+  const count=Math.min(3,seats.length)
+  const groups=Array.from({length:count},(_,i)=>seats.filter(s=>s.index%count===i).map(s=>s.index))
+  const active=i=>groups[i][0]
+  const logic=dealGame({count,say,random,name:i=>name(active(i))})
+  if(seats.length<=3)return logic
+  return {
+    ...logic,
+    pending:()=>logic.pending().map(active),
+    bot:i=>logic.bot(i%count),auto:i=>logic.auto(i%count),
+    act(i,action){
+      const role=i%count,team=groups[role]
+      if(!team||active(role)!==i||!logic.act(role,action))return false
+      if(!logic.over())team.push(team.shift())
+      return true
+    },
+    view(i){
+      const role=i%count,v=logic.view(role),turn=active(v.turn)
+      return {...v,turn,role,players:groups.map(g=>g[0]),
+        status:v.turn===role&&turn!==i?`队友 ${name(turn)} 出手`:v.status,
+        seats:seats.map(({index:j})=>({tag:`${j%count+1} 组 · ${v.seats[j%count].tag}`,turn:turn===j}))}
+    },
+    over(){
+      const result=logic.over()
+      if(!result)return null
+      return {...result,rank:result.rank.flatMap(i=>groups[i]),winners:result.winners.flatMap(i=>groups[i]),
+        rewards:seats.map(s=>result.rewards[s.index%count])}
     }
   }
 }
@@ -301,10 +335,11 @@ function screen(ui){
       const bottom=document.createElement('div');bottom.className='tb-bottom'
       bottom.append('底牌',...(v.bottom?v.bottom.map(id=>pokerCard(id)):[0,1,2].map(()=>{const e=document.createElement('div');e.className='card back';return e})))
       const plays=document.createElement('div');plays.className='tb-plays'
-      // The next player first, then the one after, then me.
-      for(const i of [(ui.me+1)%3,(ui.me+2)%3,ui.me]){
-        const row=document.createElement('div');row.className='tb-play'+(v.turn===i?' now':'')
-        const who=document.createElement('b');who.textContent=(v.landlord===i?'👑 ':'')+ui.name(i)
+      const count=v.table.length
+      for(let offset=1;offset<=count;offset++){
+        const i=((v.role??ui.me)+offset)%count,seat=v.players?.[i]??i
+        const row=document.createElement('div');row.className='tb-play'+(v.turn===seat?' now':'')
+        const who=document.createElement('b');who.textContent=(v.landlord===i?'👑 ':'')+ui.name(seat)
         const cards=document.createElement('div');cards.className='cards'
         const t=v.table[i]
         if(Array.isArray(t))cards.append(...t.map(id=>pokerCard(id)))
@@ -342,7 +377,7 @@ function screen(ui){
 
 export default {
   id:'landlord',name:'斗地主',ref:'欢乐斗地主',players:3,table:true,
-  brief:'叫地主，两个农民打一个。炸弹、王炸翻倍。',
-  rules:'叫分最高的当地主，拿 3 张底牌，先出。\n单张、对子、三带一、三带二、顺子、连对、飞机、四带二、炸弹、王炸。\n地主先出完地主赢；任一农民先出完农民赢。',
+  brief:'双人单挑、三人经典、四人以上分三组接力出牌。',
+  rules:'叫分最高的当地主，拿 3 张底牌，先出。双人局各发 17 张，另留一手不用。四人以上同组共享手牌，轮流操作。\n单张、对子、三带一、三带二、顺子、连对、飞机、四带二、炸弹、王炸。\n地主先出完地主赢，任一农民先出完农民赢。',
   host,screen
 }

@@ -1,16 +1,11 @@
 // Football in bumper cars on the infield, after Rocket League: drive into the
 // ball, boost, hop, flip into it, drift, and wreck the other side at full speed.
 import * as T from 'three'
-import {stadium,trackPoint} from '../../../world/map/layout.js'
 import {facing,flat,colors} from '../stage.js'
+import {HALF,WIDE,GOAL,DEPTH,BALL,dirU,dirV,world,local,matchBall} from './car-ball-physics.js'
 
-const HALF=23,WIDE=14,GOAL=5.3,DEPTH=3,BALL=1.15,TIME=120,EXTRA=30,FLIP=.45,MID_UP=.6
-const cos=Math.cos(stadium.yaw),sin=Math.sin(stadium.yaw)
-const world=(u,v)=>{const [x,z]=trackPoint(u,v);return {x,z}}
-const local=(x,z)=>({u:(x-stadium.x)*cos+(z-stadium.z)*sin,v:-(x-stadium.x)*sin+(z-stadium.z)*cos})
-const dirU={x:cos,z:sin},dirV={x:-sin,z:cos}
+const TIME=120,EXTRA=30,FLIP=.45,MID_UP=.6
 export const teamColors=[0xf2762e,0x3f7fe0],teamNames=['橙队','蓝队']
-const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
 
 export default {
   id:'carball',name:'车球大战',ref:'Rocket League',players:4,teams:2,
@@ -21,14 +16,19 @@ export default {
   codes:{punch:['KeyR','KeyJ','ShiftLeft','ShiftRight']},keyNames:{punch:'左键 / Shift',special:'右键 / F'},
   keys:'W 前进 · S 刹车/倒车 · A D 转向 · 左键或 Shift 加速 · 空格 跳，空中再按翻滚 · 右键或 F 漂移 · V 切换球镜头',
   touch:'摇杆推前开车、左右转向',
-  options:[{id:'size',label:'人数',values:[['4','2 对 2'],['2','1 对 1'],['6','3 对 3']]}],
   create(S){
-    const art=S.art,along=Math.atan2(-sin,cos)
+    const art=S.art,along=Math.atan2(-dirU.z,dirU.x)
     const pitch=(u1,v1,u2,v2,w,color,y)=>{const a=world(u1,v1),b=world(u2,v2);art.line(a.x,a.z,b.x,b.z,w,color,y)}
     pitch(0,-WIDE,0,WIDE,.25,0xffffff,.025)
-    const mid=world(0,0);art.disc(4.2,0xffffff,mid.x,.026,mid.z,undefined,undefined,4)
+    const mid=world(0,0);art.disc(7.2,0xffffff,mid.x,.026,mid.z,undefined,undefined,7)
+    for(const v of [-WIDE,WIDE])pitch(-HALF,v,HALF,v,.2,0xffffff,.025)
     for(const side of [-1,1]){
       const color=teamColors[side<0?0:1]
+      const end=side*HALF,box=side*(HALF-12)
+      pitch(end,-WIDE,end,WIDE,.2,0xffffff,.025)
+      pitch(box,-13,box,13,.2,0xffffff,.025)
+      for(const v of [-13,13])pitch(end,v,box,v,.2,0xffffff,.025)
+      const mark=world(side*(HALF-8),0);art.disc(.32,color,mark.x,.027,mark.z)
       for(const v of [-GOAL,GOAL]){const p=world(side*HALF,v);art.cyl(.18,.18,3.2,color,p.x,1.6,p.z,undefined,10)}
       const bar=world(side*HALF,0),b=art.box(.3,.3,GOAL*2+.3,color,bar.x,3.2,bar.z);b.rotation.y=along
       const net=world(side*(HALF+DEPTH),0),n=art.box(.1,3.1,GOAL*2,color,net.x,1.55,net.z,undefined,{transparent:true,opacity:.35});n.rotation.y=along
@@ -45,13 +45,12 @@ export default {
     })
     const ballMesh=art.ball(BALL,new T.MeshLambertMaterial({map:skin}),mid.x,BALL,mid.z)
     const shadow=art.disc(BALL,new T.MeshBasicMaterial({color:0,transparent:true,opacity:.28,depthWrite:false}),mid.x,.03,mid.z)
-    const ball={x:mid.x,y:BALL,z:mid.z,vx:0,vy:0,vz:0}
+    const physics=matchBall(),ball=physics.position,velocity=physics.velocity
     let score=[0,0],clock=TIME,golden=false,freeze=0,ballCam=true,lastTouch=null
     const key=e=>{if((e.code==='KeyV'||e.code==='KeyC')&&!e.repeat){ballCam=!ballCam;S.shout(ballCam?'球镜头':'车后镜头','','small')}}
     window.addEventListener('keydown',key)
 
     const euler=new T.Euler(),spin=new T.Quaternion()
-    const camWant=new T.Vector3(),camLook=new T.Vector3(),camTo={x:0,z:0}
     const cars=S.actors.map((a,i)=>{
       a.data.team=a.team??i%2
       Object.assign(a.data,{vx:0,vz:0,speed:0})
@@ -72,14 +71,14 @@ export default {
     })
     const spot=a=>{
       const mates=S.actors.filter(b=>b.data.team===a.data.team),k=mates.indexOf(a),side=a.data.team===0?-1:1
-      const v=mates.length===1?0:(k-(mates.length-1)/2)*7,p=world(side*(k===0?7:13),v)
+      const p=world(side*[13,23,23,36][k],[0,-10,10,0][k])
       // Team 0 plays toward +u, team 1 toward -u.
       const f=a.data.team===0?dirU:{x:-dirU.x,z:-dirU.z}
       return {x:p.x,z:p.z,y:0,yaw:Math.atan2(-f.x,-f.z)}
     }
     const reset=a=>{Object.assign(a.data,{vx:0,vz:0,speed:0,flipReady:false,flipAt:-9,combo:0,spin:null});a.data.px=undefined;a.flag=0}
     const kickoff=()=>{
-      Object.assign(ball,{x:mid.x,y:BALL,z:mid.z,vx:0,vy:0,vz:0});freeze=2.2
+      physics.reset();lastTouch=null;freeze=2.2
       for(const a of S.actors){reset(a);a.data.boost=60;a.data.wreck=0;S.respawn(a,spot(a))}
     }
     function walls(a){
@@ -130,52 +129,20 @@ export default {
       d.speed=vf;d.boosting=boosting;d.drift=drift;d.steer=steer
       a.speed=Math.abs(vf);a.jumpH=a.pos.y
     }
-    function strike(dt){
-      for(const a of S.alive()){
-        if(a.data.wreck>0)continue
-        const dx=ball.x-a.pos.x,dz=ball.z-a.pos.z,dy=ball.y-(a.pos.y+.75),d=Math.hypot(dx,dz)
-        if(d>BALL+1.25||Math.abs(dy)>BALL+.8)continue
-        const len=Math.hypot(dx,dy,dz)||1,nx=dx/len,ny=dy/len,nz=dz/len
-        const rel=(a.data.vx-ball.vx)*nx+(a.vy-ball.vy)*ny+(a.data.vz-ball.vz)*nz
-        if(rel>0){
-          // Flipping into it hits much harder.
-          const power=a.flag?1.75:1.35
-          ball.vx+=nx*rel*power;ball.vz+=nz*rel*power;ball.vy+=ny*rel*1.1+Math.min(4.5,rel*.2)+(a.ground?0:2.5)
-          if(rel>3&&S.time-(a.data.kickAt??-9)>.3){a.data.kickAt=S.time;S.emit({e:'kick',v:Math.min(1,rel/15)})}
-          lastTouch=a.id
-        }
-        const flatLen=d||1,min=BALL+1.2
-        if(d<min&&a.pos.y<1){ball.x=a.pos.x+dx/flatLen*min;ball.z=a.pos.z+dz/flatLen*min}
-      }
-    }
-    function roll(dt){
-      const steps=Math.ceil(dt/.02),h=dt/steps
-      for(let i=0;i<steps;i++){
-        ball.vy-=13*h;ball.x+=ball.vx*h;ball.y+=ball.vy*h;ball.z+=ball.vz*h
-        if(ball.y<BALL){ball.y=BALL;if(ball.vy<-1.4)ball.vy*=-.6;else ball.vy=0;const k=Math.exp(-.55*h);ball.vx*=k;ball.vz*=k}
-        const {u,v}=local(ball.x,ball.z)
-        let vu=ball.vx*dirU.x+ball.vz*dirU.z,vv=ball.vx*dirV.x+ball.vz*dirV.z,nu=u,nv=v
-        const mouth=Math.abs(v)<GOAL-BALL*.4&&ball.y<3.1
-        if(Math.abs(v)>WIDE-BALL){nv=Math.sign(v)*(WIDE-BALL);if(vv*v>0)vv*=-.75}
-        if(!mouth&&Math.abs(u)>HALF-BALL){nu=Math.sign(u)*(HALF-BALL);if(vu*u>0)vu*=-.75}
-        if(Math.abs(u)>HALF+DEPTH-BALL){nu=Math.sign(u)*(HALF+DEPTH-BALL);vu*=-.2}
-        if(nu!==u||nv!==v){const p=world(nu,nv);ball.x=p.x;ball.z=p.z;ball.vx=vu*dirU.x+vv*dirV.x;ball.vz=vu*dirU.z+vv*dirV.z}
-        if(Math.abs(u)>HALF+BALL*.7&&mouth)return u>0?0:1
-        strike(h)
-      }
-      const fast=Math.hypot(ball.vx,ball.vy,ball.vz)
-      if(fast>30){const k=30/fast;ball.vx*=k;ball.vy*=k;ball.vz*=k}
-      return null
+    function onKick(a,impact){
+      lastTouch=a.id
+      if(impact>3&&S.time-(a.data.kickAt??-9)>.3){a.data.kickAt=S.time;S.emit({e:'kick',v:Math.min(1,impact/15)})}
     }
     const finish=(winner)=>{
       const winners=winner==null?[]:S.actors.filter(a=>a.data.team===winner)
       const rank=[...winners,...S.actors.filter(a=>!winners.includes(a))]
-      S.end(rank,{winners:winner==null?undefined:winners,rewards:winner==null?Object.fromEntries(S.actors.map(a=>[a.id,40])):undefined,
+      S.end(rank,{winners,draw:winner==null,
         note:winner==null?`${score[0]} : ${score[1]} 平局`:`${teamNames[winner]} ${score[0]} : ${score[1]} 获胜`})
     }
     const G={
       rules:'把大球撞进对方球门。橙队进右边，蓝队进左边。\n按住加速（能量会慢慢回复），全速撞到对手能让他爆车重生。\n跳起后再按跳会翻滚，撞球更狠。2 分钟进球多者胜，打平加时进一球决胜。',
-      camDist:10,radius:1.15,pitch:.35,
+      bounds:{...mid,halfX:HALF+DEPTH,halfZ:WIDE,yaw:-along},
+      camDist:13,radius:1.15,pitch:.42,
       spawn(i){const a=S.actors[i];a.data.boost=60;return spot(a)},
       floor:()=>0,
       noPunch:()=>true,
@@ -188,20 +155,24 @@ export default {
       },
       bot(a,dt){
         const d=a.data,intent={x:0,z:0,jump:false,steer:0,throttle:0,boost:false,drift:false}
-        const side=d.team===0?1:-1,goal=world(side*HALF,0),own=world(-side*HALF,0)
-        const mates=S.actors.filter(b=>b.data.team===d.team&&!(b.data.wreck>0))
-        const first=[...mates].sort((b,c)=>flat(b.pos,ball)-flat(c.pos,ball))[0]===a
+        if(d.wreck>0){d.think=0;return intent}
         d.think=(d.think??0)-dt
         if(d.think<=0){
           d.think=.12+S.rng()*.1;d.noise=(S.rng()-.5)*.28
+          const side=d.team===0?1:-1,goal=world(side*HALF,0),own=world(-side*HALF,0)
+          const mates=S.actors.filter(b=>b.data.team===d.team&&!(b.data.wreck>0))
+          const role=mates.sort((b,c)=>flat(b.pos,ball)-flat(c.pos,ball)).indexOf(a)
           let tx,tz
           const toGoal={x:goal.x-ball.x,z:goal.z-ball.z},gl=Math.hypot(toGoal.x,toGoal.z)||1
-          if(first||flat(ball,own)<10){
+          if(role===0||flat(ball,own)<10){
             // Come at the ball from the far side of where it should go.
             const behind=(a.pos.x-ball.x)*toGoal.x+(a.pos.z-ball.z)*toGoal.z<0
             const off=behind&&flat(a.pos,ball)<7?.4:3.2
-            tx=ball.x+ball.vx*.3-toGoal.x/gl*off;tz=ball.z+ball.vz*.3-toGoal.z/gl*off
-          }else{tx=own.x+(ball.x-own.x)*.42;tz=own.z+(ball.z-own.z)*.42}
+            tx=ball.x+velocity.x*.24-toGoal.x/gl*off;tz=ball.z+velocity.z*.24-toGoal.z/gl*off
+          }else{
+            const fraction=[0,.66,.44,.15][role],lane=[0,-8,8,0][role]*side
+            tx=own.x+(ball.x-own.x)*fraction+dirV.x*lane;tz=own.z+(ball.z-own.z)*fraction+dirV.z*lane
+          }
           d.target={x:tx,z:tz}
         }
         const t=d.target,dx=t.x-a.pos.x,dz=t.z-a.pos.z,dist=Math.hypot(dx,dz)
@@ -238,7 +209,7 @@ export default {
         }
         if(freeze<=0){
           clock-=dt
-          const goal=roll(dt)
+          const goal=physics.advance(dt,S.actors,onKick)
           if(goal!=null){
             score[goal]++
             S.emit({e:'goal',team:goal,by:lastTouch})
@@ -284,33 +255,24 @@ export default {
         a.tag.position.set(a.pos.x,a.pos.y+2.15,a.pos.z)
         return true
       },
-      camera(camera,dt,target){
-        const me=target.pos
-        if(ballCam){camTo.x=ball.x-me.x;camTo.z=ball.z-me.z}
-        else{const f=facing(target);camTo.x=f.x;camTo.z=f.z}
-        const l=Math.hypot(camTo.x,camTo.z)||1,back=camera.aspect<.83?12:9.5
-        camWant.set(me.x-camTo.x/l*back,me.y+4.4,me.z-camTo.z/l*back)
-        camera.position.lerp(camWant,1-Math.exp(-7*dt))
-        if(ballCam)camLook.set((me.x+ball.x)/2,Math.min(2.5,ball.y*.5)+.8,(me.z+ball.z)/2)
-        else camLook.set(me.x+camTo.x/l*5,me.y+1,me.z+camTo.z/l*5)
-        camera.lookAt(camLook)
-        S.state.yaw=Math.atan2(camTo.x,-camTo.z)
-        return true
+      view(target){
+        const dx=ball.x-target.pos.x,dz=ball.z-target.pos.z,d=Math.hypot(dx,dz)
+        return ballCam&&d>1?{yaw:Math.atan2(dx,-dz),lead:Math.min(5,d*.45)}:{yaw:-target.yaw,lead:4}
       },
-      pack:()=>[[ball.x,ball.y,ball.z,ball.vx,ball.vy,ball.vz].map(n=>Math.round(n*100)/100),score,Math.round(clock*10)/10,golden,Math.round(freeze*10)/10],
+      pack:()=>[[ball.x,ball.y,ball.z,velocity.x,velocity.y,velocity.z].map(n=>Math.round(n*100)/100),score,Math.round(clock*10)/10,golden,Math.round(freeze*10)/10],
       unpack([b,s,t,g,f]){
         // Trust the authority, but ease into it so the ball does not twitch.
         const k=Math.hypot(b[0]-ball.x,b[2]-ball.z)>4?1:.45
-        ball.x+=(b[0]-ball.x)*k;ball.y+=(b[1]-ball.y)*k;ball.z+=(b[2]-ball.z)*k;ball.vx=b[3];ball.vy=b[4];ball.vz=b[5]
+        ball.x+=(b[0]-ball.x)*k;ball.y+=(b[1]-ball.y)*k;ball.z+=(b[2]-ball.z)*k;velocity.set(b[3],b[4],b[5])
         score=s;clock=t;golden=g;freeze=f
       },
       render(dt){
         if(!S.authority&&S.phase==='play'){
           if(freeze>0)freeze-=dt
-          else{clock-=dt;ball.x+=ball.vx*dt;ball.z+=ball.vz*dt;ball.vy-=13*dt;ball.y=Math.max(BALL,ball.y+ball.vy*dt);if(ball.y<=BALL&&ball.vy<0)ball.vy*=-.6}
+          else{clock-=dt;physics.advance(dt)}
         }
         ballMesh.position.set(ball.x,ball.y,ball.z)
-        ballMesh.rotation.x+=ball.vz*dt/BALL;ballMesh.rotation.z-=ball.vx*dt/BALL
+        ballMesh.rotation.x+=velocity.z*dt/BALL;ballMesh.rotation.z-=velocity.x*dt/BALL
         shadow.position.set(ball.x,.03,ball.z);shadow.scale.setScalar(Math.max(.4,1-(ball.y-BALL)*.08))
         if(S.phase==='play')S.meter((S.self.data.boost??0)/100,0,0,innerWidth-42,innerHeight-132)
       },

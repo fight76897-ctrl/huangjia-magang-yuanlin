@@ -6,7 +6,7 @@
 // so neither the host who passes them on nor a public relay can read them.
 import {MessagesSquare} from 'lucide'
 import {el} from '../../presentation/phone/phone.js'
-import {copyText} from '../multiplayer/room-view.js'
+import {copyText,roomInput} from '../multiplayer/room-view.js'
 import './chat.css'
 
 const MAX=80,PREVIEW_KEY='smu:typing-preview',CURVE={name:'ECDH',namedCurve:'P-256'}
@@ -230,15 +230,14 @@ export function createChat({mp,ui}){
         mp.session.joined();shown.ctx.again()
       }catch(err){ui.notice(err.message||'操作失败')}
     }
-    code.onkeydown=e=>{if(e.key==='Enter'&&!composing(e))enter(true)}
+    roomInput(code,()=>enter(true))
     return [
-      el('div',{class:'ph-card'},el('h3',{text:'和朋友进同一个房间'}),el('p',{text:'一个人创建房间，把房号发给朋友，其他人输入房号加入。'})),
       el('div',{class:'ph-h',text:'我的昵称'}),name,
       go('创建房间',()=>enter(false)),
-      el('div',{class:'ph-h',text:'加入朋友的房间'}),code,
-      go('加入',()=>enter(true),'quiet'),
+      el('div',{class:'ph-h',text:'好友房号'}),
+      el('div',{class:'ph-row ph-join'},code,el('button',{class:'ph-go quiet',onclick:()=>enter(true)},'加入')),
       el('p',{class:'ph-note',text:room.status}),
-      go('口令直连等其他方式',()=>{shown.ctx.close();mp.open()},'quiet')
+      go('更多联机选项',()=>{shown.ctx.close();mp.open()},'quiet')
     ]
   }
   function roomPage(){
@@ -249,13 +248,13 @@ export function createChat({mp,ui}){
         el('div',{class:'ph-actions'},
           room.roomCode==='P2P'?null:el('button',{class:'ph-go quiet',onclick:async()=>{if(await copyText(room.roomCode))ui.notice('已复制房号：'+room.roomCode)}},'复制房号'),
           el('button',{class:'ph-go quiet',onclick:()=>{mp.session.leave();shown.ctx.again()}},'离开房间'))),
+      go('派对游戏',()=>{shown.ctx.close();mp.session.party?.()},'ph-party'),
       conversation('all','公共频道'),
       el('div',{class:'ph-h',text:`好友 · ${friends.length}`}),
       friends.length?friends.map(f=>conversation(f.id,f.name,f.host?'房主':'')):el('div',{class:'ph-card'},el('p',{text:'房间里还没有别人，把房号发给朋友。'})),
       voice?el('div',{class:'ph-card ph-row'},el('span',{text:'语音：离得越近声音越大（电脑按 Y）'}),
         el('button',{class:'ph-go'+(voice.live?' quiet':''),onclick:async()=>{await voice.toggle();shown.ctx.again()}},voice.live?'闭麦':'开麦')):null,
-      el('label',{class:'ph-card ph-row'},el('span',{text:'让朋友实时看到我正在打的字'}),toggle),
-      go('派对游戏：邀请好友一起玩',()=>{shown.ctx.close();mp.session.party?.()})
+      el('label',{class:'ph-card ph-row'},el('span',{text:'显示打字预览'}),toggle)
     ]
   }
   function thread(ctx,scope){

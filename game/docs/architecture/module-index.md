@@ -10,6 +10,8 @@
 | 更換髮型 | [髮型表](../../src/actors/wardrobe/hair-styles.js)、[外觀](../../src/actors/wardrobe/character-look.js) | 對齊 GLB 節點和 `hairId`，保留 `migrateHair` 對舊存檔的對應。 |
 | 增加路邊車輛 | [停車](../../src/vehicles/traffic/rides.js)、[車模](../../src/vehicles/traffic/fleet-models.js) | 從 `roadsideFleet()` 找停放點，檢查出入口、碰撞半徑、取還和重載。 |
 | 調整好友賽車 | [賽道選單](../../src/gameplay/party/games/races.js)、[聯機賽程](../../src/gameplay/missions/friend-race.js)、[漂移與氮氣](../../src/vehicles/drift.js) | 檢查雙方邀請、起跑位置、排名、氮氣顯示和退出。漂移判定在[移動控制器](../../src/physics/movement/motion.js)。 |
+| 調整派對遊戲 | [大廳](../../src/gameplay/party/party.js)、[遊戲清單](../../src/gameplay/party/games/index.js)、[動作與鏡頭](../../src/gameplay/party/stage.js) | [離線實機](../../tests/gameplay/party-play.mjs)檢查人數、開局、退出和觸控。[動作測試](../../tests/gameplay/party-combat.mjs)覆蓋衝撞、閃避及射擊重生。 |
+| 修改好友彩頭 | [協議與結算](../../src/gameplay/party/stakes.js)、[錢包](../../src/gameplay/economy/commerce-wallet.js) | [雙端測試](../../tests/gameplay/party-stakes.mjs)確認雙方同意、實際餘額、取消、平局及重賽。 |
 | 調整聯機聊天與語音 | [手機聊天](../../src/gameplay/social/chat.js)、[距離語音](../../src/gameplay/multiplayer/voice.js)、[遠端角色](../../src/gameplay/multiplayer/remote-players.js) | 以[雙人測試](../../tests/gameplay/multiplayer.mjs)檢查打字預覽、私信、開麥按鈕和退房。實際收音及跨裝置通話另測。 |
 | 修改人物撞飛 | [接觸](../../src/physics/collision/life.js)、[反應](../../src/physics/impact/npc-flight.js)、[關節](../../src/physics/ragdoll/impact-rig.js) | 分別定位命中、`responseFor` 分級和關節約束。檢查低速接觸與起身。 |
 | 修復衣服穿模 | [人物來源](../../art/characters/blender/)、[衣片](../../tools/blender/characters/tailor.py)、[服飾測試](../../tests/actors/garment-fit.mjs) | 先確認搭配與姿勢，區分權重、衣片幾何和可見層。保留手工修正。 |

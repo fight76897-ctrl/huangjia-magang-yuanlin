@@ -1,5 +1,6 @@
 // Shapes for the party arenas. Everything made here is freed with the arena.
 import * as T from 'three'
+import {labelPath} from '../../shared/utils/chinese-canvas.js'
 // The same arena layout on every screen comes from the same seed.
 export {seeded} from '../../shared/utils/random.js'
 
@@ -44,7 +45,7 @@ export function shapes(group){
     // A sign that always faces the camera.
     sign(text,x,y,z,size=1,bg='rgba(16,40,46,.86)',fg='#fff6dc',parent=group){
       const texture=canvasTexture(512,128,(ctx,w,h)=>{
-        ctx.fillStyle=bg;ctx.beginPath();ctx.roundRect(4,4,w-8,h-8,30);ctx.fill()
+        ctx.fillStyle=bg;labelPath(ctx,4,4,w-8,h-8,30);ctx.fill()
         ctx.fillStyle=fg;ctx.font="700 56px 'Microsoft YaHei','Noto Sans SC','PingFang SC',sans-serif"
         ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,w/2,h/2+3,w-40)
       })

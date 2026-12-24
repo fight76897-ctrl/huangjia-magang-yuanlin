@@ -41,7 +41,7 @@ export function createDrift({scene,state,hero,ui,flames}){
   const riding=()=>(state.mode==='car'||state.mode==='scooter')&&!state.tank&&!state.ride
   const touch=()=>document.body.classList.contains('hud-touch')
   function paint(boost){
-    const drive=riding()&&!state.inside
+    const drive=state.racing&&riding()&&!state.inside
     const text=boost>0?'喷射中':stock?(touch()?'点闪电按钮喷射':'按 N 喷射'):charge>.02?'':
       touch()?'刹车加摇杆漂移':'按住空格加 A/D 漂移'
     const next=`${drive}|${stock}|${Math.round((boost>0?boost/3:charge)*50)}|${text}|${boost>0}`
@@ -54,23 +54,33 @@ export function createDrift({scene,state,hero,ui,flames}){
     hint.textContent=text
   }
 
+  function reset(){
+    charge=stock=held=kick=0
+    gauge.hidden=true;shown='';wasDrifting=false;marks.cut('self')
+    fill.style.width='0%';hint.textContent='';gauge.classList.remove('burning')
+    for(const pip of pips)pip.classList.remove('full')
+  }
   return {
-    get stock(){return stock},
+    reset,
+    get stock(){return state.racing?stock:0},
     // A short push for a drift that was held long enough.
-    get kicking(){return kick>0},
+    get kicking(){return !!state.racing&&riding()&&kick>0},
     take(){
-      if(!stock||state.mode!=='car'&&state.mode!=='scooter')return false
+      if(!state.racing||!stock||!riding()||state.hold)return false
       stock--;return true
     },
     update(dt,speed,boost){
       clock+=dt
       const on=riding()&&!!state.drift?.on&&speed>2.5
-      if(on){
+      if(!state.racing&&(stock||kick||held||charge||!gauge.hidden))reset()
+      if(on&&state.racing&&!state.hold){
         held+=dt
         charge+=dt*Math.min(1.25,Math.abs(state.drift.slip)/.42)*Math.min(1,speed/8)/FILL
         if(charge>=1){
           if(stock<HOLD){stock++;charge-=1;ui.chime(880,.2,.08,1320)}else charge=1
         }
+      }
+      if(on){
         emitAt-=dt
         const puff=emitAt<=0
         if(puff)emitAt=.035
@@ -78,14 +88,14 @@ export function createDrift({scene,state,hero,ui,flames}){
         ui.audio.squeal?.(Math.min(1,Math.abs(state.drift.slip)*speed/5.5))
       }else{
         if(wasDrifting){
-          if(held>=KICK_AFTER&&riding()&&speed>3){kick=.8;ui.chime(520,.22,.08,940)}
+          if(state.racing&&held>=KICK_AFTER&&riding()&&speed>3){kick=.8;ui.chime(520,.22,.08,940)}
           held=0;marks.cut('self')
         }
       }
       wasDrifting=on
       if(kick>0){kick=Math.max(0,kick-dt);if(riding())burn(hero.root.position,-hero.root.rotation.y,state.mode)}
       smoke.update(dt)
-      paint(boost)
+      if(state.racing)paint(boost)
     },
     // Friends' rides, told by their own game that they are sliding or burning.
     effects:{

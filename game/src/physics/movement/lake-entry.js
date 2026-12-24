@@ -112,8 +112,38 @@ export function lakeWade(pos,nextX,nextZ,world){
   return {from,at,duration:.84,wading:true}
 }
 
+// Hongqiao is a raised deck over navigable water. Only the outer strips of
+// the deck allow a vault, and a normal jump must be directed out over the rail.
+export function bridgeVault(pos,yaw,world){
+  if(!valid(pos)||!Number.isFinite(pos.y)||!nearPath(hong,pos.x,pos.z))return null
+  const [a,b]=hong.points,t=onPath([pos.x,pos.z],a,b)
+  if(t<.09||t>.91)return null
+  const nx=(b[1]-a[1])/hong.length,nz=(a[0]-b[0])/hong.length
+  const across=(pos.x-a[0])*nx+(pos.z-a[1])*nz,side=Math.sign(across)
+  const gap=hong.width/2-.09-abs(across),dx=nx*side,dz=nz*side
+  if(gap<.395||gap>1.36||abs(pos.y-ground(pos.x,pos.z))>.14)return null
+  if(yaw!=null&&(!Number.isFinite(yaw)||sin(yaw)*dx-cos(yaw)*dz<.48))return null
+  if(blocked(world,pos.x,pos.y,pos.z))return null
+  const out=atan2(dx,-dz),from={x:pos.x,y:pos.y,z:pos.z,yaw:out,vault:true}
+  const span=gap+3.8,to={x:pos.x+dx*span,y:waterLevel,z:pos.z+dz*span,yaw:out}
+  if(!canSwim(to.x,to.z)||byHull(to.x,to.z)||building(to.x,to.z))return null
+  const peak=1.7,drop=from.y+peak-waterLevel,duration=.76+Math.sqrt(2*drop/13.55)
+  function at(progress){
+    const u=clamp(progress,0,1),push=smoothstep(u,.19,.46)
+    const distance=(gap-.47)*smoothstep(u,0,.19)+.47*smoothstep(u,.35,.5)+3.8*((Math.max(0,u-.4)/.6)**1.25)
+    const y=from.y+peak*push-drop*(Math.max(0,u-.48)/.52)**2
+    return {x:from.x+dx*distance,y,z:from.z+dz*distance}
+  }
+  for(let i=1;i<=64;i++){
+    const p=at(i/64)
+    if(blocked(world,p.x,p.y,p.z)||byHull(p.x,p.z))return null
+  }
+  return {from,to,duration,at,vault:true,side}
+}
+
 export function lakeJump(pos,yaw,world){
   if(!valid(pos)||!Number.isFinite(yaw)||abs(pos.x)>274||pos.z< -625||pos.z> -341)return null
+  if(nearPath(hong,pos.x,pos.z))return bridgeVault(pos,yaw,world)
   const from=standing(pos.x,pos.z,yaw,world)
   if(!from||pos.y!=null&&(!Number.isFinite(pos.y)||abs(pos.y-from.y)>.22))return null
   const dx=sin(yaw),dz=-cos(yaw)
@@ -164,6 +194,13 @@ export function lakeExit(pos,world){
 export function lakeReturn(origin,world){
   if(!valid(origin)||!Number.isFinite(origin.yaw))return null
   const {x,z,yaw}=origin,{edges,stair}=basin(x)
+  if(origin.vault&&nearPath(hong,x,z)){
+    for(const d of [.55,1.1,1.6]){
+      const u=x-d*sin(yaw),v=z+d*cos(yaw),y=ground(u,v)
+      if(nearPath(hong,u,v,-.5)&&!blocked(world,u,y,v))return {x:u,z:v,y,yaw:yaw+Math.PI}
+    }
+    return null
+  }
   if(onLakeSteps(x,z)!==stair&&!edges.some(([a,b])=>segmentDistance(x,z,a,b)<2.3))return null
   // An obstacle may have moved into the original spot during the swim.
   for(const d of [0,.55,1.1,1.65]){

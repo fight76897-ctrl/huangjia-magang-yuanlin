@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {lakeSteps,waterLevel,berthedBoats} from '../../world/map/layout.js'
+import {lakeSteps,waterLevel,berthedBoats,ground,water,contains,nearPath,bridges,segmentDistance} from '../../world/map/layout.js'
 
 const stair=lakeSteps[1],{length,tread,rise,sign}=stair
 const {sin,cos,PI}=Math,{smoothstep:fade,lerp}=T.MathUtils
@@ -114,7 +114,85 @@ function route(time,side){
     d=shore+speed*(back?t-backAt:turnAt-approach(t>outAt?t-period:t))
     u=side*lerp(back?1+2*radius:1,lane,fade(d,.1,length-.18))
   }
-  return {d,u:u+channel}
+  return {d,u:u+channel,phase:t}
+}
+
+const spline=points=>{
+  const curve=new T.CatmullRomCurve3(points.map(([x,z])=>new T.Vector3(x,0,z)))
+  curve.arcLengthDivisions=points.length*24
+  return curve
+}
+const waterline=water[1].ring.filter(([x,z])=>Math.abs(x)<270&&z>=-621&&z<=-345)
+const mouth=stair.at(outer,channel),straight=stair.at(outer+12,channel)
+// These are bays of the connected east basin. The two halves of Jinghu are
+// separated by the library and its forecourt, so never cut across the axis.
+const bays=[[-93,-460],[-119,-463],[-164,-429],[-196,-408],[-210,-388],[-191,-378],
+  [-150,-404],[-113,-411],[-95,-441],[-123,-479],[-161,-504],[-158,-531],
+  [-127,-548],[-109,-564],[-95,-540],[-110,-507],[-123,-480],[-95,-458]]
+function clearWater(x,z){
+  return contains(waterline,x,z)&&contains(water[1].ring,x,z)&&
+    !waterline.some((p,i)=>segmentDistance(x,z,p,waterline.at(i-1))<3.8)&&
+    !bridges.some(b=>nearPath(b,x,z,3.8))
+}
+function lakeTrip(random){
+  const reverse=random()<.5,phase=random()*PI*2
+  let curve
+  for(let attempt=0;attempt<5;attempt++){
+    const jitter=attempt===4?0:4
+    const points=bays.map(([x,z])=>[x+jitter*(2*random()-1),z+jitter*(2*random()-1)])
+    if(reverse)points.reverse()
+    curve=spline([mouth,straight,...points,straight,mouth])
+    if(curve.getSpacedPoints(Math.ceil(curve.getLength())).every(p=>clearWater(p.x,p.z)))break
+  }
+  const average=.88+.12*random(),metres=curve.getLength(),duration=metres/average
+  const p=new T.Vector3(),dir=new T.Vector3()
+  function at(time,side){
+    const t=T.MathUtils.clamp(time/duration,0,1)
+    // Match the slow approach through the moorings at both ends. Exchange
+    // sides in open water by swimming in tandem through the middle of the turn.
+    const k=t-(1-speed/average)*sin(2*PI*t)/(2*PI)
+    curve.getPointAt(k,p);curve.getTangentAt(k,dir)
+    const fan=fade(Math.min(k,1-k)*metres,3,29)
+    const width=lane+fan*(1.26+.54*sin(phase+time*.09)+.36*sin(time*.047))
+    const angle=PI*fade(k,.54,.77),across=side*width*cos(angle),along=side*width*sin(angle)
+    const x=p.x+dir.z*across+dir.x*along,z=p.z-dir.x*across+dir.z*along
+    return {d:(x-stair.x)*sign,u:z-stair.z}
+  }
+  return {duration,at}
+}
+
+// The two lanes use different gaps between the bollards, rejoining on the
+// grass beyond the granite apron. Stay clear of the planted beds and lamps.
+function lawnPath(side,far){
+  const start=stair.at(shore,channel+side),end=stair.at(shore,channel+side*(1+2*radius))
+  const lane=side>0?[
+    [-42.55,start[1]],[-42.2,-452],[-41.45,-445],[-41.4,-439],[-41.4,-431],[-41.6,-425],
+    [-43.7,-421.6],[-47-far,-420],[-48.5-far,-418],[-46.6-far,-416.6],[-43.6,-418.3],
+    [-41.45,-424],[-41.4,-432],[-41.4,-440],[-41.65,-445],[-42,-453.6],[-42.8,end[1]]
+  ]:[
+    [-42,-460],[-39.4,-460],[-37,-457],[-37,-447],[-37,-435],[-37.3,-426],
+    [-39.6,-421.4],[-42.1-far,-419.4],[-42.25-far,-417.5],[-41.2,-416.7],[-37.4,-420],
+    [-36.6,-429],[-36.8,-445],[-37,-457],[-38.6,-461.6],[-40.85,-462],[-42.7,end[1]]
+  ]
+  return spline([start,...lane,end])
+}
+function shoreTrip(random,arrival=inAt-period){
+  const paths=[lawnPath(1,random()*3),lawnPath(-1,random()*1.3)]
+  const moving=104+random()*16,pause=7+random()*11,stop=moving*(.473+random()*.018)
+  const duration=turnAt-arrival+moving+pause+outAt-backAt
+  const p=new T.Vector3(),dir=new T.Vector3()
+  const ramp=t=>t<=0?0:t<1?t*t/2:t-.5
+  function at(time,side){
+    const t=time+arrival-turnAt
+    if(t<=0)return route(time+arrival,side)
+    if(t>=moving+pause)return route(backAt+t-moving-pause,side)
+    const wait=t-stop-side*.82,q=(t-ramp(wait)+ramp(wait-pause))/moving
+    const curve=paths[side>0?0:1],pace=1-fade(wait,0,1)+fade(wait,pause,pause+1)
+    curve.getPointAt(q,p);curve.getTangentAt(q,dir)
+    const travel=-shore+.185+q*(Math.round(curve.getLength()/(2*stride))*2-1)*stride
+    return {d:(p.x-stair.x)*sign,u:p.z-stair.z,yaw:Math.atan2(dir.x,dir.z),travel,pace,phase:lerp(turnAt,backAt,q),land:true}
+  }
+  return {duration,at}
 }
 
 // Lift the breast ahead of an ascending riser and keep the tail clear on
@@ -148,7 +226,7 @@ function segment(mesh,x,y,z,endY,endZ){
   mesh.scale.y=Math.hypot(dy,dz)+.014
 }
 
-function makeWake(root){
+function makeWake(root,sample){
   const geometry=new T.RingGeometry(.946,1,48,1,.035,PI-.07).rotateX(-PI/2)
   const ripples=Array.from({length:4},()=>{
     const arc=new T.Mesh(geometry,new T.MeshBasicMaterial({color:0xc7eee4,transparent:true,depthWrite:false}))
@@ -157,7 +235,9 @@ function makeWake(root){
   return (t,side,night)=>{
     for(const [i,arc] of ripples.entries()){
       const age=T.MathUtils.euclideanModulo(t+i*.5,2),a=age/2
-      const {d,u}=route(t-age,side),p=route(t-age+.05,side)
+      const {d,u,land}=sample(t-age,side)
+      if(land||d<=length+.12){arc.visible=false;continue}
+      const p=sample(t-age+.05,side)
       const yaw=Math.atan2(sign*(p.d-d),p.u-u)
       arc.material.opacity=.64*fade(age,0,.22)*(1-a)**1.4*fade(d,length+.12,length+.83)*(1-night*.55)
       arc.visible=arc.material.opacity>.003
@@ -170,7 +250,7 @@ function makeWake(root){
   }
 }
 
-function swan(scene,shape,side){
+function swan(scene,shape,side,sample){
   const root=new T.Group(),material=new T.MeshStandardMaterial({vertexColors:true,roughness:.68})
   root.name=side>0?'Jinghu_BlackSwan_A':'Jinghu_BlackSwan_B'
   scene.add(root)
@@ -187,17 +267,18 @@ function swan(scene,shape,side){
     const wing=part(body,shape.wing,'Wing');wing.scale.x=side
     return {side,wing,foot:part(root,shape.foot,'Foot'),shin:part(root,bone,'Shin',grey),thigh:part(root,bone,'Thigh',grey)}
   })
-  const wake=makeWake(root)
+  const wake=makeWake(root,sample)
   let lastTime=-Infinity,avoid=0,attention=0
   function move(time,state){
-    const t=wrap(time-(side>0?0:1.54)),{d,u}=route(t,side)
-    const prev=route(t-.04,side),next=route(t+.04,side)
-    const back=t>=backAt&&t<outAt,turn=t>turnAt&&t<backAt
-    const travel=turn?lerp(-shore+.185,shore-.085+18*stride,(t-turnAt)/(backAt-turnAt)):back?d-.085:-d+.185
-    const walk=1-fade(d,length+.015,length+.53),clock=t*2*PI/period
+    const now=time-(side>0?0:1.54),t=wrap(now),pose=sample(now,side),{d,u,phase,pace=1}=pose
+    const back=phase>=backAt&&phase<outAt,turn=phase>turnAt&&phase<backAt
+    const travel=pose.travel??(turn?lerp(-shore+.185,shore-.085+18*stride,(phase-turnAt)/(backAt-turnAt)):back?d-.085:-d+.185)
+    // The lawn extends past the x coordinate of the steps. Only the access lane
+    // uses depth across those steps to place the body and feet.
+    const depth=pose.land?shore-.1:d,walk=1-fade(depth,length+.015,length+.53),clock=t*2*PI/period
     const wave=sin(clock*17+side),step=travel*PI/stride
-    const level=lerp(waterLevel,support(d),walk)
-    root.position.set(stair.x+sign*d,level,stair.z+u)
+    const x=stair.x+sign*d,z=stair.z+u,level=depth<0?ground(x,z):lerp(waterLevel,support(depth),walk)
+    root.position.set(x,level,z)
     // Yield laterally on the treads without moving the player or entering
     // the collision octree. Return to the narrow channel before the posts.
     const dt=time-lastTime,p=state?.pos
@@ -206,20 +287,24 @@ function swan(scene,shape,side){
     const interest=1-fade(range,2,5.6)
     attention=!p||dt<0||dt>.25?interest:T.MathUtils.damp(attention,interest,4,dt)
     if(!p||dt<0||dt>.25)avoid=0
-    if(p&&d<length&&dt>=0&&dt<=.25){
+    if(p&&depth<length&&dt>=0&&dt<=.25){
       const dx=Math.abs(root.position.x-p.x),dz=(p.z-root.position.z)*side
       const near=(1-fade(dx,.72,1.85))*(1-fade(Math.abs(dz),.72,1.32))
       const target=dz>.38&&Math.abs(u-channel)>1.15&&avoid<.1?-.68:1.08
       avoid=T.MathUtils.damp(avoid,target*near,5,dt)
-      root.position.z+=side*avoid*(1-fade(d,length-.74,length))
+      root.position.z+=side*avoid*(1-fade(depth,length-.74,length))*fade(d,-2.1,shore)*(1-fade(Math.abs(u),6,10))
     }
-    root.rotation.y=Math.atan2(sign*(next.d-prev.d),next.u-prev.u)
-    const sway=.029*walk*sin(step)
-    body.position.set(sway,lerp(.122+.015*wave,.435+.015*cos(2*step),walk),0)
-    body.rotation.set(.018*wave+(2*fade(t,turnAt,backAt)-1)*.065*walk,0,sway*1.65+.021*sin(13*clock)*(1-walk))
+    if(pose.yaw!=null)root.rotation.y=pose.yaw
+    else{
+      const prev=sample(now-.04,side),next=sample(now+.04,side)
+      root.rotation.y=Math.atan2(sign*(next.d-prev.d),next.u-prev.u)
+    }
+    const sway=.029*walk*pace*sin(step)
+    body.position.set(sway,lerp(.122+.015*wave,.435+.015*pace*cos(2*step),walk),0)
+    body.rotation.set(.018*wave+(2*fade(phase??0,turnAt,backAt)-1)*.065*walk,0,sway*1.65+.021*sin(13*clock)*(1-walk))
     const glance=sin(clock*7+side),stretch=fade(cos(4*clock+side),.77,1)
-    const dip=fade(cos((t-midSwim)*6*PI/period+side*.34),.83,1)*fade(d,outer,outer+1.3)
-    neck.rotation.set(.065+.054*glance+.062*walk*cos(2*step)+dip*1.12,.23*glance,-.07*sin(clock*4))
+    const dip=fade(cos((t-midSwim)*6*PI/period+side*.34),.83,1)*fade(depth,outer,outer+1.3)+(1-pace)*(.56+.31*sin(now*1.8+side))
+    neck.rotation.set(.065+.054*glance+.062*walk*pace*cos(2*step)+dip*1.12,.23*glance,-.07*sin(clock*4))
     head.rotation.set(.08*sin(19*clock)+dip*.21-body.rotation.x,.38*sin(clock*9+side)+.19*glance,-neck.rotation.z)
     if(attention>.001&&p){
       const bearing=Math.atan2(p.x-root.position.x,p.z-root.position.z)-root.rotation.y
@@ -231,14 +316,15 @@ function swan(scene,shape,side){
       leg.wing.rotation.z=leg.side*(.024*wave+.22*stretch+.17*attention*(.5+.5*sin(6*t+side)))
       leg.foot.visible=leg.thigh.visible=leg.shin.visible=walk>0
       if(!walk)continue
-      plant(leg,d,travel,back,walk,level,root.rotation.y)
+      plant(leg,depth,travel,back,walk,level,root.rotation.y)
+      if(pace<1){leg.foot.position.y=lerp(.002,leg.foot.position.y,pace);leg.foot.position.z*=pace}
       const {x,y,z}=leg.foot.position,hip=body.position.y-.122*plumageScale
       const high=fade(-y,.04,.19)
       const joint=Math.max(y+.052,lerp((y+hip)/2,hip*.66,high)),heel=lerp(z*.6-.063,z-.018,high)
       segment(leg.shin,x,y+.029,z,joint,heel)
       segment(leg.thigh,x,joint,heel,hip,-.038)
     }
-    wake(t,side,state?.night??0)
+    wake(now,side,state?.night??0)
   }
   return {root,move}
 }
@@ -248,13 +334,32 @@ export function swanView(){
   return {x,z,yaw:Math.atan2(sign*3.14,-offset),pitch:.395}
 }
 
-export function blackSwans(scene){
-  const shape=plumage(),birds=[swan(scene,shape,1),swan(scene,shape,-1)]
+export function blackSwans(scene,random=Math.random){
+  const trips=[],shape=plumage(),birds=[swan(scene,shape,1,sample),swan(scene,shape,-1,sample)]
   let origin=0
-  function update(t,state){
-    for(const bird of birds)bird.move(t-origin,state)
+  function add(trip,swim,start=trips.at(-1)?.end??0){
+    trips.push({...trip,swim,start,end:start+trip.duration})
   }
-  function restart(t=0){origin=t;update(t)}
-  restart()
+  function sample(time,side){
+    const part=trips.find(p=>time<=p.end)
+    return part.at(time-part.start,side)
+  }
+  function update(t,state){
+    const elapsed=t-origin
+    while(elapsed+.1>=trips.at(-1).end){
+      const swim=!trips.at(-1).swim
+      add(swim?lakeTrip(random):shoreTrip(random),swim)
+    }
+    // Keep the preceding route until both birds and their trailing ripples have passed.
+    while(trips.length>1&&elapsed>trips[0].end+4)trips.shift()
+    for(const bird of birds)bird.move(elapsed,state)
+  }
+  function restart(t=0){
+    origin=t;trips.length=0
+    // An explicit visit retains the close-up, six treads and return to the observation point.
+    add({duration:period,at:route},false);add(shoreTrip(random,0),false);update(t)
+  }
+  const first=lakeTrip(random)
+  add(first,true,-first.duration*(.64+random()*.16));update(0)
   return {pair:birds.map(b=>b.root),update,focus:swanView,restart}
 }

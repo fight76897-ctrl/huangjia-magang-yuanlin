@@ -73,6 +73,8 @@ export function tiptoe(p,h){
 }
 // Two people side by side on one seat. `hug` and `kiss` run from 0 to 1.
 export function cuddle(people,t,hug,kiss){
+  const blend=people[0].grip??1
+  hug*=blend;kiss*=blend
   const near=Math.max(hug,kiss)
   if(near<=0)return
   const [l,r]=people
@@ -153,6 +155,7 @@ const hands=[0,1].map(()=>new T.Vector3())
 // fingers laced. The arms hang: the taller one keeps an almost straight elbow and
 // decides how low the hands are, and both swing together from the shoulders.
 export function joinHands(people,yaw,swing,weight=1){
+  weight*=people[0].grip??1
   face(yaw);clasp.setScalar(0)
   for(const [i,p] of people.entries()){p.root.updateMatrixWorld(true);p.arm.getWorldPosition(hands[i]);clasp.addScaledVector(hands[i],.5)}
   clasp.addScaledVector(ahead,.045+swing);clasp.y=-Infinity

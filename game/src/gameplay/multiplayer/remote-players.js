@@ -1,6 +1,7 @@
 // Friends in the room, drawn with the same rig, wardrobe and vehicles the local
 // player uses, so that a ride looks the same from both sides.
 import * as T from 'three'
+import {labelPath} from '../../shared/utils/chinese-canvas.js'
 import {student} from '../../actors/player/people.js'
 import {gaitPhase} from '../../actors/animation/avatar-gait.js'
 import {punchPhase,punchPose,gunPose,punchTime} from '../../actors/animation/upper-body.js'
@@ -36,7 +37,7 @@ export function makeTextSprite(text,bg,fg,fontSize=30,padX=22,padY=12){
   canvas.width=width;canvas.height=height
   ctx.fillStyle=bg
   const r=Math.min(height/2,18)
-  ctx.beginPath();ctx.roundRect(1,1,width-2,height-2,r);ctx.fill()
+  labelPath(ctx,1,1,width-2,height-2,r);ctx.fill()
   ctx.strokeStyle='rgba(255,255,255,0.45)';ctx.lineWidth=2;ctx.stroke()
   ctx.font=font;ctx.fillStyle=fg;ctx.textAlign='center';ctx.textBaseline='middle'
   ctx.fillText(text,width/2,height/2+1,width-padX*2+6)

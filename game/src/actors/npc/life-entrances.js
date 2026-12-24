@@ -809,6 +809,7 @@ export function residencePorticoes(k,roof){
   for(const link of residenceLinks){
     if(link.site===11)continue
     const {north,length,depth,point,yaw}=link,grass=north===8,plain=!link.face
+    k.building?.(link.site??north)
     const mat=portalBrick(),end=length/2,half=depth/2,opening=plain?2.15:grass?1.81:north===12?1.95:2.04
     k.local(...point,1,1,1,()=>{
       paving(k,plain?5.1:8.6,-half-1,half+1.7)
@@ -856,6 +857,7 @@ export function residencePorticoes(k,roof){
       }else roof(0,top,0,length+.4,depth+.83,1.04,false,true)
     },yaw,`CollegeGate_Link_${north}`)
   }
+  k.building?.(null)
 }
 
 export function lifeEntrance(k,site,roof,photo){

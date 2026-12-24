@@ -5,7 +5,7 @@ import {waterLevel} from '../../../world/map/layout.js'
 import {yawOf,flat,facing} from '../stage.js'
 import {sectors} from './raft.js'
 
-const C={x:70,z:-468},TOP=waterLevel+1.2,INNER=5.6,R=11,CALM=4,SHRINK=45
+const C={x:70,z:-468},TOP=waterLevel+1.2,INNER=6.2,R=13.5,CALM=2.5
 
 export default {
   id:'brawl',name:'落水大乱斗',ref:'Party Animals · Gang Beasts',players:8,
@@ -14,8 +14,9 @@ export default {
   keys:'左键或 R 朝鼠标处出拳 · 右键或 F 抓起/朝鼠标方向扔 · Shift 冲撞 · 空格 跳 · 右键拖动或 Q/E 转视角',
   create(S){
     const art=S.art
-    const raft=sectors(art,{x:C.x,z:C.z,top:TOP,inner:INNER,outer:R,count:12,colors:[0xd9a066,0xc98a4b],start:SHRINK,gap:3.4,random:S.rng})
-    art.disc(INNER-.1,0x2f9d8a,C.x,TOP+.006,C.z,undefined,undefined,INNER-.55)
+    const shrink=22+S.actors.length*3
+    const raft=sectors(art,{x:C.x,z:C.z,top:TOP,inner:INNER,outer:R,count:12,colors:[0xd9a066,0xc98a4b],start:shrink,gap:3,random:S.rng})
+    const rim=art.disc(INNER-.1,0x2f9d8a,C.x,TOP+.006,C.z,undefined,undefined,INNER-.55)
     for(let i=0;i<6;i++){const a=i/6*Math.PI*2;art.cyl(.45,.45,.45,0xef5b5b,C.x+Math.cos(a)*3.1,waterLevel+.1,C.z+Math.sin(a)*3.1)}
     const held=new Map() // holder id -> {id, since}
     const holderOf=a=>{for(const [h,v] of held)if(v.id===a.id)return S.byId(h);return null}
@@ -44,8 +45,9 @@ export default {
     }
     const G={
       rules:'出拳连中三下会倒地；抓人后再按一次，朝鼠标指的方向扔出去。\nShift 冲撞能直接撞倒人，撞空自己会踉跄。\n被抓住时狂按出拳或空格能挣脱。掉进湖里出局，浮台会越来越小。',
+      bounds:{...C,radius:R},
       camDist:10.5,pitch:.6,camFloor:TOP,killY:waterLevel-.9,punchForce:5.6,
-      spawn(i,n){const a=i/n*Math.PI*2;return {x:C.x+Math.cos(a)*7,z:C.z+Math.sin(a)*7,y:TOP,yaw:yawOf(-Math.cos(a),-Math.sin(a))}},
+      spawn(i,n){const a=i/n*Math.PI*2+.18,r=5+n*.55;return {x:C.x+Math.cos(a)*r,z:C.z+Math.sin(a)*r,y:TOP,yaw:yawOf(-Math.cos(a),-Math.sin(a))}},
       floor:(x,z,y)=>y<TOP-.45?null:raft.holds(x,z)?TOP:null,
       speedOf:a=>held.has(a.id)?.72:1,
       noPunch:a=>held.has(a.id),
@@ -95,7 +97,7 @@ export default {
           // Walk the catch to the edge and let go of it over the water.
           intent.x=cx/r;intent.z=cz/r
           d.carry=(d.carry??0)+dt
-          if(r>edge-1.5||d.carry>2){d.carry=0;a.yaw=yawOf(cx,cz);intent.special=true}
+          if(r>edge-2.6||d.carry>2){d.carry=0;a.yaw=yawOf(cx,cz);intent.special=true;intent.x=intent.z=0}
           return intent
         }
         d.think=(d.think??0)-dt
@@ -132,6 +134,7 @@ export default {
       },
       apply(ev,a){
         if(ev.e==='grab'){
+          S.byId(ev.by).data.carry=0
           held.set(ev.by,{id:a.id,since:0});a.held=true;a.data.struggle=0;a.down=0
           if(a.isSelf)S.shout('被抓住了！','狂按 R 或空格挣脱','bad')
           S.chime(300,.1,.08,500)
@@ -156,9 +159,9 @@ export default {
         for(const a of S.actors)a.held=false
         for(const [h,t] of list){held.set(S.actors[h].id,{id:S.actors[t].id,since:0});S.actors[t].held=true}
       },
-      render(dt){raft.update(S.time,dt,S.chime)},
+      render(dt){raft.update(S.time,dt,S.chime);rim.scale.setScalar(raft.scale)},
       decorate(a){if(held.has(a.id))a.tag.position.y+=.35},
-      hud:()=>({info:S.time<SHRINK?`浮台 ${Math.ceil(SHRINK-S.time)} 秒后开始掉板`:'浮台在掉板，往中间走！'})
+      hud:()=>({info:S.time<shrink?`浮台 ${Math.ceil(shrink-S.time)} 秒后开始掉板`:raft.scale<1?'浮台在缩小！':'浮台在掉板，往中间走！'})
     }
     return G
   }

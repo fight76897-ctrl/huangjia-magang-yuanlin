@@ -26,7 +26,7 @@ export function indoorContacts(t,dt,state,previousPos,host,residents,named){
       advanceImpact(p,dt)
     }
     if(!walking||!root.visible||p.flight||p.previous.distanceToSquared(pos)>1)return
-    const strike=contactImpact(p,previousPos,state.pos,dt,'walk')
+    const strike=contactImpact(p,previousPos,state.pos,dt,'walk',null,null,!!state.runningContact)
     if(!strike?.other)return
     sight.origin.copy(previousPos);sight.origin.y+=.68
     sight.direction.subVectors(pos,previousPos)

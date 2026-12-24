@@ -12,6 +12,12 @@
   background:linear-gradient(135deg,#3f5a55,#142724 30%,#0c1a18 70%,#31504b);box-shadow:0 0 0 1.5px #06110f,0 0 0 4px #5d7f78,0 0 0 5px #0a1614,0 30px 70px #00100d8c;display:flex;flex-direction:column}
 .ph-lens{position:absolute;z-index:3;top:21px;left:50%;translate:-50%;width:12px;height:12px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#3f6f86,#0a1a20 60%);box-shadow:0 0 0 4px #081210}
 .ph-screen,.ph-status{user-select:none}
+#handset #partyInvite{position:absolute;inset:46px 12px auto;translate:none;width:auto;max-width:none;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:13px;background:#fff;color:#163b38;border:1px solid #a6c9bf;border-radius:8px;box-shadow:0 12px 30px #0728213b;pointer-events:auto}
+#handset #partyInvite>div{grid-column:1/-1;min-width:0;overflow-wrap:anywhere}
+#handset #partyInvite b{display:block;font-size:15px;line-height:1.45}
+#handset #partyInvite span{display:block;font-size:13px;line-height:1.5;margin-top:5px;color:#526662}
+#handset #partyInvite button{min-height:38px;border-radius:6px}
+#handset #partyInvite button:only-of-type{grid-column:1/-1}
 .ph-screen{flex:1;min-height:0;border-radius:0 0 calc(var(--r) - 11px) calc(var(--r) - 11px);overflow:hidden;background:#f1f4ec;position:relative}
 .ph-status{display:flex;align-items:center;justify-content:space-between;height:36px;padding:3px 20px 0 24px;font-size:13px;border-radius:calc(var(--r) - 11px) calc(var(--r) - 11px) 0 0;background:#f1f4ec;color:#17322f;flex:none}
 .ph-status b{font-variant-numeric:tabular-nums;width:92px}
@@ -160,3 +166,5 @@ body:not(.hud-touch) #interact:after{content:'E';margin-left:10px;padding:0 8px;
   .ph-home .ph-icon{width:46px;height:46px}.ph-dock .ph-icon{width:40px;height:40px}
   .ph-body{padding-inline:26px}
 }
+.ph-racers{min-height:40px;flex:0 0 76px;padding:4px 8px;background:#fff;border:1px solid #b8cec8;border-radius:6px;font:inherit;color:#164841}
+.ph-racers+.ph-go.wide{flex:1 1 0;width:auto;min-width:0;min-height:40px;margin:0;white-space:normal;padding:6px 8px}

@@ -96,7 +96,5 @@ export default {
   id:'rps',name:'猜拳',ref:'石头剪刀布',players:4,table:true,
   brief:'石头剪刀布。多人淘汰制，单挑三胜。',
   rules:'大家同时出拳：场上恰好两种手势时，输的一方出局；一种或三种都有算平局。\n单挑时先赢 3 局的一方胜。',
-  options:[{id:'mode',label:'人数',values:[['4','四人淘汰'],['2','单挑三胜'],['8','八人大乱猜']]}],
-  size:o=>+(o?.mode??4),
   host,screen
 }

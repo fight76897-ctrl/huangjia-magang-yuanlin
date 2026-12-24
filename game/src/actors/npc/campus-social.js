@@ -1,7 +1,8 @@
 import * as T from 'three'
 import {Capsule} from 'three/addons/math/Capsule.js'
 import {ground,pavilion,roads,walkable,wet as inWater} from '../../world/map/layout.js'
-import {impact} from '../../physics/collision/life.js'
+import {impact,contactImpact} from '../../physics/collision/life.js'
+import {enableImpact,advanceImpact,clearImpact} from '../../physics/impact/resident-impact.js'
 import {npcStudent,expression} from '../animation/npc-motion.js'
 import {gaitPhase} from '../animation/avatar-gait.js'
 import {joint} from '../avatar/avatar-mesh.js'
@@ -34,6 +35,7 @@ function partner(parent,id,female){
     rig.pose=function(t,range,speed,step,sit=0,look=0,chat=false){
       const {p,skin,root,bones,seatedHip,pelvis}=rig
       p.chat=chat;p.range=range;p.speed=speed;p.seat=sit===1;p.look=look
+      p.down=rig.down;p.flight=rig.flight;p.fell=rig.fell
       p.posePhase+=gaitPhase(step/root.scale.y,speed)
       rig.palm.userData.clasp=0
       skin.update(p,t,rig.who.tint,range>13?1:0,root,ground)
@@ -57,6 +59,7 @@ function partner(parent,id,female){
 }
 function releasePartner(rig){
   if(!rig)return
+  if(rig.previous)clearImpact(rig)
   rig.root.visible=false
   let bucket=partnerPool.get(rig.slot)
   if(!bucket){bucket=[];partnerPool.set(rig.slot,bucket)}
@@ -80,6 +83,117 @@ function pair(group,people,id){
 }
 
 const a=new T.Vector3()
+
+// Keep the two route clocks together while the struck rig moves independently.
+// The ordinary NPC pose pass applies the flight, including the recorded get-up.
+function coupleContacts(couple,world){
+  const {people,group,update,bump:stepAside,onSit}=couple
+  let paused=0,state={},rejoin=1,now=0
+  const yaw=[0,0]
+  function targetable(p,t=now){
+    return group.visible&&group.parent?.visible&&p.root.visible&&p.root.parent===group&&p.student===p.p&&
+      !p.down&&!p.flight&&!p.recoil&&t>=p.protectedUntil&&(!!stepAside||couple.phase==='leaving'||couple.phase==='seated')
+  }
+  function prepare(p){
+    p.student=p.p;p.phase=0;p.grip=1;p.recoil=null
+    enableImpact(p,world)
+    const knockDown=p.knockDown
+    p.knockDown=(t,side,hit)=>{
+      if(!targetable(p,t)||!hit)return false
+      if(p.seated){
+        if(!hit.punch)return false
+        p.recoil={side,age:0};p.protectedUntil=t+.8
+      }else if(!knockDown(t,side,{...hit,range:p.p.range}))return false
+      if(!couple.recovering){
+        for(const [i,member] of people.entries()){
+          yaw[i]=member.root.rotation.y;member.palm.userData.clasp=0;member.speed=0
+        }
+        if(couple.umbrella)couple.umbrella.visible=false
+        couple.recovering=true;rejoin=0
+      }
+      return true
+    }
+  }
+  couple.targets=out=>{for(const p of people)if(targetable(p))out.push(p)}
+  function release(){
+    for(const p of people){
+      if(p.previous)clearImpact(p)
+      p.p.flight=null;p.p.down=false;p.recoil=null
+    }
+    couple.recovering=false;rejoin=1
+  }
+  function recover(t,dt,eye){
+    let waiting=false
+    for(const [i,p] of people.entries()){
+      const {position,rotation}=p.root
+      p.previous.copy(position)
+      advanceImpact(p,dt)
+      if(!p.flight){
+        const angle=yaw[i]-rotation.y,turn=atan2(sin(angle),cos(angle))
+        rotation.y+=clamp(turn,-dt*7,dt*7)
+        if(Math.abs(turn)>.04)waiting=true
+      }else waiting=true
+      const other=people[1-i].root.position
+      const glance=atan2(position.x-other.x,position.z-other.z)-rotation.y
+      const look=p.flight?0:clamp(atan2(sin(glance),cos(glance)),-.8,.8)
+      p.pose(t,distance(position,eye),p.speed,p.down?0:distance(p.previous,position),p.seated?1:0,look)
+      // Keep the hips anchored to the seat and the legs clear of the bench.
+      if(p.recoil){
+        const u=clamp((p.recoil.age+=dt)/.62,0,1),weight=smoothstep(u,0,.18)*(1-smoothstep(u,.23,1))
+        p.chest.rotateX(.25*weight);p.chest.rotateZ(.16*weight*p.recoil.side)
+        p.head.rotateY(.26*weight*p.recoil.side);expression(p.face,'Startle',weight)
+        p.root.userData.correctClothing?.()
+        if(u===1)p.recoil=null
+        else waiting=true
+      }
+    }
+    couple.recovering=waiting
+  }
+  couple.bump=(t,from,to,dt,mode,running=false,hull=null)=>{
+    if(!group.visible||!people.length||!(dt>0)||!stepAside&&couple.phase!=='leaving')return
+    const travel=distance(from,to)
+    if(travel>Math.max(2,dt*24))return
+    const vehicle=mode!=='walk'&&hull?.active
+    if(vehicle||mode==='walk'&&running){
+      const hits=[]
+      for(const p of people){
+        if(p.flight||p.seated||!p.previous)continue
+        const hit=contactImpact(p,from,to,dt,mode,state.onStudentHit,vehicle?hull:null,running)
+        if(hit?.other&&hit.impactSpeed>=3.5)hits.push({p,hit})
+      }
+      hits.sort((a,b)=>a.hit.timeOfImpact-b.hit.timeOfImpact)
+      for(const {p,hit} of hits){
+        if(!p.knockDown(t,-hit.side,hit))continue
+        if(!vehicle)break
+        state.onContact?.(hit,p)
+      }
+    }
+    if(!couple.recovering&&!vehicle)return stepAside?.(t-paused,from,to,dt,mode)
+  }
+  if(onSit)couple.onSit=(seat,t)=>onSit(seat,t-paused)
+  couple.update=(t,dt,eye,player,current)=>{
+    state=current;now=t
+    if(couple.recovering){
+      if(people.every(p=>distance(eye,p.root.position)>56)||state.racing&&group.name.startsWith('RoamingCouple')){
+        release();group.visible=false
+      }else{
+        paused+=dt;recover(t,dt,eye);return
+      }
+    }
+    const visible=group.visible
+    for(const p of people)p.previous?.copy(p.root.position)
+    rejoin=Math.min(1,rejoin+dt*3)
+    for(const p of people)p.grip=smoothstep(rejoin,0,1)
+    update(t-paused,dt,eye,player,state)
+    if(!group.visible)return
+    for(const p of people){
+      if(!visible||p.student!==p.p)prepare(p)
+      p.seated=!!p.p.seat
+      p.seatedPunch=p.seated&&couple.phase==='seated'
+    }
+  }
+  couple.clearImpact=release
+}
 
 // Straight stretches of road, long enough for a stroll there and back.
 const strolls=roads.flatMap(r=>r.points.slice(1).map((q,i)=>[r.points[i],q])).filter(([p,q])=>{const l=hypot(q[0]-p[0],q[1]-p[1]);return l>30&&l<260})
@@ -114,19 +228,69 @@ function walkingCouple(parent,world,roam=0){
   const {umbrella,shade}=accessories(group,false,3)
   shade.removeFromParent();umbrella.scale.set(1.14,1,1.06)
   const delta=new T.Vector3(),shift=[new T.Vector3(),new T.Vector3()]
-  let gone=0,rest=0
+  let gone=0,blocked=0,pass=null
   let arc=run*.46,velocity=0,cover=0,phase='walk',kiss=0
   const remarks=['“路这么宽，偏要从我俩中间过。眼光真准。”','“谢谢啊，刚好想体验一下异地恋。”','“同学，拆散一对能加几个学分啊？”']
   let bumped=-Infinity,split=0,speaker=0,line=0,clearance=0
   const retreat=[0,0],glance=[0,0]
+  function route(s){
+    s%=2*half
+    const side=s<half?1:-1,u=s%half,angle=Math.max(0,u-run)/r
+    const d=(side>0?6:length-6)+side*(Math.min(u,run)+r*sin(angle)),v=side*r*cos(angle)
+    return {arc:s,curve:angle>0,offset:0,spread:0,back:0,x:p0[0]+dx*d-dz*v,z:p0[1]+dz*d+dx*v,
+      yaw:atan2(-side*(dx*cos(angle)+dz*sin(angle)),-side*(dz*cos(angle)-dx*sin(angle)))}
+  }
+  // Choose one continuous lane for both walkers, checking the inside and
+  // outside of the hairpin separately. Keep that choice until both are past.
+  function laneAt(plan,s){
+    const start=smoothstep(s,0,1.2),finish=1-smoothstep(s,3.8,5.4)
+    const q=route(plan.start+Math.max(0,s-1.2))
+    q.offset=lerp(plan.from.offset,plan.offset,start)*finish
+    q.spread=lerp(plan.from.spread,plan.spread,start)*finish
+    q.back=lerp(plan.from.back,plan.back,smoothstep(s,0,.5))*(1-smoothstep(s,.6,1.3))
+    q.x+=cos(q.yaw)*q.offset+sin(q.yaw)*q.back;q.z+=-sin(q.yaw)*q.offset+cos(q.yaw)*q.back
+    return q
+  }
+  function safe(q,player,previous){
+    if(q.curve&&q.offset-q.spread<-.66)return false
+    for(const sign of [-1,1]){
+      const span=sign*(.33+q.spread),x=q.x+span*cos(q.yaw),z=q.z-span*sin(q.yaw),y=ground(x,z)
+      const gap=hypot(x-player.x,z-player.z)
+      if(gap<.69){
+        // If a player steps into us, permit only movement out of the overlap.
+        const old=sign*(.33+previous.spread)
+        if(gap<=hypot(previous.x+old*cos(previous.yaw)-player.x,previous.z-old*sin(previous.yaw)-player.z))return false
+      }
+      if(!walkable(x,z)||inWater(x,z))return false
+      cap.start.set(x,y+.35,z);cap.end.set(x,y+1.42,z)
+      if(world?.capsuleIntersect(cap))return false
+    }
+    return true
+  }
+  function passingLane(q,player){
+    const across=(player.x-q.x)*cos(q.yaw)-(player.z-q.z)*sin(q.yaw),away=across>.01?-1:1
+    const along=-(player.x-q.x)*sin(q.yaw)-(player.z-q.z)*cos(q.yaw)
+    const back=along>=0?clamp(.95-along,0,.72):0
+    for(const amount of [.48,.83,1.13,1.48,1.85,0])for(const dir of [away,-away]){
+      const plan={start:q.arc,s:0,from:q,back,offset:amount?amount*dir:across,spread:amount?0:.54}
+      let free=true,previous=q
+      for(let j=1;j<=54;j++){
+        const next=laneAt(plan,j*.1)
+        if(!safe(next,player,previous)){free=false;break}
+        previous=next
+      }
+      if(free)return plan
+    }
+    return null
+  }
   function bump(t,from,to,dt,mode){
-    if(!group.visible||phase!=='walk'||!people.length||t-bumped<5||!(dt>0))return
+    if(!group.visible||phase!=='walk'||pass||!people.length||t-bumped<5||!(dt>0))return
     const travel=distance(from,to)
     if(travel<dt*.3||travel>Math.max(2,dt*24))return
     for(const [i,p] of people.entries()){
       const pos=p.root.position
       const hit=impact(from,to,pos,pos,dt,mode,false)
-      if(!hit?.other||hit.impactSpeed<.3)continue
+      if(!hit||hit.impactSpeed<.3)continue
       speaker=i;bumped=t;clearance=hit.radius+.64
       for(const [j,member] of people.entries()){
         const {position:v,rotation}=member.root,side=j?1:-1
@@ -146,21 +310,32 @@ function walkingCouple(parent,world,roam=0){
   }
   function update(t,dt,eye,player,state){
     // Nobody strolls down the middle of a race track.
-    if(roam&&state.racing){group.visible=false;gone=99;return}
+    if(roam&&state.racing){group.visible=false;gone=99;pass=null;blocked=0;return}
     if(roam&&(!laid||gone>14)){
       group.visible=false;search-=dt;if(search>0)return
       search=3;relocate(player);gone=0;if(!laid)return
     }
-    const side=arc<half?1:-1,u=arc%half,angle=Math.max(0,u-run)/r
-    const d=(side>0?6:length-6)+side*(Math.min(u,run)+r*sin(angle)),v=side*r*cos(angle)
-    const x=p0[0]+dx*d-dz*v,z=p0[1]+dz*d+dx*v
-    const yaw=atan2(-side*(dx*cos(angle)+dz*sin(angle)),-side*(dz*cos(angle)-dx*sin(angle)))
-    const range=hypot(eye.x-x,eye.z-z)
+    let q=route(arc)
+    const range=distance(eye,q)
     const arriving=!group.visible||!people.length
     group.visible=range<48
     gone=group.visible?0:gone+dt
-    if(!group.visible){arc=(arc+1.06*dt)%(2*half);kiss=cover=split=0;bumped=-Infinity;return}
+    if(!group.visible){arc=(arc+1.06*dt)%(2*half);kiss=cover=split=blocked=0;pass=null;bumped=-Infinity;return}
     if(arriving)pair(group,people,802,state.hour)
+    const along=-(player.x-q.x)*sin(q.yaw)-(player.z-q.z)*cos(q.yaw)
+    const lateral=(player.x-q.x)*cos(q.yaw)-(player.z-q.z)*sin(q.yaw)
+    let wait=along>0&&along<1.65&&Math.abs(lateral)<1.04
+    if(!wait&&distance(player,q)<2.7){
+      for(const ahead of [.45,.9,1.35])if(distance(player,route(arc+ahead))<1.03){wait=true;break}
+    }
+    if(pass){
+      const next=Math.min(5.4,pass.s+dt*1.16),candidate=laneAt(pass,next)
+      q=laneAt(pass,pass.s)
+      if(safe(candidate,player,q)){pass.s=next;q=candidate;blocked=0}
+      else if((blocked+=dt)>.4){pass=passingLane(q,player)??pass;blocked=-.45}
+      wait=false
+    }
+    const {x,z,yaw}=q
     const wet=state.raining??[2,4,5,7].includes(state.weather)
     // Both stop now and then for a hug, more often a kiss after four.
     const evening=state.hour>=16&&state.hour<22||Math.floor(t/38+roam*.4)%2===0
@@ -170,25 +345,24 @@ function walkingCouple(parent,world,roam=0){
     const dodge=smoothstep(split,0,1),look=dodge*(1-smoothstep(age,1.55,2.28))
     cover=clamp(cover+(wet&&!split?1:-1)*dt*1.31,0,1)
     const together=smoothstep(cover,0,1)
-    const time=(t+roam*13)%38,stop=evening&&!wet&&!split&&time>=9&&time<14
+    const time=(t+roam*13)%38,stop=evening&&!wet&&!split&&!wait&&!pass&&time>=9&&time<14
     kiss=clamp(kiss+(stop?1:-1)*dt*1.3,0,1)
     const turn=smoothstep(kiss,0,1),lean=turn*beat(time,10.25,13.7,1.24)
-    phase=split?'apart':cover>0?'umbrella':lean>.94?'kiss':turn?'turn':'walk'
+    phase=split||q.spread?'apart':cover>0?'umbrella':lean>.94?'kiss':turn?'turn':'walk'
     umbrella.visible=cover>.04
     const floor=ground(x,z),spacing=.33-.004*together-.105*turn-.04*lean
     umbrella.rotation.y=yaw
     umbrella.position.set(x+.18*cos(yaw)-.26*sin(yaw),floor+2.006+.016*sin(5*t)+.43*(1-together),z-.18*sin(yaw)-.26*cos(yaw))
     umbrella.scale.x=1.14*together;umbrella.scale.z=1.06*together
-    const along=-(player.x-x)*sin(yaw)-(player.z-z)*cos(yaw)
-    let wait=along>0&&along<1.6&&Math.abs((player.x-x)*cos(yaw)-(player.z-z)*sin(yaw))<.94
-    const release=smoothstep(Math.max(turn,together,dodge),0,.24)
+    const release=smoothstep(Math.max(turn,together,dodge,q.spread),0,.24)
+    let obstacle=false
     for(const [i,p] of people.entries()){
-      const s=i?1:-1,span=spacing+retreat[i]*dodge,px=x+s*span*cos(yaw),pz=z-s*span*sin(yaw),y=ground(px,pz)
+      const s=i?1:-1,span=spacing+retreat[i]*dodge+q.spread,px=x+s*span*cos(yaw),pz=z-s*span*sin(yaw),y=ground(px,pz)
       cap.start.set(px-.42*sin(yaw),y+.35,pz-.42*cos(yaw));cap.end.copy(cap.start);cap.end.y+=1.07
-      if(world?.capsuleIntersect(cap))wait=true
+      if(world?.capsuleIntersect(cap))obstacle=true
       const step=Math.min(.2,p.root.position.distanceTo(a.set(px+s*.066*together*sin(yaw),y,pz+s*.066*together*cos(yaw))))
       p.root.position.copy(a);p.root.rotation.y=yaw+s*turn*PI/2+glance[i]*look*.68
-      const stride=split&&dt>0?Math.min(1.8,step/dt):velocity
+      const stride=(split||pass)&&dt>0?Math.min(1.8,step/dt):velocity
       p.pose(t,range,stride,step,0,s*.24*Math.max(0,cos(.8*t))*(1-turn)*(1-dodge),i===speaker&&age>.26&&age<1.9)
       if(look){
         p.head.rotateY(glance[i]*look*.32);p.head.rotateZ(s*.13*look)
@@ -233,10 +407,28 @@ function walkingCouple(parent,world,roam=0){
       embrace(people,smoothstep(turn,.22,1))
     }
     for(const p of people)p.root.userData.correctClothing?.()
-    velocity=T.MathUtils.damp(velocity,wait||stop||split||turn>.1?0:1.06,7,dt)
-    arc=(arc+velocity*dt)%(2*half)
+    if(pass){
+      if(pass.s>=5.4){arc=(pass.start+4.2)%(2*half);pass=null;blocked=0;velocity=1.06}
+      return
+    }
+    // Somebody lingering between the partners can be passed while still apart.
+    const between=lateral> .39-retreat[0]&&lateral<retreat[1]-.39
+    const slip=split===1&&age>5&&between
+    const bypass=split===1&&age>2.25&&(!between||obstacle)
+    wait=obstacle||wait&&!slip||bypass
+    blocked=wait&&(!split||bypass)&&!turn?blocked+dt:0
+    if(blocked>.36){
+      if(bypass){
+        q.offset=(retreat[1]-retreat[0])*.5;q.spread=(retreat[0]+retreat[1])*.5
+        q.x+=cos(yaw)*q.offset;q.z-=sin(yaw)*q.offset
+      }
+      pass=passingLane(q,player);blocked=pass?0:-.65
+      if(pass)split=0
+    }
+    velocity=T.MathUtils.damp(velocity,wait||stop||split&&!slip||turn>.1?0:1.06,7,dt)
+    if(!wait&&!pass)arc=(arc+velocity*dt)%(2*half)
   }
-  return {group,people,umbrella,update,bump,get phase(){return phase}}
+  return {group,people,umbrella,update,bump,get phase(){return this.recovering?'apart':phase}}
 }
 
 function silence(parent){
@@ -322,19 +514,30 @@ export function campusSocial(scene,world,benches=[],{crowd,riders}={}){
   const group=joint(scene,'CampusSocial'),bikes=campusRiders(crowd,riders)
   const walking=walkingCouple(group,world),seated=pavilionCouple(group,benches),farmer=roadsideFarmer(group)
   const friends=studyFriends(group,benches),court=courtFriends(group)
-  const api={remark:null},small=typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches
+  const api={remark:null,get coupleTargets(){
+    const out=[]
+    if(group.visible)for(const c of couples)c.targets(out)
+    return out
+  }},small=typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches
   const strollers=(small?[1]:[1,2]).map(i=>walkingCouple(group,world,i))
   const dates=(small?[0,1]:[0,1,2]).map(index=>benchCouple(group,benches,world,{index,make:partner,release:releasePartner,say:text=>api.remark?.(text)}))
+  const couples=[walking,...strollers,seated,...dates]
+  for(const couple of couples)coupleContacts(couple,world)
   const cast=[walking,seated,farmer,friends,...strollers,...dates]
   function update(t,dt,state){
     if(state.paused)return
     bikes()
     group.visible=!state.inside&&!state.quiet&&state.crowdDensity!==0
-    if(!group.visible)return
+    if(!group.visible){for(const c of couples)if(c.recovering){c.clearImpact();c.group.visible=false}return}
     const eye=state.crowdFocus??state.pos
     court.update(t,dt,state)
     for(const actor of cast)actor.update(t,clamp(dt,0,.1),eye,state.pos,state)
   }
-  const bump=(...args)=>{for(const w of [walking,...strollers]){const words=w.bump(...args);if(words)return words}}
+  function bump(...args){
+    if(!group.visible)return
+    let words
+    for(const c of couples){const line=c.bump(...args);words??=line}
+    return words
+  }
   return Object.assign(api,{group,walking,seated,farmer,friends,court,strollers,dates,update,bump,onSit:(seat,t)=>group.visible?friends.onSit(dates.reduce((s,d)=>d.onSit(s,t),seated.onSit(seat,t))):seat})
 }

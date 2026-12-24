@@ -24,6 +24,7 @@ export const rooftops=new Map([
 export function buildRooftops(k){
   const {box,wall,cyl}=k,metal=0x3e5054,wood=0x85503b,brass=0xc19c61
   for(const [id,{x,y,z}] of rooftops)k.local(x,z,1,1,1,()=>{
+    k.building?.(id)
     box(0x646461,0,-lift/2-.025,0,6.29,lift,6.29)
     box(0x455660,0,-.106,0,6.48,.134,6.48)
     box(0x594535,0,-.044,0,6.36,.026,6.36)
@@ -48,5 +49,6 @@ export function buildRooftops(k){
         cyl(metal,px,.166,pz,.081,.078)
       }
     }
+    k.building?.(null)
   },0,`Rooftop_${id}`,y)
 }

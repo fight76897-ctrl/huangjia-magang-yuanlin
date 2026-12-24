@@ -1,7 +1,7 @@
 // Races on the real campus roads. The player drives with the ordinary controls,
 // rivals follow the same line with their own nerve and mistakes.
 import * as T from 'three'
-import {ground} from '../../world/map/layout.js'
+import {ground,pathTo,mixPoint} from '../../world/map/layout.js'
 import {raceTaunt} from '../../narrative/events/taunts.js'
 import {profiles} from '../../narrative/characters/named-profiles.js'
 import {rider} from '../../vehicles/traffic/traffic.js'
@@ -11,23 +11,68 @@ import {speeds} from '../../physics/movement/motion.js'
 import tracks from './tracks.json' with {type:'json'}
 
 export const races=[
-  {id:'avenue',name:'南方大道绕圈赛',mode:'scooter',laps:2,prize:[160,70,30],rivals:[['阿杰',1.01],['方晓彤',.93],['周予安',.84]],text:'小电驴入门赛。直道长，进弯前松一下油门。'},
-  {id:'dorms',name:'宿舍区单车绕圈赛',mode:'bike',laps:3,prize:[140,60,25],rivals:[['黄子轩',.985],['陈宇航',.91],['苏晴',.80]],text:'四个直角弯，谁刹车早谁吃亏。'},
-  {id:'ring',name:'马岗大环线',mode:'car',laps:1,prize:[320,140,60],rivals:[['车队阿凯',.94],['小林',.86],['罗师兄',.79]],text:'两千四百米，沿湖一整圈。'},
-  {id:'night',track:'ring',name:'深夜环湖大奖赛',mode:'car',laps:2,night:true,prize:[680,300,120],rivals:[['车队阿凯',.99],['夜跑阿飞',.95],['小林',.90]],text:'晚上十点到凌晨两点开放，要先在大环线拿过第一。'}
+  {id:'avenue',name:tracks.avenue.name,mode:'scooter',laps:1,prize:[160,70,30],rivals:[['阿杰',1.01],['方晓彤',.93],['周予安',.84]],text:'沿清辉路驶向图书馆，经文化广场绕过凌云塔，从虹桥横跨景湖。'},
+  {id:'dorms',name:tracks.dorms.name,mode:'bike',laps:1,prize:[140,60,25],rivals:[['黄子轩',.985],['陈宇航',.91],['苏晴',.80]],text:'从如意坊出发，穿过四园书院区，沿运动场和得月桥折返。'},
+  {id:'ring',name:tracks.ring.name,mode:'car',laps:1,prize:[320,140,60],rivals:[['车队阿凯',.94],['小林',.86],['罗师兄',.79]],text:'从北门沿珠江大道出发，绕过体育馆、桃李路和湿地公园，环校一周。'},
+  {id:'night',track:'ring',name:'深夜外环大奖赛',mode:'car',laps:2,night:true,prize:[680,300,120],rivals:[['车队阿凯',.99],['夜跑阿飞',.95],['小林',.90]],text:'校园外环两圈。晚上十点到凌晨两点开放，要先在外环赛拿过第一。'}
 ]
 const modeNames={scooter:'小电驴',bike:'自行车',car:'小汽车'}
 export const vehicleName=mode=>modeNames[mode]
 const cache=new Map()
+const distance=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1])
+// Each leg names a campus road and optionally its inclusive first/last vertices.
+// Split the opening straight at the finish line and round junctions inside the asphalt.
+function centreline({roads,start}){
+  const line=[]
+  for(const leg of roads){
+    const [id,first=0,last]=leg.via?[]:leg
+    const points=leg.via??pathTo(id).points,end=last??points.length-1,step=first>end?-1:1
+    for(let i=first;i!==end+step;i+=step){
+      if(!line.length||distance(line.at(-1),points[i])>.25)line.push(points[i])
+    }
+  }
+  if(distance(line[0],line.at(-1))<.01)line.pop()
+  // Survey junctions can contain several nearly collinear points less than a metre apart.
+  // Give each turn a tangent on each side, shortened in proportion on consecutive bends.
+  for(let i=line.length-1;i>0;i--){
+    const a=line[i-1],b=line[i],c=line[(i+1)%line.length]
+    if(distance(a,b)+distance(b,c)-distance(a,c)<.055)line.splice(i,1)
+  }
+  const bends=line.map((b,i)=>{
+    const a=line.at(i-1),c=line[(i+1)%line.length]
+    const inYaw=Math.atan2(b[1]-a[1],b[0]-a[0]),outYaw=Math.atan2(c[1]-b[1],c[0]-b[0])
+    const turn=Math.atan2(Math.sin(outYaw-inYaw),Math.cos(outYaw-inYaw))
+    return {turn,inYaw,trim:6.2*Math.tan(Math.abs(turn)/2)}
+  })
+  const p=[mixPoint(line[0],line[1],start/distance(line[0],line[1]))]
+  for(let i=1;i<=line.length;i++){
+    const a=line[i-1],b=line[i%line.length],c=line[(i+1)%line.length]
+    const {turn,inYaw,trim}=bends[i%line.length]
+    if(trim<.05){p.push(b);continue}
+    const scale=Math.min(1,.99*distance(a,b)/(trim+bends[i-1].trim),.99*distance(b,c)/(trim+bends[(i+1)%line.length].trim))
+    const from=mixPoint(b,a,trim*scale/distance(a,b)),radius=Math.sign(turn)*6.2*scale
+    const steps=Math.ceil(Math.abs(turn)*7)
+    for(let j=0;j<=steps;j++){
+      const yaw=inYaw+turn*j/steps
+      p.push([from[0]+radius*(Math.sin(yaw)-Math.sin(inYaw)),from[1]+radius*(Math.cos(inYaw)-Math.cos(yaw))])
+    }
+  }
+  return p
+}
 export function course(id){
+  if(id==='night')id='ring'
   if(cache.has(id))return cache.get(id)
-  const p=tracks[id],n=p.length,d=[0]
-  for(let i=0;i<n;i++)d.push(d[i]+Math.hypot(p[(i+1)%n][0]-p[i][0],p[(i+1)%n][1]-p[i][1]))
+  const p=centreline(tracks[id]),n=p.length,d=[0]
+  for(let i=0;i<n;i++)d.push(d[i]+distance(p[i],p[(i+1)%n]))
   const length=d[n]
-  function at(s,out={}){
-    s=((s%length)+length)%length
+  function segment(s){
     let lo=0,hi=n
     while(hi-lo>1){const mid=(lo+hi)>>1;if(d[mid]<=s)lo=mid;else hi=mid}
+    return lo
+  }
+  function at(s,out={}){
+    s=((s%length)+length)%length
+    const lo=segment(s)
     const a=p[lo],b=p[(lo+1)%n],u=(s-d[lo])/(d[lo+1]-d[lo]||1)
     out.x=a[0]+(b[0]-a[0])*u;out.z=a[1]+(b[1]-a[1])*u
     out.yaw=Math.atan2(b[0]-a[0],a[1]-b[1]);return out
@@ -41,24 +86,45 @@ export function course(id){
   // Progress near a known place, so that crossing roads never confuse it.
   function locate(x,z,near){
     let best=near,range=Infinity
-    const o={}
-    for(let s=near-26;s<=near+46;s+=2){at(s,o);const r=(o.x-x)**2+(o.z-z)**2;if(r<range){range=r;best=s}}
-    for(const s of [best-1,best+1]){at(s,o);const r=(o.x-x)**2+(o.z-z)**2;if(r<range){range=r;best=s}}
+    const start=near==null?0:near-26,end=near==null?length:near+46
+    let lap=Math.floor(start/length)*length,i=segment(start-lap)
+    while(lap+d[i]<end){
+      const a=p[i],b=p[(i+1)%n],dx=b[0]-a[0],dz=b[1]-a[1],len=d[i+1]-d[i],s=lap+d[i]
+      const u=T.MathUtils.clamp(((x-a[0])*dx+(z-a[1])*dz)/len,Math.max(0,start-s),Math.min(len,end-s))
+      const r=(a[0]+dx*u/len-x)**2+(a[1]+dz*u/len-z)**2
+      if(r<range){range=r;best=s+u}
+      if(++i===n){i=0;lap+=length}
+    }
     return {s:best,off:Math.sqrt(range)}
   }
-  const c={length,at,curve,locate,points:p};cache.set(id,c);return c
+  const landmarks=tracks[id].landmarks.map(([name,x,z])=>{
+    const {s,off}=locate(x,z),point=at(s)
+    return {name,s,x:point.x,z:point.z,off}
+  }).sort((a,b)=>a.s-b.s)
+  // Pin named gates to their closest point, then subdivide the longer stretches.
+  const gates=[]
+  let previous=0
+  for(const {name,s} of [...landmarks,{s:length}]){
+    if(name&&(s-previous<44||length-s<44))continue
+    const count=Math.ceil((s-previous)/135)
+    for(let i=1;i<count;i++)gates.push({s:previous+(s-previous)*i/count})
+    gates.push({s,name});previous=s
+  }
+  const c={name:tracks[id].name,length,at,curve,locate,points:p,landmarks,gates,marks:gates.length}
+  cache.set(id,c);return c
 }
-export const clockText=s=>`${Math.floor(s/60)}:${(s%60).toFixed(1).padStart(4,'0')}`
+export const clockText=s=>{const tenths=Math.round(s*10);return `${Math.floor(tenths/600)}:${(tenths%600/10).toFixed(1).padStart(4,'0')}`}
 
-const key='smu:race:1'
+// Short-course times stay in the original save. Keep placings and unlocks across layouts.
+const key='smu:race:2'
 export function records(storage){
   const data={}
   try{
     storage??=localStorage
-    const saved=JSON.parse(storage.getItem(key))
+    const saved=JSON.parse(storage.getItem(key)),legacy=saved?null:JSON.parse(storage.getItem('smu:race:1'))
     for(const r of races){
-      const v=saved?.[r.id]
-      data[r.id]={best:v?.best>0&&Number.isFinite(v.best)?v.best:null,place:[1,2,3,4].includes(v?.place)?v.place:null,wins:Number.isSafeInteger(v?.wins)&&v.wins>0?v.wins:0}
+      const v=(saved??legacy)?.[r.id]
+      data[r.id]={best:saved&&v?.best>0&&Number.isFinite(v.best)?v.best:null,place:Number.isInteger(v?.place)&&v.place>=1&&v.place<=8?v.place:null,wins:Number.isSafeInteger(v?.wins)&&v.wins>0?v.wins:0}
     }
   }catch{}
   for(const r of races)data[r.id]??={best:null,place:null,wins:0}
@@ -66,7 +132,7 @@ export function records(storage){
     add(id,time,place){
       const r=data[id],fresh=!r.best||time<r.best
       if(fresh)r.best=time
-      r.place=Math.min(r.place??4,place);if(place===1)r.wins++
+      r.place=Math.min(r.place??8,place);if(place===1)r.wins++
       try{storage?.setItem(key,JSON.stringify(data))}catch{}
       return fresh
     },
@@ -113,59 +179,125 @@ function paintedCar(scene,source,color,own=0x25b8a0,name=''){
     driver.update(t,bend,gas,range)
   }}
 }
-const paints=[0xd8472f,0xf0b429,0x5a6bd6]
+const paints=[0xd8472f,0xf0b429,0x5a6bd6,0x459d58,0xac58bc,0x319bbd,0xe374a0]
+export function configuredRace(base,options){
+  const chosen=options?.mode
+  const mode=!base.night&&Object.hasOwn(modeNames,chosen)?chosen:base.mode
+  return {...base,mode,custom:mode!==base.mode}
+}
+export function gridSlot(slot,mode){
+  return {s:-7-Math.floor(slot/2)*5.5,lane:(slot%2?-1:1)*(mode==='car'?1.25:1)}
+}
+
+// A shared seed and fixed clock give each friend the same computer finish times,
+// including when the host leaves or the local driver finishes before the field.
+export function computerField(race,players,seed=0,wins=0){
+  const c=course(race.track??race.id),total=c.length*race.laps,{max:top,accel}=speeds[race.mode]
+  const names=[...new Set([race,...races].flatMap(r=>r.rivals.map(([name])=>name)))]
+  const drivers=players.map((p,slot)=>({...p,slot})).filter(p=>p.bot).map((p,i)=>{
+    const {s,lane}=gridSlot(p.slot,race.mode),skill=race.rivals[i]?.[1]??(.82+.03*(i-3))
+    return {id:p.id,slot:p.slot,name:p.name??names[i],color:p.color??paints[i],profile:names[i],s,lane,want:lane,v:0,push:0,done:null,
+      skill:skill+Math.min(.05,wins*.012),wave:((Number.isFinite(seed)?seed:0)%1009)/161+i*2.4}
+  })
+  const hz=60,dt=1/hz,lane=gridSlot(0,race.mode).lane,car=race.mode==='car'
+  const width=car?1.83:.85,spacing=car?4.6:2.1
+  let frame=0,remaining=drivers.length
+  function advance(seconds,progress){
+    const end=Math.floor(seconds*hz)
+    while(remaining&&frame<end){
+      frame++
+      for(const r of drivers){
+        if(r.done!=null)continue
+        const ahead=Math.max(c.curve(r.s+r.v*.55),c.curve(r.s+r.v*.95),c.curve(r.s+3))
+        // Only a solo race adjusts the pace to the local driver.
+        const rubber=progress==null?1:1-T.MathUtils.clamp((r.s-progress)/900,-.055,.07)
+        const limit=Math.min(top*r.skill*rubber*(1+.025*Math.sin(frame*dt*.7+r.wave)),Math.sqrt((race.mode==='car'?9.4:7.2)/Math.max(ahead,.0009))*(.86+.16*r.skill))
+        r.v+=T.MathUtils.clamp(limit-r.v,-9*dt,accel*.92*dt*(1.2-.55*(r.v/top)**2))
+        // Stay in formation until clear of the grid. Never change lanes into a parallel row.
+        for(const q of drivers){
+          const gap=q.s-r.s
+          if(q===r||q.done!=null||gap<=0||gap>spacing+6||Math.abs(q.lane-r.lane)>=width)continue
+          if(r.s>0&&r.want===r.lane&&r.v>q.v+.2&&!drivers.some(b=>b!==r&&b.done==null&&
+            Math.abs(b.s-r.s)<spacing+2&&(Math.abs(b.lane+r.want)<width||b.want===-r.want)))r.want=-r.want
+          if(gap<spacing)r.v=Math.min(r.v,q.v)
+        }
+        r.push*=Math.exp(-3.4*dt)
+        r.lane=T.MathUtils.clamp(r.lane+T.MathUtils.clamp(r.want-r.lane,-2.1*dt,2.1*dt)+r.push*dt,-lane,lane)
+        r.s+=r.v*dt
+        if(r.s>=total){r.done=frame*dt-(r.s-total)/r.v;r.s=total;remaining--}
+      }
+    }
+  }
+  return {drivers,advance}
+}
 
 export function racing(kit){
   const {scene,state,hero,ui,api,memory=state.memory}=kit,book=records()
   const open=race=>!race.night||book.data.ring.wins>0&&(state.hour>=22||state.hour<2)
   function why(race){
     if(!race.night)return ''
-    return !book.data.ring.wins?'先在“马岗大环线”拿一次第一':state.hour>=22||state.hour<2?'':'晚上 22:00 开放'
+    return !book.data.ring.wins?`先在“${tracks.ring.name}”拿一次第一`:state.hour>=22||state.hour<2?'':'晚上 22:00 开放'
   }
-  // With "versus" the rivals are friends: no computer drivers, a place on the
-  // grid, and a start that everybody shares. Answers whether the race began.
-  function begin(race,versus){
+  function begin(base,versus=null,options={}){
+    const race=versus?base:configuredRace(base,options)
     if(!open(race)||!kit.available('比赛'))return false
     if(kit.rules.banned){ui.notice(`禁驾还剩 ${kit.rules.banned} 秒，先等一等。`);return false}
     kit.phone.close()
-    const c=course(race.track??race.id),total=c.length*race.laps,lane=race.mode==='car'?1.9:1.15,o={}
-    const top=speeds[race.mode].max,accel=speeds[race.mode].accel
+    const c=course(race.track??race.id),total=c.length*race.laps,o={}
+    const seats=Number.isInteger(options.seats)?T.MathUtils.clamp(options.seats,2,8):4
+    const slot=versus?.slot??seats-1,{s:start,lane:offset}=gridSlot(slot,race.mode),lane=Math.abs(offset)
     const crowd=state.crowdDensity,cars=state.trafficDensity
-    c.at(0,o)
-    const side=[Math.cos(o.yaw),Math.sin(o.yaw)]
-    // Grid: alone, behind on the outside; with friends, two abreast in the order they joined.
-    const back=versus?7+Math.floor(versus.slot/2)*5.5:13,offset=versus&&versus.slot%2?-lane:lane
-    c.at(-back,o)
-    // A tree or a kerb on one side of the grid: take the other, or the middle.
-    const placed=[offset,-offset,0].some(x=>{
-      api.travel({x:o.x+side[0]*x,z:o.z+side[1]*x,yaw:o.yaw,pitch:.1,field:true})
+    // A parked vehicle from a save can block a grid slot. Keep the other lane free.
+    let progress=start
+    const placed=[start,start-22,start-27.5].some(s=>{
+      progress=s;c.at(s,o)
+      api.travel({x:o.x+Math.cos(o.yaw)*offset,z:o.z+Math.sin(o.yaw)*offset,yaw:o.yaw,pitch:.1,field:true})
       return api.changeMode(race.mode)
     })
     if(!placed){ui.notice('起点被挡住了，稍后再试。');return false}
     state.crowdDensity=Math.min(crowd,.28);state.trafficDensity=0;state.run=state.racing=true
     const car=race.mode==='car'&&hero.root.getObjectByName('PlayerCar')
-    const field=(versus?[]:race.rivals).map(([name,skill],i)=>{
-      const model=car?paintedCar(scene,car,paints[i],kit.garage.active?.color,name):rider(scene,race.mode==='scooter'?[0,2,4][i]:[1,3,5][i],who(name))
-      model.root.visible=true
-      return {name,skill:skill+Math.min(.05,book.data[race.id].wins*.012),model,s:-3-i*4.2,v:0,lane:(i%2?1:-1)*lane,want:(i%2?1:-1)*lane,off:0,push:0,wave:Math.random()*9,done:null,
-        // What walkers see coming. A race is loud, so they notice early.
-        hull:{active:true,x:o.x,y:0,z:o.z,vx:0,vz:0,speed:0,l:car?2.1:.9,w:car?.9:.4,horn:1.3}}
-    })
+    const ai=versus?.ai??computerField(race,Array.from({length:seats-1},()=>({bot:true})),Math.floor(Math.random()*1009),book.data[race.id].wins)
+    const field=ai.drivers
+    for(const [i,r] of field.entries()){
+      r.model=car?paintedCar(scene,car,r.color,kit.garage.active?.color,r.profile):rider(scene,2*(i%4)+(race.mode==='bike'?1:0),who(r.profile))
+      r.hull={active:true,x:o.x,y:0,z:o.z,vx:0,vz:0,speed:0,l:car?2.1:.9,w:car?.9:.4,horn:1.3}
+    }
     if(state.hull)state.hull.others=field.map(r=>r.hull)
-    let phase=versus?'wait':'count',timer=3.6,time=0,progress=-back,last=-back,next=1,penalty=0,wrong=0,still=0,place=versus?1:4,spoken=4,called=false
-    const marks=Math.max(5,Math.round(c.length/110)),gap=c.length/marks
+    let phase=versus?'wait':'count',timer=3.6,time=0,next=1,penalty=0,wrong=0,still=0,place=slot+1,spoken=4,called=false,missed=false
+    let prevX=state.pos.x,prevZ=state.pos.z
+    const {marks,gates}=c
+    const distanceAt=n=>n===0?0:Math.floor((n-1)/marks)*c.length+gates[(n-1)%marks].s
     state.hold=true
-    const order=()=>versus?versus.place(progress):1+field.filter(r=>r.done!=null||r.s>progress).length
+    const order=()=>versus?versus.place(progress):1+field.filter(r=>r.done!=null||r.s>progress||r.s===progress&&r.slot<slot).length
+    // Intersect this frame's movement with the actual arch, in the forward direction.
+    function crossed(x,z){
+      c.at(distanceAt(next),o)
+      const dx=Math.sin(o.yaw),dz=-Math.cos(o.yaw)
+      const before=(prevX-o.x)*dx+(prevZ-o.z)*dz,after=(x-o.x)*dx+(z-o.z)*dz
+      if(before>=0||after< -1e-6||after<=before)return false
+      const t=-before/(after-before),u=prevX+(x-prevX)*t-o.x,v=prevZ+(z-prevZ)*t-o.z
+      return Math.abs(v*dx-u*dz)<=4.35
+    }
     function showGates(){
-      const s=next*gap,lap=Math.floor((next-1)/marks)+1,final=next===marks*race.laps
-      c.at(s,o);kit.gates.place(0,o.x,o.z,o.yaw,{text:final?'终点 FINISH':next%marks===0?`第 ${lap+1} 圈`:`检查点 ${((next-1)%marks)+1}/${marks-1}`,color:final?'#a5341f':'#1f6d63',tint:final?0xff8b5e:0xffd27a})
-      if(next<marks*race.laps){c.at(s+gap,o);kit.gates.place(1,o.x,o.z,o.yaw,{color:'#3b5a58',tint:0x9fd8cd})}else kit.gates.place(1,0,0,0,{on:false})
+      const i=(next-1)%marks,lap=Math.floor((next-1)/marks)+1,final=next===marks*race.laps
+      const text=final?'终点 FINISH':i===marks-1?`第 ${lap+1} 圈`:`${gates[i].name??'检查点'} ${i+1}/${marks-1}`
+      c.at(distanceAt(next),o);kit.gates.place(0,o.x,o.z,o.yaw,{text,color:final?'#a5341f':'#1f6d63',tint:final?0xff8b5e:0xffd27a})
+      if(!final){c.at(distanceAt(next+1),o);kit.gates.place(1,o.x,o.z,o.yaw,{color:'#3b5a58',tint:0x9fd8cd})}else kit.gates.place(1,0,0,0,{on:false})
     }
     showGates()
-    const mission={id:'race',icon:'Trophy',title:race.name,color:0xffd27a,
-      get goal(){c.at(next*gap,o);return {x:o.x,z:o.z}},
+    const mission={id:'race',icon:'Trophy',title:race.name,color:0xffd27a,course:c,
+      get progress(){return T.MathUtils.clamp(progress,0,total)},
+      get goal(){c.at(distanceAt(next),o);return {x:o.x,z:o.z}},
       get goalLabel(){return `第 ${place} / ${versus?versus.size():field.length+1} 名`},
-      get path(){const list=[[state.pos.x,state.pos.z]];for(let s=progress+7;s<Math.min(progress+80,next*gap+30);s+=7){c.at(s,o);list.push([o.x,o.z])}return list},
+      get path(){
+        const list=[[state.pos.x,state.pos.z]]
+        if(missed){c.at(distanceAt(next)-6,o);list.push([o.x,o.z]);return list}
+        const end=Math.min(progress+80,distanceAt(next)+30,total)
+        for(let s=progress+4;s<end;s+=4){c.at(s,o);list.push([o.x,o.z])}
+        if(total-progress<80){c.at(total,o);list.push([o.x,o.z])}
+        return list
+      },
       get elapsed(){return time+penalty},
       get bar(){return {label:race.laps>1?`第 ${Math.min(race.laps,Math.floor(Math.max(0,progress)/c.length)+1)}/${race.laps} 圈`:'赛程',value:Math.max(0,progress)/total,color:'#f0b341'}},
       update(t,dt,speed){
@@ -174,28 +306,33 @@ export function racing(kit){
           else if(!called){called=true;kit.call('等好友到场…','',8)}
         }
         if(phase==='count'){
-          timer-=dt
+          timer=versus?3.6-versus.elapsed():timer-dt
           const n=Math.ceil(timer-.6)
           if(n<spoken&&n>=1){spoken=n;kit.call(String(n),race.text);ui.chime(520,.16,.1)}
           if(timer<=.6){phase='run';state.hold=false;kit.call('出发！','',.9);ui.chime(1040,.4,.12)}
-        }else if(phase==='run')time+=dt
+        }else if(phase==='run')time=versus?versus.elapsed()-3:time+dt
         const {pos}=state
         if(phase==='run'){
-          const found=c.locate(pos.x,pos.z,progress)
-          if(found.off<24)progress=found.s
-          if(found.off>70||state.mode==='walk'&&speed<.1)wrong+=dt;else wrong=Math.max(0,wrong-dt*2)
-          if(progress<last-1.5&&speed>2){wrong+=dt*1.5}
-          last=progress
-          if(wrong>7){wrong=0;c.at((next-1)*gap+2,o);kit.place(o.x,o.z,o.yaw);api.changeMode(race.mode);progress=(next-1)*gap+2;penalty+=5;kit.call('回到赛道','加时 5 秒',1.3)}
-          // Wedged between a wall and a tree: back onto the road, no penalty beyond the lost time.
-          still=speed<.7?still+dt:0
-          if(still>3.5){still=0;c.at(progress,o);kit.place(o.x,o.z,o.yaw);api.changeMode(race.mode);state.run=true;kit.call('回到赛道','',.8)}
-          c.at(next*gap,o)
-          if(progress>=next*gap-3.5&&Math.hypot(pos.x-o.x,pos.z-o.z)<13){
+          ai.advance(time,versus?null:progress)
+          const found=c.locate(pos.x,pos.z,progress),target=distanceAt(next)
+          if(found.off>=24||state.mode!==race.mode||found.s<progress-.05&&speed>2)wrong+=dt
+          else wrong=Math.max(0,wrong-dt*2)
+          if(found.off<24)progress=Math.min(found.s,target+16)
+          if(state.mode===race.mode&&Math.abs(progress-target)<17&&crossed(pos.x,pos.z)){
             next++;ui.chime(880,.12,.09);ui.chime(1175,.14,.08)
             if(next>marks*race.laps)return finish()
-            showGates()
-          }else if(progress>next*gap+16){progress=next*gap+16;kit.call('漏了检查点','回头穿过拱门',1)}
+            missed=false;showGates()
+          }else if(progress>target+5&&!missed){missed=true;kit.call('漏了检查点','回到拱门前再通过',1.5)}
+          else if(progress<target-3)missed=false
+          still=speed<.7?still+dt:0
+          if(wrong>7||still>3.5){
+            const lost=wrong>7
+            progress=lost?distanceAt(next-1)+2:Math.min(progress,distanceAt(next)-6)
+            if(lost)penalty+=5
+            wrong=still=0;missed=false;c.at(progress,o);kit.place(o.x,o.z,o.yaw);api.changeMode(race.mode);state.run=true
+            kit.call('回到赛道',lost?'加时 5 秒':'',1.3)
+          }
+          prevX=pos.x;prevZ=pos.z
         }
         rivals(t,dt)
         if(versus){versus.report(progress);bumps()}
@@ -221,35 +358,23 @@ export function racing(kit){
     function rivals(t,dt){
       const {pos}=state
       for(const r of field){
-        if(phase==='run'){
-          const ahead=Math.max(c.curve(r.s+r.v*.55),c.curve(r.s+r.v*.95),c.curve(r.s+3))
-          // Keep the field together: a little slower in front, a little quicker behind.
-          const gapNow=r.s-progress,rubber=1-Math.max(-.055,Math.min(.07,gapNow/900))
-          const limit=Math.min(top*r.skill*rubber*(1+.025*Math.sin(t*.7+r.wave)),Math.sqrt((race.mode==='car'?9.4:7.2)/Math.max(ahead,.0009))*(.86+.16*r.skill))
-          r.v+=Math.max(-9*dt,Math.min(accel*.92*dt*(1.2-.55*(r.v/top)**2),limit-r.v))
-          if(r.done!=null)r.v=Math.max(0,r.v-6*dt)
-        }
-        for(const q of field)if(q!==r){const d=q.s-r.s;if(d>0&&d<7&&Math.abs(q.lane-r.lane)<1.4)r.want=q.lane>0?-lane:lane}
+        if(r.done!=null){r.hull.active=false;r.model.root.visible=false;continue}
         c.at(r.s,o)
         const dx=pos.x-o.x,dz=pos.z-o.z,along=dx*Math.sin(o.yaw)-dz*Math.cos(o.yaw),across=dx*Math.cos(o.yaw)+dz*Math.sin(o.yaw)
         // Overtake the player on the free side instead of driving through.
-        if(along>0&&along<9&&r.v>state.speed*.92&&Math.abs(across-r.lane)<1.9)r.want=across>0?-lane:lane
+        if(!versus&&r.s>0&&along>0&&along<9&&r.v>state.speed*.92&&Math.abs(across-r.lane)<1.9&&
+          !field.some(q=>q!==r&&q.done==null&&Math.abs(q.s-r.s)<6&&Math.abs(q.lane+r.want)<1.9))r.want=across>0?-lane:lane
         const wide=race.mode==='car'?1.72:.86,long=race.mode==='car'?3.5:1.8
-        if(Math.abs(along)<long&&Math.abs(across-r.lane)<wide&&state.mode!=='walk'){
+        if(phase==='run'&&Math.abs(along)<long&&Math.abs(across-r.lane)<wide&&state.mode!=='walk'){
           const s=Math.sign(across-r.lane)||1
-          r.push-=s*2.6;r.v*=.965;kit.bump(.93)
+          if(!versus){r.push-=s*2.6;r.v*=.965}
+          kit.bump(.93)
           kit.shove(Math.cos(o.yaw)*s,Math.sin(o.yaw)*s,(wide-Math.abs(across-r.lane))*.6)
         }
-        r.push*=Math.exp(-3.4*dt)
-        r.lane+=Math.max(-2.1*dt,Math.min(2.1*dt,r.want-r.lane))+r.push*dt
-        r.lane=Math.max(-3.1,Math.min(3.1,r.lane))
-        r.s+=r.v*dt
-        if(r.done==null&&r.s>=total)r.done=time
-        c.at(r.s,o)
         const {root}=r.model,x=o.x+Math.cos(o.yaw)*r.lane,z=o.z+Math.sin(o.yaw)*r.lane
         const turn=Math.atan2(Math.sin(-o.yaw-root.rotation.y),Math.cos(-o.yaw-root.rotation.y))
         root.position.set(x,ground(x,z),z);Object.assign(r.hull,{x,y:root.position.y,z,speed:r.v,vx:Math.sin(o.yaw)*r.v,vz:-Math.cos(o.yaw)*r.v});root.rotation.y=phase==='run'?root.rotation.y+turn*(1-Math.exp(-7*dt)):-o.yaw
-        const range=Math.hypot(x-pos.x,z-pos.z);root.visible=range<170&&(r.done==null||r.v>.3)
+        const range=Math.hypot(x-pos.x,z-pos.z);root.visible=range<170
         // Turning left raises the yaw of the car, as it does for the player.
         r.model.pose(r.s,t,range,turn*3.2)
         if(r.model.frame)r.model.frame.rotation.z=T.MathUtils.clamp(turn*r.v*.09,-.32,.32)
@@ -268,9 +393,10 @@ export function racing(kit){
         end();ui.chime(1319,.5,.12);versus.finish(result)
         return
       }
-      const result=time+penalty,finished=field.map(r=>({name:r.name,time:r.done??time+Math.max(.6,(total-r.s)/Math.max(6,r.v))}))
+      ai.advance(Infinity,total)
+      const result=time+penalty,finished=field.map(r=>({name:r.name,time:r.done}))
       const table=[...finished,{name:'你',time:result,me:true}].sort((a,b)=>a.time-b.time),rank=table.findIndex(r=>r.me)+1
-      const fresh=book.add(race.id,result,rank),prize=race.prize[rank-1]??0
+      const fresh=!race.custom&&book.add(race.id,result,rank),prize=race.prize[rank-1]??0
       if(prize)kit.account.earn(`${race.name} · 第 ${rank} 名`,prize)
       memory.set('race:runs',(memory.get('race:runs')||0)+1);if(rank===1)memory.set('race:wins',(memory.get('race:wins')||0)+1)
       end();ui.chime(rank===1?1319:784,.5,.12);if(rank===1)kit.celebrate()
@@ -279,9 +405,10 @@ export function racing(kit){
         ${fresh?`<p class="note">新的个人最好成绩：${clockText(result)}</p>`:''}<div class="foot">${ui.cmd('mi-stop','Check','结束')}${ui.cmd('mi-next','RotateCcw','再跑一次',true)}</div>`)
       document.querySelector('#overlay').className='compact'
       document.querySelector('#mi-stop').onclick=ui.close
-      document.querySelector('#mi-next').onclick=()=>{ui.close();begin(race)}
-      if(race.id==='ring'&&rank===1)kit.tell({from:'车队阿凯',icon:'Trophy',text:'可以啊。晚上十点以后敢不敢再来一圈？灯一开，才叫比赛。',action:'races',label:'看看赛事'},'race:night')
+      document.querySelector('#mi-next').onclick=()=>{ui.close();begin(base,null,options)}
+      if(!race.custom&&race.id==='ring'&&rank===1)kit.tell({from:'车队阿凯',icon:'Trophy',text:'可以啊。晚上十点以后敢不敢再来一圈？灯一开，才叫比赛。',action:'races',label:'看看赛事'},'race:night')
     }
+    rivals(0,0)
     kit.begin(mission)
     return true
   }

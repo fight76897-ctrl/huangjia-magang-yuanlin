@@ -2,7 +2,8 @@ import '../shared/utils/chinese-canvas.js'
 import '../presentation/ui/style.css'
 import {namedCampus} from '../actors/npc/named-campus.js'
 import {stops} from '../narrative/characters/named-profiles.js'
-import {lakeJump,lakeWade,lakeExit,lakeReturn,canSwim} from '../physics/movement/lake-entry.js'
+import {bridgeVault,lakeJump,lakeWade,lakeExit,lakeReturn,canSwim} from '../physics/movement/lake-entry.js'
+import {railVaultPose} from '../actors/animation/rail-vault.js'
 import {campusSocial} from '../actors/npc/campus-social.js'
 import {clubActivities,createClubGames,isClubGame} from '../gameplay/sports/club-games.js'
 import {tennisCourt} from '../gameplay/sports/court/racket-match.js'
@@ -85,6 +86,7 @@ import {createMultiplayer} from '../gameplay/multiplayer/multiplayer.js'
 import {createVoice} from '../gameplay/multiplayer/voice.js'
 import {DEFAULT_ICE} from '../gameplay/multiplayer/webrtc-room.js'
 import {createParty} from '../gameplay/party/party.js'
+import {demolition} from '../gameplay/demolition/session.js'
 import {rideKind,isCar} from '../gameplay/multiplayer/seats.js'
 
 const canvas=document.querySelector('#scene'),load=document.querySelector('#load')
@@ -347,7 +349,7 @@ async function boot(){
     // Nobody strolls through the middle of a game.
     state.quiet=true;state.activity='party';state.near=state.arrival=null;state.first=state.sideView=false
     document.body.classList.add('playing')
-    session=make({state,hero,camera,scene,chime:ui.chime,finish,pitch:()=>pitch,setPitch:v=>{pitch=v},
+    session=make({state,hero,camera,scene,world,chime:ui.chime,finish,pitch:()=>pitch,setPitch:v=>{pitch=v},
       account:ui.commerce.account,notice:ui.notice})
     return session
   }
@@ -433,7 +435,7 @@ async function boot(){
     return session
   }
   // A road race starts on foot in the open, wherever the player was.
-  function raceLaunch(game,config,net,done){
+  function raceLaunch(game,config,net,done,options){
     if(!partyReady())return null
     if(quests.current){ui.notice(`先完成或放弃“${quests.current.title}”，再开始赛车。`);return null}
     social.cancel()
@@ -446,7 +448,7 @@ async function boot(){
     else if(state.boat||state.swim)travel(places[4])
     else if(state.lookout||state.deck)travel(places[0])
     getUp();standUp();clearMeal();changeMode('walk',null,true);garage.cancel();state.pose=null;clear();vertical=lift=0
-    if(!config){quests.race.begin(races.find(r=>r.id===game.race));return null}
+    if(!config){quests.race.begin(races.find(r=>r.id===game.race),null,options);return null}
     return quests.friendRace(game.race,config,net,done)
   }
   function freePlay(kind){
@@ -679,22 +681,24 @@ async function boot(){
     corridor:[9,'',3],kitchen:[9,'学生厨房',1],reading:[9,'书院阅览室',1],
     lecture:[17,'4102 教室',1],computer:[3,'2F 计算机实验室',2],anatomy:[20,'2F 局解实验室',2],lab:[4,'1F 物理实验室',1],dance:[3,danceRoom,1]}
   resize()
-  function jump(){
+  function jump(fromRail=false){
     if(state.emote||state.grabbed||state.hold||state.paused||state.fall||state.rest||state.seat||session||lift>0||dive||state.mode!=='walk'||state.boat||state.swim||state.lookout||state.deck)return
     state.pose=null;vertical=state.spring?7.2:4.85
     if(state.spring)ui.chime(260,.24,.07,620)
     if(state.inside)return
     const x=+keys.has('KeyD')-keys.has('KeyA')+joyX,z=+keys.has('KeyS')-keys.has('KeyW')+joyZ
     const yaw=state.yaw+(Math.hypot(x,z)>.1?Math.atan2(x,-z):0)
-    const path=lakeJump(pos,yaw,world)
+    const path=fromRail===true?bridgeVault(pos,null,world):lakeJump(pos,yaw,world)
     if(!path)return
-    dive={path,elapsed:0};heading=yaw;motion.reset();state.air=true
+    dive={path,elapsed:0};heading=path.vault?path.from.yaw:yaw;motion.reset();state.air=true
+    if(path.vault){state.yaw=heading;pitch=.28;vertical=0}
     state.near=null;state.canSail=false;state.arrival=null;lastHud=-1
   }
   function advanceDive(dt,draw){
     const {path}=dive,u=Math.min(1,(dive.elapsed+=dt)/path.duration)
     const p=path.at(u),speed=Math.hypot(p.x-pos.x,p.z-pos.z)/dt
     if(path.wading)p.y=T.MathUtils.lerp(path.from.y,waterLevel-swimRootDepth,T.MathUtils.smoothstep(u,0,.85))
+    if(path.vault)p.y-=swimRootDepth*T.MathUtils.smoothstep(u,.93,1)
     vertical=(p.y-pos.y)/dt;pos.copy(p);hero.root.rotation.y=-heading
     lift=path.wading?0:Math.max(.001,p.y-T.MathUtils.lerp(path.from.y,waterLevel,u))
     if(u===1){
@@ -705,7 +709,10 @@ async function boot(){
       return 0
     }
     if(path.wading)phase+=gaitPhase(dt*speed,speed)
-    if(draw)hero.animate(t,phase,speed,false,lift,false,false,false,null,{vertical,swim:path.wading&&u>.76})
+    if(draw){
+      hero.animate(t,phase,speed,false,lift,false,false,false,null,{vertical,swim:path.wading&&u>.76})
+      if(path.vault)railVaultPose(hero,u,path.side)
+    }
     return speed
   }
   const wheel=poseWheel(state,{onChange:id=>{
@@ -740,7 +747,11 @@ async function boot(){
     goDinner({site,room,floor,x,z}){
       enter(sites[site],room,floor);pos.set(x,0,z);state.yaw=heading=Math.PI/2;lastHud=-1
     },
-    capture,summonTank,fire,takeSeat(site,room,id){
+    capture,summonTank,fire,startDemolition(){
+      if(mp?.active)return '请先退出联机房间。'
+      if(!partyReady()||quests?.current||state.inside||state.mode!=='walk'||state.swim||state.boat||state.air||state.lookout||state.deck||state.seat||state.rest||state.ride)return '请先结束当前活动，回到室外空地步行。'
+      partyLaunch(kit=>demolition(kit,{trees,pursuit,small,actors}))
+    },takeSeat(site,room,id){
       if(state.curfew&&closedLibrary(site,state.hour)){ui.closed();return false}
       if((state.inside?.site!==site||state.inside.room!==room)&&enter(site,room)===false)return false
       if(!state.inside)return
@@ -759,7 +770,7 @@ async function boot(){
         if(drive.reverse)out.rv=true
         if(state.headlights!=null)out.lt=state.headlights
         if(state.drift?.on&&state.speed>3)out.dr=true
-        if(state.nitro)out.ni=true
+        if(state.racing&&state.nitro)out.ni=true
         if(v)out.ve=[v.color,v.style||'',v.model??null,v.glass?1:0,v.width,v.height,v.length,v.radius??0]
       }else{
         if(state.pose)out.po=state.pose
@@ -806,7 +817,8 @@ async function boot(){
     }
   }
   mp=createMultiplayer({scene,world,hero,state,look,ui,bridge,getLift:()=>lift})
-  party=createParty({mp,notice:ui.notice,chime:ui.chime,launch:partyLaunch,compete:contestLaunch,drive:raceLaunch,finish,ready:game=>partyReady()&&!(game?.race&&quests?.current),
+  party=createParty({mp,account:ui.commerce.account,onInvite:box=>quests?.phone.invite(box),notice:ui.notice,chime:ui.chime,
+    launch:partyLaunch,compete:contestLaunch,drive:raceLaunch,finish,ready:game=>partyReady()&&!quests?.current?.fps&&!(game?.race&&quests?.current),
     look:()=>({...look(),female:!!memory.get('female')}),name:()=>mp.room.name})
   mp.session.party=()=>{ui.close();party.open()}
   chat=createChat({mp,ui})
@@ -820,7 +832,7 @@ async function boot(){
   // What keeps two people together. A photo or a menu may be opened meanwhile.
   const together=()=>state.mode==='walk'&&!state.activity&&!state.fall&&!state.seat&&!state.rest&&!state.swim&&!state.boat&&
     !state.lookout&&!state.ride&&!session&&!dive&&!detention
-  social=createInteractions({state,hero,scene,mp,rules,people:()=>[actors,crowd.people,residents.people],api:{
+  social=createInteractions({state,hero,scene,world,mp,rules,people:()=>[actors,crowd.people,residents.people,socialLife.coupleTargets??[]],api:{
     notice:ui.notice,chime:ui.chime,sound:(kind,at)=>ui.audio.event(kind,at),
     shake:amount=>{jolt=Math.max(jolt,amount)},knockOver:fallOver,
     isGuard:p=>security.guards.includes(p)||pursuit.guards.includes(p),
@@ -828,6 +840,7 @@ async function boot(){
     // Free to start something: also standing, empty-handed and not looking at anything else.
     free:()=>together()&&!state.paused&&!state.eating&&!state.hold&&!state.air&&!state.aerial&&!state.wheelOpen&&!lens.active&&!lift&&!quests.current?.fps,
     moving:()=>['KeyW','KeyA','KeyS','KeyD'].some(k=>keys.has(k))||Math.hypot(joyX,joyZ)>.2,
+    moveInput:()=>({x:+keys.has('KeyD')-keys.has('KeyA')+joyX,z:+keys.has('KeyS')-keys.has('KeyW')+joyZ}),
     // Turn to "yaw" and step to (x,z) if nothing is in the way.
     stand(x,z,yaw){
       if(Math.hypot(x-pos.x,z-pos.z)<2.4&&(state.inside||state.deck||canStep(pos.x,pos.z,x,z))){
@@ -853,7 +866,7 @@ async function boot(){
     clear();pos.set(x,ground(x,z),z);state.yaw=heading=yaw;pitch=Math.min(pitch,.2)
     eyeFloor=pos.y;hero.root.rotation.y=-heading;lastHud=-1
   }
-  quests=missions({scene,world,state,hero,camera,named,actors,ui,garage,rules,place,chat,raceFriends:()=>{ui.close();party.open()},api:{clear,changeMode,travel,enter,openStop,
+  quests=missions({scene,world,state,hero,camera,named,actors,ui,garage,rules,place,chat,raceFriends:game=>{ui.close();party.open(game)},api:{clear,changeMode,travel,enter,openStop,
     turn(x,y){if(state.paused)return;state.yaw+=x;pitch=clamp(pitch+y,-.8,.94)},
     bump(kept){motion.scale(kept);shake(.35,'thud')},
     free:(x,z)=>state.mode==='car'?fitsCar(x,z,heading):canStep(pos.x,pos.z,x,z)}})
@@ -963,7 +976,7 @@ async function boot(){
   })
   addEventListener('keyup',e=>keys.delete(e.code))
   canvas.onpointerdown=e=>{
-    if(drag||state.paused||state.aerial||state.wheelOpen)return
+    if(drag||state.paused||state.aerial||state.wheelOpen||session?.stage)return
     // Party games aim and hit with the left button; the right one turns the view.
     if(session?.aims&&e.pointerType==='mouse'&&e.button===0)return
     document.activeElement?.blur();capture(e);drag={x:e.clientX,y:e.clientY,id:e.pointerId}
@@ -980,7 +993,7 @@ async function boot(){
     if(drag?.id===e.pointerId)drag=null
   }
   canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(drag?.id===e.pointerId)drag=null}
-  canvas.onwheel=e=>{if(!state.aerial&&!state.seat)camDist=clamp(camDist+e.deltaY*.006,2.55,9.4)}
+  canvas.onwheel=e=>{if(!session?.stage&&!state.aerial&&!state.seat)camDist=clamp(camDist+e.deltaY*.006,2.55,9.4)}
   canvas.oncontextmenu=e=>e.preventDefault()
   function moveStick(e){
     if(controlId!==e.pointerId)return
@@ -1064,9 +1077,10 @@ async function boot(){
     if(xInput||zInput)state.pose=null
     state.surface=state.swim?'water':surfaceAt(state,sites)
     const strafe=state.first||state.shoulder||(!boost&&zInput>=0&&!!(xInput||zInput))
-    const {speed:signed,rotation,steering,braking,drifting,slip}=motion.advance({mode:state.swim?'swim':state.boat?'boat':state.tank?'tank':state.mode,
+    const {speed:signed,rotation,steering,braking,drifting,slip,running}=motion.advance({mode:state.swim?'swim':state.boat?'boat':state.tank?'tank':state.mode,
       x:xInput,z:zInput,yaw:state.yaw,heading,boost,brisk:key('KeyC'),strafe,brake:state.brake||key('Space'),
       wet:isRaining(state),surface:state.surface,air:lift>0,tune:state.tune},dt)
+    state.runningContact=running&&signed>=3.5
     let canTurn=!driving||!rotation||fitsCar(pos.x,pos.z,heading+rotation)
     // Beside a wall the tail needs a few centimetres before the car can turn.
     if(!canTurn)for(const side of [1,-1,2,-2]){
@@ -1175,7 +1189,7 @@ async function boot(){
   }
   // Resolve collisions on the authoritative position. Render only the last pair of samples.
   function advance(dt){
-    wallImpact=0
+    wallImpact=0;state.runningContact=false
     if(state.fall||state.rest||state.seat||state.lookout||state.ride||cradled()){residue=0;interpolate=drawWalk=false;return walk(dt)}
     residue=Math.min(residue+dt,physicsStep*10)
     const count=Math.floor(residue/physicsStep)
@@ -1213,6 +1227,16 @@ async function boot(){
       if(camera.fov!==68){camera.fov=68;camera.updateProjectionMatrix()}
       camera.position.copy(pos);camera.position.y+=state.ride.stand?1.52:1.2
       camera.rotation.set(-pitch,-state.yaw,0,'YXZ');return
+    }
+    if(dive?.path.vault&&!state.first){
+      const {path,elapsed}=dive,u=elapsed/path.duration
+      const x=Math.sin(heading),z=-Math.cos(heading),side=path.side
+      const outward=1.6+1.4*T.MathUtils.smoothstep(u,.28,.92)
+      const back=4.15*side
+      hero.root.visible=true
+      camera.position.set(pos.x+x*outward+z*back,pos.y+2.15,pos.z+z*outward-x*back)
+      camera.lookAt(pos.x,pos.y+.79,pos.z)
+      return
     }
     const floor=pos.y-lift
     eyeFloor=Math.abs(floor-eyeFloor)>.55?floor:T.MathUtils.damp(eyeFloor,floor,13,dt)
@@ -1390,6 +1414,9 @@ async function boot(){
     else{
       for(const p of commerceDoors)offer(p,p.radius??3.2,'进入'+p.room.replace(/^一楼/,''),()=>enter(sites[24],p.room,1,p))
       offer(dock,4.6,'景湖划船',sail)
+      if(state.mode==='walk'&&!state.air&&!state.racing&&nearPath(hong,pos.x,pos.z)&&bridgeVault(pos,null,world)){
+        state.near={label:'翻越栏杆跳水',act:()=>jump(true)};return
+      }
       if(state.mode==='walk')offer(exercisePoint,2.65,exercisePoint.label,()=>start('exercise',exercisePoint))
       if(state.mode==='walk'){
         vegetableGarden.offer(offer,ui,state)
@@ -1592,7 +1619,7 @@ async function boot(){
       if(state.arrival&&Math.hypot(pos.x-state.arrival.x,pos.z-state.arrival.z)>10)state.arrival=null
       const contact=!dive&&!state.wheelOpen&&!lens.active&&!state.deck&&!state.boat&&!state.swim&&!state.lookout&&!state.fall&&!state.ride&&t>=invulnerableUntil&&lift<.48
       if(contact&&socialLife.group.visible&&!state.quiet&&state.crowdDensity!==0){
-        const remark=socialLife.bump(t,previousPos,pos,dt,state.mode)
+        const remark=socialLife.bump(t,previousPos,pos,dt,state.mode,state.runningContact,hull)
         if(remark)ui.notice(remark)
       }
       let hit=crowd.update(t,state,contact?previousPos:null,dt)
@@ -1600,7 +1627,7 @@ async function boot(){
       if(contact&&(!hit||hull.active))for(const actor of actors){
         // On foot, an officer who reaches you makes the arrest instead.
         if(actor.pursuer&&!hull.active)continue
-        const strike=contactImpact(actor,previousPos,pos,dt,state.mode,state.onStudentHit,hull)
+        const strike=contactImpact(actor,previousPos,pos,dt,state.mode,state.onStudentHit,hull,state.runningContact)
         if(!strike)continue
         struck(strike)
         if(strike.other&&actor.knockDown(t,-strike.side,strike)&&strike.impactSpeed>=3.5)state.memory.set('incident')

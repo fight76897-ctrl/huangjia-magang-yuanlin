@@ -181,7 +181,8 @@ export function interfaceFor(trees,state,api){
     const letters=journalLine(m.get('unsigned:chapter'))
     if(letters)entries.push(['没有署名的订单',letters])
     entry('race:runs','环校赛',`跑了 ${m.get('race:runs')} 场，拿过 ${m.get('race:wins')||0} 次第一。`)
-    entry('water:plays','水枪大战',`打了 ${m.get('water:plays')} 场，赢 ${m.get('water:wins')||0} 场，最多一场淋透 ${m.get('water:best')||0} 人。`)
+    entry('shootout:plays','射击大作战',`完成 ${m.get('shootout:plays')} 场，单场最高 ${m.get('shootout:best')||0} 次击倒。`)
+    entry('water:plays','经典水战',`打了 ${m.get('water:plays')} 场，赢 ${m.get('water:wins')||0} 场，最多一场淋透 ${m.get('water:best')||0} 人。`)
     entry('capsules','时光胶囊',`挖到 ${m.get('capsules')} / 8 封旧信。写信的人都已经毕业了。`)
     entry('calm:done','安全驾驶','九百米，一个人都没碰着。王叔说，这才像个大学生。')
     entry('card','一张画着篮球的饭卡',m.get('returned')?'阿岑拿回了饭卡，说要请我去如意坊吃饭。':'图书馆的书里夹着阿岑的饭卡。背面有综合馆主球场的预约单。')
@@ -303,7 +304,26 @@ export function interfaceFor(trees,state,api){
     dialog.className='compact';$('#secretCode').focus()
     $('#secretForm').onsubmit=e=>{
       e.preventDefault()
-      if($('#secretCode').value.trim().toLowerCase()!=='panzer'){
+      const code=$('#secretCode').value.trim().toLowerCase()
+      if(code==='unaaaaaaxie'){
+        panel('demolition','ShieldAlert','特殊模式 · 进入警告',`
+          <section id="demolitionWarning">
+            <h3>安全提示与免责声明</h3>
+            <p>本游戏由个人独立制作，与学校无隶属关系。地图取材于现实，爆炸、倒塌和追捕均为虚构的游戏效果，不代表真实事件或校方立场。</p>
+            <p>请勿模仿危险行为、伤害他人或破坏公共设施。分享时请标明游戏画面，不得冒充校园实况或用于威胁、骚扰。</p>
+            <p>仅限单人体验。被保安拦下后本局结束，重新开始或退出会复原地图。</p>
+            <p id="demolitionStatus" role="status"></p>
+          </section>${cmd('cancelDemolition','ChevronLeft','取消')}${cmd('startDemolition','Check','已阅读，进入特殊模式',true)}`,secret)
+        dialog.className='compact'
+        $('#cancelDemolition').onclick=close
+        $('#cancelDemolition').focus()
+        $('#startDemolition').onclick=()=>{
+          const error=api.startDemolition()
+          if(error)$('#demolitionStatus').textContent=error
+        }
+        return
+      }
+      if(code!=='panzer'){
         $('#codeMessage').textContent='代码无效';$('#secretCode').select();return
       }
       close();api.summonTank()

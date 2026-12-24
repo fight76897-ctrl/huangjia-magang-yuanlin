@@ -39,8 +39,9 @@ body.contest-over #danceGame .dance-result{visibility:hidden}
   #contestHud header b{font-size:11.5px}
   #contestHud li{font-size:11.5px;padding:2px 4px;gap:4px}
   #contestHud s{display:none}
+  #contestCount{top:max(42%,332px);font-size:34px}
 }
-@media(max-height:500px){#contestHud{top:72px}#contestHud li{font-size:11.5px;padding:1px 4px}}
+@media(max-height:500px){#contestHud{top:72px}#contestHud li{font-size:11.5px;padding:1px 4px}#contestCount{top:38%;left:60%;font-size:30px}}
 /* A road race keeps its board clear of the mission card on the left. */
 #contestHud.race{left:auto;right:max(12px,env(safe-area-inset-right));top:130px}
 @media(max-width:600px){#contestHud.race{top:150px}}

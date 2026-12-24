@@ -153,7 +153,7 @@ function blockShell(k,b,height,material,lecture){
   const facadeMesh=k.mesh(geo,material,0,0,0)
   facadeMesh.name=`${b.name||'Building'}_${b.id}`
   const source=buildingRecord(b)
-  facadeMesh.userData={...(b.estimated?{modelId:b.id}:{osmId:b.id}),levels:b.levels,source:source.refs.map(key=>archive[key][1]).join(' '),scope:source.uncertainty}
+  facadeMesh.userData={...facadeMesh.userData,...(b.estimated?{modelId:b.id}:{osmId:b.id}),levels:b.levels,source:source.refs.map(key=>archive[key][1]).join(' '),scope:source.uncertainty}
   if(b.site>=0)facadeMesh.userData.finish=buildingPalette(b.site)
   if(lecture)facadeMesh.userData.zone=(source.kind==='lab'?'Qiushi_':'Chunhua_')+b.site
   if(b.site===35)facadeMesh.userData.zone='Zijing_Hall'
@@ -255,13 +255,15 @@ function exteriorDetails(k,b,h,kind){
 }
 
 export function buildBlocks(k,roof,tiles,sites,chunfeng,slate,dormSigns,towerFront){
-  flagCourt(k);towerCourt(k,roof,towerFront);shopFront(k,shopDoor)
+  flagCourt(k);towerCourt(k,roof,towerFront)
+  k.building?.(24);shopFront(k,shopDoor);k.building?.(null)
   pavilions(k,tiles)
   residenceKit(k,chunfeng,roof)(sites)
   residencePorticoes(k,roof)
   const walls=new Map(),caps=new Map(),admin=academicGlazing(false),library=academicGlazing(true)
   slate.name='SlateTile'
   for(const b of footprints){
+    k.building?.(b.site>=0?b.site:null)
     if(chunfengSites.includes(b.site))continue
     if(isTeachingLink(b)){teachingGallery(k,b,polygonShape(b),sites);continue}
     const h=b.site===0?15.6:b.site===1?16.8:b.site===36?28.7:b.site===35?zijing.upper.h+5.18:b.height||b.levels*(b.link?3.78:b.site===7?5.7:b.type==='dormitory'?3.32:3.72)
@@ -333,6 +335,7 @@ export function buildBlocks(k,roof,tiles,sites,chunfeng,slate,dormSigns,towerFro
       if(source.kind!=='dining')k.box(0x9e4830,a,8.84,d,width+1.3,.46,7.29,rot)
     }else k.local(a,d,1,1,1,()=>roof(0,5.25,0,11.46,5.3,1.28,false,true),yaw)
   }
+  k.building?.(null)
 }
 
 function bridgeStone(){
@@ -352,6 +355,7 @@ function bridgeStone(){
 export function buildBridges(k,deyueMaterials){
   const stone=bridgeStone()
   for(const path of bridges)for(let i=1;i<path.points.length;i++){
+    k.building?.('bridge:'+path.id)
     const a=path.points[i-1],b=path.points[i],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz)
     const main=path===hong,short=len<5,curved=path.points.length>2
     const count=main?spans:len>=22?3:1,parts=path===deyue?36:Math.max(2,Math.ceil(len/2.36))
@@ -470,4 +474,5 @@ export function buildBridges(k,deyueMaterials){
       }
     }
   }
+  k.building?.(null)
 }

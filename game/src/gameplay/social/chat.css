@@ -16,6 +16,9 @@
 @media(pointer:coarse){#chatFeed{bottom:auto;top:calc(var(--edge,16px) + 96px);width:min(260px,56vw)}}
 
 .ph-actions {display:flex;gap:8px;margin-top:10px}
+.ph-join .ph-search{margin-bottom:0;flex:1}
+.ph-join button{min-height:40px}
+.ph-body .ph-party{margin:0 0 10px}
 .ph-note {margin:8px 2px;color:#5d746e;font-size:12.5px;text-align:center}
 .ph-last {display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;font-size:13px}
 .ph-count {min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#e8503a;color:#fff;font-size:12px;line-height:22px;text-align:center;flex:none}
