@@ -38,7 +38,9 @@ export function createRoomView({room,session,notice}){
       <button id="mpTabRoom" class="${tab==='room'?'active':''}">房号联机</button>
       <button id="mpTabManual" class="${tab==='manual'?'active':''}">口令直连</button>
     </div>`
-    const nameInput=`<label class="mp-field">我的昵称<input id="mpName" maxlength="16" value="${escapeHtml(room.name)}"></label>`
+    // The same switch as in the display settings.
+    const names=`<label class="mp-switch"><span>头顶显示名字</span><input id="mpNames" type="checkbox" role="switch" ${document.getElementById('nameTags')?.checked===false?'':'checked'}></label>`
+    const nameInput=`<label class="mp-field">我的昵称<input id="mpName" maxlength="16" value="${escapeHtml(room.name)}"></label>${names}`
     let content=''
     if(tab==='room'){
       if(!connected){
@@ -50,6 +52,7 @@ export function createRoomView({room,session,notice}){
         content=`<div class="mp-room-code"><b>${escapeHtml(room.roomCode)}</b><button id="mpCopyCode" class="cmd">复制房号</button></div>
           <div class="mp-status">${escapeHtml(room.status)}</div>
           ${room.role==='host'?`<label class="mp-switch"><span>由房主同步时间与天气</span><input id="mpSyncWorld" type="checkbox" role="switch" ${room.syncWorld?'checked':''}></label>`:''}
+          ${names}
           <ul class="mp-peers">${peersHtml}</ul>
           <div class="mp-row">${cmd('mpParty','Gamepad2','派对游戏：邀请好友一起玩',true)}</div>${chat}
           <div class="mp-row">${cmd('mpLeave','LogOut','离开房间')}</div>`
@@ -93,6 +96,8 @@ export function createRoomView({room,session,notice}){
     safe('#mpLeave',()=>{session.leave();inviteCode='';answerCode='';refresh()})
     const syncEl=q('#mpSyncWorld')
     if(syncEl)syncEl.onchange=()=>{room.setSyncWorld(syncEl.checked)}
+    const namesEl=q('#mpNames'),setting=document.getElementById('nameTags')
+    if(namesEl&&setting)namesEl.onchange=()=>{setting.checked=namesEl.checked;setting.oninput?.()}
     safe('#mpChatSend',()=>{
       const input=q('#mpChatInput'),text=input?.value.trim()
       if(!text)return

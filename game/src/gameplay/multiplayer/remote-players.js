@@ -302,7 +302,7 @@ export function createRemotePlayers({scene,world,effects={}}){
     const driver=a.shown==='seat'&&env.vehicleOf(a.info.pa[0])
     let h=a.shown==='tank'?2.95:a.shown==='car'?2.12:1.98,at=a.root.position
     if(driver){at=driver.root.position;h=(driver.kind==='tank'?2.95:isCar(driver.kind)?2.12:1.98)+.25*(a.info.pa[1]+1)}
-    a.label.visible=true
+    a.label.visible=env.names!==false
     a.label.position.copy(at);a.label.position.y+=h
     if(a.bubble){
       if(t>=a.bubbleUntil){drop(a.bubble);a.bubble=null}

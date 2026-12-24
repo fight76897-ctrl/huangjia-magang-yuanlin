@@ -4,7 +4,7 @@ import './hud.css'
 
 const get=id=>document.getElementById(id)
 const prefsKey='smu:hud:1'
-const defaults={showSpeed:false,shoulder:false,cameraMotion:true,autoQuality:false,showClock:true,hudScale:100,hudOpacity:100}
+const defaults={showSpeed:false,shoulder:false,cameraMotion:true,autoQuality:false,showClock:true,nameTags:true,hudScale:100,hudOpacity:100}
 
 function preferences(state){
   let saved

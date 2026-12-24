@@ -1,8 +1,9 @@
 // Glues WebRTC room networking, remote player avatars, HUD badge, and UI panel
 // together so main.js stays minimal and single-player offline mode is untouched.
+import * as T from 'three'
 import {createElement,Users} from 'lucide'
 import {createRoomManager} from './webrtc-room.js'
-import {createRemotePlayers} from './remote-players.js'
+import {createRemotePlayers,makeTextSprite} from './remote-players.js'
 import {createRoomView} from './room-view.js'
 import {createCarpool} from './carpool.js'
 import './multiplayer.css'
@@ -132,8 +133,30 @@ export function createMultiplayer({scene,world,hero,state,look,ui,bridge,getLift
     view.mount(document.querySelector('#mpRoomView'))
   }
 
+  // Names over heads can be switched off, and stay out of photographs.
+  const named=curState=>curState.nameTags!==false&&!document.body.matches('.photographing,.hud-hidden')
+  let tag=null,tagged=''
+  const above=new T.Vector3()
+  function nameSelf(curState){
+    if(!named(curState)||curState.first||curState.aerial||curState.activity||!hero.root.visible){
+      if(tag)tag.visible=false
+      return
+    }
+    if(tagged!==room.name){
+      if(tag){tag.removeFromParent();tag.material.map.dispose();tag.material.dispose()}
+      tagged=room.name
+      tag=makeTextSprite(tagged,'rgba(12,32,39,0.6)','#ffe39a',24,16,7)
+    }
+    const world=curState.inside?.scene||scene
+    if(tag.parent!==world)world.add(tag)
+    tag.position.copy(hero.root.getWorldPosition(above))
+    tag.position.y+=curState.tank?2.95:curState.mode==='car'?2.12:1.98
+    tag.visible=true
+  }
+
   const env={}
   function environment(curState){
+    env.names=named(curState)
     env.roomKey=roomKeyOf(curState.inside);env.inside=curState.inside;env.eye=hero.root.position
     env.scene=curState.inside?.scene||scene;env.night=curState.night;env.raining=curState.raining
     env.vehicleOf=vehicleOf;env.pillion=pillion
@@ -165,6 +188,7 @@ export function createMultiplayer({scene,world,hero,state,look,ui,bridge,getLift
   }
   // Passengers last: every ride now stands where this frame draws it.
   function after(t,dt,curState){
+    nameSelf(curState)
     if(!room.role)return
     remotes.seatAll(t,dt,environment(curState))
     carpool.sit(t,dt)

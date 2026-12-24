@@ -420,7 +420,7 @@ export function createStage(kit,game,config,net,done){
     const root=a.person.root
     const gone=!a.alive&&S.now-a.outAt>1.6
     root.visible=!gone&&!G.hidden?.(a)
-    a.tag.visible=root.visible&&!G.hideTag?.(a)
+    a.tag.visible=root.visible&&!G.hideTag?.(a)&&kit.state.nameTags!==false
     if(gone)return
     // Lunging leans the whole body forward.
     const lean=(S.now-a.leanAt)/.32
