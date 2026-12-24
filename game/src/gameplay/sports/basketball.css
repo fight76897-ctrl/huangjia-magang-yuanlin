@@ -33,6 +33,15 @@
 #basketballGame .ft-info {flex:1;min-width:0}
 #basketballGame .ft-info>div:first-child {display:flex;justify-content:space-between;align-items:center}
 #basketballGame .ft-info span {color:var(--gold);font:bold 17px Arial,sans-serif}
+#basketballGame .ft-aim {display:flex;align-items:center;gap:7px;margin-top:8px}
+#basketballGame .ft-aim[hidden] {display:none}
+#basketballGame .ft-aim small {color:#bfe6dc;font-size:11px}
+#basketballGame .ft-aim div {flex:1;position:relative;height:8px;border-radius:3px;background:#577274}
+#basketballGame .ft-aim i {position:absolute;top:0;height:100%;left:50%;translate:-50%;background:var(--gold);border-radius:2px;opacity:.75}
+#basketballGame .ft-aim em {
+  position:absolute;top:50%;translate:-50% -50%;width:5px;height:16px;
+  background:#fff;border-radius:3px;box-shadow:0 0 0 2px #112e2e;
+}
 #basketballGame .ft-track {margin:11px 0 5px;position:relative;height:12px;border-radius:3px;background:#577274}
 #basketballGame .ft-track i {
   position:absolute;top:0;height:100%;width:16%;translate:-50%;background:var(--mint);

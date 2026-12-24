@@ -107,6 +107,17 @@ export async function check(capture){
     assert.deepEqual(score,['再来一局',4,1])
     await page.locator('.ft-action').tap()
     assert.equal(await page.locator('#basketballGame strong').textContent(),'0')
+    // Right power, but aimed at the end of the swing: wide of the rim.
+    const wide=await page.evaluate(()=>{
+      advance(1.9/4);game.press()
+      for(let i=0;i<200&&Math.abs(parseFloat(document.querySelector('.ft-track em').style.left)-
+        parseFloat(document.querySelector('.ft-track i').style.left))>1;i++)advance(.01)
+      game.release()
+      const message=document.querySelector('#basketballGame [role=status]')
+      for(let i=0;i<300&&!/未中|命中/.test(message.textContent);i++)advance(.02)
+      return message.textContent
+    })
+    assert.match(wide,/未中 · 方向偏右/)
     await page.locator('.ft-exit').tap()
     assert.equal(await page.evaluate(()=>exits),1)
     assert.ok(await page.evaluate(()=>verify()))

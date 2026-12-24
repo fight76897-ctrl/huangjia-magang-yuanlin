@@ -10,6 +10,8 @@ import './basketball.css'
 
 const {clamp,smoothstep,lerp}=T.MathUtils
 const targets=[.64,.53,.72,.58,.68],release=.5,floor=.024,gravity=9.81
+// The aim swings faster and forgives less with every ball.
+const aimTime=i=>1.9-.15*i,aimSlack=i=>.18-.02*i
 const recordKey='smu.freeThrows.best5'
 
 export {basketball}
@@ -67,10 +69,11 @@ export function flight(scene,ball,chime){
   const board=new T.Box3(new T.Vector3(rim.x+.339,2.95,-.9),new T.Vector3(rim.x+.411,4,.9))
   const p=ball.position,velocity=new T.Vector3(),normal=new T.Vector3(),nearest=new T.Vector3()
   let contact,settled,elapsed
-  // `side` turns part of a miss to the left or the right of the rim.
-  function launch(error,{time=1.12,side=.33}={}){
+  // `side` turns part of a miss to the left or the right of the rim, and
+  // `drift` is how far off line the shot was aimed.
+  function launch(error,{time=1.12,side=.33,drift=0}={}){
     const miss=error*(.38+3.7*Math.abs(error))
-    velocity.copy(rim).sub(p);velocity.x+=miss;velocity.z+=miss*side
+    velocity.copy(rim).sub(p);velocity.x+=miss;velocity.z+=miss*side+drift
     velocity.divideScalar(time);velocity.y+=gravity*time/2
     contact=settled=false;elapsed=0
     chime(175,.09,.05,85)
@@ -124,6 +127,7 @@ function controls(){
     <button type="button" class="ft-exit" title="退出挑战" aria-label="退出挑战"></button>
     <div class="ft-bar">
       <div class="ft-info"><div><b role="status"></b><span></span></div>
+        <div class="ft-aim" aria-label="方向"><small>左</small><div><i></i><em></em></div><small>右</small></div>
         <div class="ft-track"><i></i><em></em></div>
       </div>
       <button type="button" class="ft-action">按住投篮</button>
@@ -134,14 +138,15 @@ function controls(){
   const marks=targets.map(()=>find('.ft-shots').appendChild(document.createElement('i')))
   document.body.append(panel)
   return {panel,exit,action,best,marks,score:find('strong'),message:find('[role=status]'),
-    value:find('.ft-info span'),track:find('.ft-track'),zone:find('.ft-track i'),needle:find('.ft-track em')}
+    value:find('.ft-info span'),track:find('.ft-track'),zone:find('.ft-track i'),needle:find('.ft-track em'),
+    aim:find('.ft-aim'),aimZone:find('.ft-aim i'),arrow:find('.ft-aim em')}
 }
 
-export function basketballSession({state,hero,camera,finish,chime=()=>{},kind}){
+export function basketballSession({state,hero,camera,finish,chime=()=>{},kind,versus}){
   const {scene}=state.inside,{root}=hero,ball=basketball(),pose=shootingPose(hero),shot=flight(scene,ball,chime)
   const visible=root.visible,yaw=root.rotation.y,fov=camera.fov,position=camera.position.clone(),rotation=camera.rotation.clone()
   const ui=controls(),talk=speech(ui.panel),pick=lines(),head=root.getObjectByName('Head')
-  let mode,age,power,index,score,error,resultAt,made,lastTime=0,best=0
+  let mode,age,power,index,score,error,resultAt,made,lastTime=0,best=0,swayed=0,aim=0,drift=0,points=0
   try{best=clamp(parseInt(localStorage.getItem(recordKey),10)||0,0,targets.length)}catch{}
   scene.add(ball);root.visible=true;root.position.set(7.9,floor,0);root.rotation.y=-Math.PI/2
 
@@ -153,27 +158,32 @@ export function basketballSession({state,hero,camera,finish,chime=()=>{},kind}){
     const angle=low?69:52+narrow*9
     if(camera.fov!==angle){camera.fov=angle;camera.updateProjectionMatrix()}
   }
-  // Power fills while the button is held, a little faster with every ball.
+  // The aim swings until the button goes down; power fills while it is held,
+  // a little faster with every ball.
   function meter(){
     power=Math.min(1,mode==='charge'?age*(.7+index*.07):0)
     ui.needle.style.left=power*100+'%';ui.value.textContent=Math.round(power*100)+'%'
+    if(mode==='ready')aim=Math.sin(swayed*Math.PI*2/aimTime(index))
+    ui.arrow.style.left=50+aim*50+'%'
   }
   function ready(){
     mode='ready';age=0;resultAt=Infinity;made=false
-    ui.action.disabled=false;ui.action.textContent='按住投篮';ui.track.hidden=false
-    ui.message.textContent=`第 ${index+1} 球 · 按住蓄力`
-    ui.zone.style.left=targets[index]*100+'%'
+    ui.action.disabled=false;ui.action.textContent='按住投篮';ui.track.hidden=ui.aim.hidden=false
+    ui.message.textContent=`第 ${index+1} 球 · 瞄正了按住`
+    ui.zone.style.left=targets[index]*100+'%';ui.aimZone.style.width=aimSlack(index)*100+'%'
+    swayed=0
     ui.marks[index].className='current';ui.marks[index].ariaLabel='本球'
     ball.rotation.set(.23,.47,.31);ball.visible=true
     meter();pose(lastTime,0,ball.position);frame()
   }
   function restart(){
-    index=score=0;ui.score.textContent='0';ui.best.textContent=`最佳 ${best}/5`
+    index=score=points=0;ui.score.textContent='0';ui.best.textContent=`最佳 ${best}/5`
     for(const mark of ui.marks){mark.className='';mark.ariaLabel='待投';mark.replaceChildren()}
     ready()
   }
   function press(){
-    if(mode==='complete')return restart()
+    if(versus&&!versus.go())return
+    if(mode==='complete')return versus?finish():restart()
     if(mode!=='ready')return
     mode='charge';age=0
     ui.action.textContent='松手出手';ui.message.textContent=`第 ${index+1} 球 · 到绿区松手`
@@ -182,6 +192,7 @@ export function basketballSession({state,hero,camera,finish,chime=()=>{},kind}){
     if(mode!=='charge')return
     // The shot goes up from the crouch already taken while charging.
     mode='shooting';error=power-targets[index];age=Math.min(.19,age*.45)
+    const off=Math.max(0,Math.abs(aim)-aimSlack(index));drift=Math.sign(aim)*off*.55
     ui.action.disabled=true;ui.action.textContent='出手';ui.message.textContent=`第 ${index+1} 球 · 已出手`
   }
   function result(label){
@@ -192,8 +203,11 @@ export function basketballSession({state,hero,camera,finish,chime=()=>{},kind}){
       ui.score.textContent=++score;chime(659,.32,.09,988)
     }else chime(230,.24,.05,110)
     talk.say(pick(made?throwCheers.in:throwCheers.out),1.4)
-    ui.message.textContent=made?label:`未中 · 力度${error>0?'偏大':'偏小'}`
+    const tips=[Math.abs(error)>.08&&`力度${error>0?'偏大':'偏小'}`,drift&&`方向偏${drift>0?'右':'左'}`].filter(Boolean)
+    ui.message.textContent=made?label:`未中 · ${tips.join('，')||'差一点'}`
+    points+=(made?100:0)+Math.max(0,Math.round(50-Math.abs(error)*200-Math.abs(aim)*50))
     ui.action.textContent=made?'+1':'未中'
+    versus?.report({score:points,text:`${score} 中`,done:false})
   }
   function next(){
     shot.swish(0)
@@ -207,16 +221,18 @@ export function basketballSession({state,hero,camera,finish,chime=()=>{},kind}){
     ui.message.textContent=`${record?'新纪录':'本局'} · 5 投 ${score} 中`
     state.memory?.set(kind==='cup'?'cup':'basket',score)
     if(kind==='cup')ui.message.textContent=`${state.memory.school||'南医'} ${score} : 2 ${score>2?'胜出':score===2?'平局':'惜败'}`
-    ui.value.textContent=`${score*20}%`;ui.action.disabled=false
-    ui.action.replaceChildren(icon(RotateCcw),'再来一局')
+    ui.value.textContent=`${score*20}%`;ui.action.disabled=false;ui.aim.hidden=true
+    ui.action.replaceChildren(icon(RotateCcw),versus?'返回':'再来一局')
+    versus?.report({score:points,text:`${score} 中`,done:true})
   }
   function update(t,dt){
     if(mode==='disposed')return
     lastTime=t
     const previous=age;age+=dt
+    if(mode==='ready')swayed+=dt
     if(mode==='ready'||mode==='charge')meter()
     if(mode==='shooting'&&previous<release&&age>=release){
-      pose(t,release,ball.position);shot.launch(error)
+      pose(t,release,ball.position);shot.launch(error,{drift})
     }
     if(mode==='shooting'&&age>release){
       // Substep the ball independently of the render rate to catch thin rim contacts.
