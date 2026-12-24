@@ -1,4 +1,5 @@
 // Things from the phone shop that change how the campus plays.
+import {carModels} from '../../vehicles/car/car-models.js'
 export const wraps=[['原厂薄荷',null],['樱花粉',0xf2a0b8],['落日橙',0xf07a35],['电光蓝',0x2f7df0],['磨砂黑',0x2a2d35],['香槟金',0xd8b36a]]
 export const groups=[['road','上路'],['campus','跟着你的'],['fun','好玩的'],['dorm','宿舍布置']]
 export const props=[
@@ -29,7 +30,7 @@ export const propById=Object.fromEntries(props.map(p=>[p.id,p]))
 
 const key='smu:gear:1',whole=n=>Number.isSafeInteger(n)&&n>0?Math.min(n,99):0
 export function gearStore(storage){
-  const data={owned:{},off:{},count:{},wrap:{scooter:0,car:0},wraps:{}}
+  const data={owned:{},off:{},count:{},wrap:{scooter:0,car:0},wraps:{},bodies:{},body:'mini'}
   try{
     storage??=localStorage
     const saved=JSON.parse(storage.getItem(key))
@@ -39,6 +40,8 @@ export function gearStore(storage){
     }
     for(const mode in data.wrap)if(wraps[saved?.wrap?.[mode]])data.wrap[mode]=saved.wrap[mode]
     for(const i in wraps)data.wraps[i]=saved?.wraps?.[i]===true
+    for(const m of carModels)data.bodies[m.id]=saved?.bodies?.[m.id]===true
+    if(data.bodies[saved?.body])data.body=saved.body
   }catch{}
   const save=()=>{try{storage?.setItem(key,JSON.stringify(data))}catch{}}
   return {data,
@@ -52,6 +55,8 @@ export function gearStore(storage){
     take(id){if(!data.count[id])return false;data.count[id]--;save();return true},
     toggle(id){data.off[id]=!data.off[id];save()},
     ownWrap(i){data.wraps[i]=true;save()},
+    ownBody(id){data.bodies[id]=true;save()},
+    useBody(id){data.body=id;save()},
     paint(mode,i){data.wrap[mode]=i;save()}}
 }
 export const wrapPrice=120

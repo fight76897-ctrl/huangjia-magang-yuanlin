@@ -87,7 +87,7 @@ function waitIce(pc,maxMs=1800){
 
 const hasCandidates=sdp=>/(?:^|\n)a=candidate:/i.test(String(sdp||''))
 
-export function createRoomManager({iceServers=DEFAULT_ICE,signalFactory=openMqttSignal,onStatus,onPeers,onState,onChat,onWorld}={}){
+export function createRoomManager({iceServers=DEFAULT_ICE,signalFactory=openMqttSignal,onStatus,onPeers,onState,onChat,onWorld,onEvent}={}){
   const selfId=Math.random().toString(36).slice(2,10)
   let role='',roomCode='',selfName='马岗同学',syncWorld=true,statusText='未联机',signalKind='',joinSid=''
   let mqtt=null,localBus=null,heartbeat=null,manualPc=null
@@ -96,6 +96,19 @@ export function createRoomManager({iceServers=DEFAULT_ICE,signalFactory=openMqtt
   const peers=new Map()
   // For guest: remote players relayed by host (id -> {name, host})
   const roster=new Map()
+  // One-off events are numbered. A relayed message can arrive twice, once over
+  // BroadcastChannel and once over MQTT, and must only act once.
+  let seq=0
+  const seen=new Map()
+  function fresh(from,n){
+    if(!Number.isInteger(n))return true
+    let done=seen.get(from)
+    if(!done)seen.set(from,done=new Set())
+    if(done.has(n))return false
+    done.add(n)
+    if(done.size>600)done.delete(done.values().next().value)
+    return true
+  }
 
   const setStatus=(text,kind=signalKind)=>{statusText=text;signalKind=kind;onStatus?.(text,kind)}
   const isConnected=p=>p.dc?.readyState==='open'||p.relay
@@ -234,6 +247,23 @@ export function createRoomManager({iceServers=DEFAULT_ICE,signalFactory=openMqtt
       updateConnectedStatus()
       return
     }
+    if(msg.t==='x'){
+      // The host trusts the channel, not the payload, for who sent it.
+      const from=role==='host'?fromId:String(msg.from||'')
+      if(!from||from===selfId||typeof msg.k!=='string'||!fresh(from,msg.n))return
+      const to=msg.to?String(msg.to):''
+      const payload={t:'x',n:msg.n,from,k:msg.k.slice(0,32),d:msg.d,...(to?{to}:{})}
+      if(role==='host'){
+        if(to&&to!==selfId){
+          const target=peers.get(to)
+          if(target&&isConnected(target))sendToPeer(to,target,payload)
+          return
+        }
+        if(!to)broadcast(payload,fromId)
+      }else if(to&&to!==selfId)return
+      onEvent?.({from,kind:payload.k,data:payload.d,direct:!!to})
+      return
+    }
     if(msg.t==='s'){
       const id=role==='host'?fromId:msg.id
       if(!id||id===selfId)return
@@ -245,9 +275,9 @@ export function createRoomManager({iceServers=DEFAULT_ICE,signalFactory=openMqtt
     if(msg.t==='c'){
       const id=role==='host'?fromId:msg.id
       const text=String(msg.text||'').trim().slice(0,80)
-      if(!text)return
+      if(!text||!fresh(id+':chat',msg.n))return
       const name=role==='host'?(peer?.name||'同学'):String(msg.name||roster.get(id)?.name||'同学').slice(0,16)
-      const payload={t:'c',id,name,text}
+      const payload={t:'c',id,name,text,n:msg.n}
       if(role==='host')broadcast(payload,fromId)
       onChat?.(payload)
       return
@@ -420,14 +450,20 @@ export function createRoomManager({iceServers=DEFAULT_ICE,signalFactory=openMqtt
         }
       })
     }
+    keepAlive()
+  }
+
+  function keepAlive(){
+    if(heartbeat)return
     heartbeat=setInterval(()=>{
       const now=Date.now()
-      if(now-lastHb>=6000){
+      // Direct channels need it too: a paused or hidden game sends no movement.
+      if(now-lastHb>=3500){
         lastHb=now
-        for(const [id,p] of peers)if(p.relay&&p.dc?.readyState!=='open')sendToPeer(id,p,{t:'hb'})
+        for(const [id,p] of peers)if(isConnected(p))sendToPeer(id,p,{t:'hb'})
       }
       for(const [id,p] of peers){
-        if(isConnected(p)&&now-p.lastSeen>22000)dropPeer(id)
+        if(isConnected(p)&&now-p.lastSeen>30000)dropPeer(id)
       }
     },4000)
   }
@@ -446,7 +482,7 @@ export function createRoomManager({iceServers=DEFAULT_ICE,signalFactory=openMqtt
       try{p.pc?.close()}catch{}
       onState?.({t:'bye',id})
     }
-    peers.clear();roster.clear()
+    peers.clear();roster.clear();seen.clear()
     role='';roomCode='';joinSid='';mqttReady=false
     emitPeers()
     if(resetText)setStatus('未联机','')
@@ -479,6 +515,7 @@ export function createRoomManager({iceServers=DEFAULT_ICE,signalFactory=openMqtt
   // Zero-third-party manual SDP handshake (copy/paste Invite & Answer codes).
   async function createManualInvite(name){
     if(!role)leave(false)
+    keepAlive()
     selfName=String(name||'马岗同学').trim().slice(0,16)||'马岗同学'
     if(role!=='host'){role='host';roomCode='P2P'}
     if(peers.size>=MAX_PLAYERS-1)throw new Error('房间已满（最多 8 人）')
@@ -508,6 +545,7 @@ export function createRoomManager({iceServers=DEFAULT_ICE,signalFactory=openMqtt
     if(data.t!=='o'||!data.sdp)throw new Error('这不是有效的邀请口令')
     selfName=String(name||'马岗同学').trim().slice(0,16)||'马岗同学'
     role='guest';roomCode='P2P'
+    keepAlive()
     const hostId=String(data.id||'host')
     const pc=new RTCPeerConnection({iceServers})
     peers.set(hostId,{pc,dc:null,name:'房主',sid:'',pendingIce:[],relay:false,fallbackTimer:null,lastSeen:Date.now()})
@@ -557,9 +595,21 @@ export function createRoomManager({iceServers=DEFAULT_ICE,signalFactory=openMqtt
   function sendChat(text){
     const clean=String(text||'').trim().slice(0,80)
     if(!clean||!role)return
-    const msg={t:'c',id:selfId,name:selfName,text:clean}
+    const msg={t:'c',id:selfId,name:selfName,text:clean,n:++seq}
     broadcast(msg)
     onChat?.(msg)
+  }
+
+  // Invitations, seats, cards and the like. Leave "to" empty to tell the room.
+  function sendEvent(kind,data,to=''){
+    if(!role)return false
+    const msg={t:'x',n:++seq,from:selfId,k:String(kind),d:data,...(to?{to}:{})}
+    if(role==='host'&&to){
+      const target=peers.get(to)
+      if(!target||!isConnected(target))return false
+      sendToPeer(to,target,msg)
+    }else broadcast(msg)
+    return true
   }
 
   function sendWorld(worldState){
@@ -569,7 +619,7 @@ export function createRoomManager({iceServers=DEFAULT_ICE,signalFactory=openMqtt
 
   return {
     createRoom,joinRoom,createManualInvite,acceptManualInvite,acceptManualAnswer,
-    sendState,sendChat,sendWorld,leave,
+    sendState,sendChat,sendEvent,sendWorld,leave,
     setName(name){
       selfName=String(name||'马岗同学').trim().slice(0,16)||'马岗同学'
       if(role==='host')pushRoster()

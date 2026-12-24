@@ -78,6 +78,7 @@ import {campusRules,secretSequence} from '../gameplay/interaction/campus-rules.j
 import {kitchenGarden} from '../gameplay/interaction/kitchen-garden.js'
 import {missions} from '../gameplay/missions/missions.js'
 import {createMultiplayer} from '../gameplay/multiplayer/multiplayer.js'
+import {rideKind,isCar} from '../gameplay/multiplayer/seats.js'
 
 const canvas=document.querySelector('#scene'),load=document.querySelector('#load')
 const small=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>1
@@ -260,6 +261,7 @@ async function boot(){
     if(mode!=='walk'&&rules.banned){ui.notice(`禁驾还剩 ${rules.banned} 秒`);return false}
     if(mode!=='walk'&&(state.inside||state.boat||state.swim||dive||state.lookout||state.deck||state.fall||session||lift>0))return false
     if(mode===state.mode)return true
+    if(state.ride&&!forced){ui.notice('先下车。');return false}
     if(!id&&!summon&&mode==='car'&&state.mode==='walk'&&!fitsCar(pos.x,pos.z,state.yaw))return false
     if(forced&&mode==='walk')garage.drop(pos,heading)
     else if(!garage.change(state.mode,mode,pos,summon?state.yaw:heading,t,id,summon,rider))return false
@@ -479,6 +481,7 @@ async function boot(){
     if(h?.stairs?.includes(to))enter(h.site,'楼梯间',h.floor,h.exit,false,to)
   }
   function enter(site,room='',floor=1,exit=state.inside?.site===site?state.inside.exit:null,byWindow=false,stairTo=null){
+    mp?.carpool.getOff(true)
     if(room===danceRoom&&(site.id!==3||floor!==1))room=''
     if(state.curfew&&closedLibrary(site,state.hour)){ui.closed();return false}
     if(site.type==='dorm'&&state.inside?.site!==site&&state.hour<6&&!byWindow){
@@ -561,6 +564,7 @@ async function boot(){
     invulnerableUntil=t+.7;interpolate=false;fromStep.copy(pos)
   }
   function travel(p){
+    mp?.carpool.getOff(true)
     outdoors()
     clear()
     // Travel starts at the foot of the stairs. An indoor exit returns to its landing.
@@ -664,7 +668,62 @@ async function boot(){
       if(!seat)return
       pos.set(seat.exitX??seat.x,0,seat.exitZ??seat.z+(room==='单人学习舱'?1.62:.83));sit(seat)
     }})
-  mp=createMultiplayer({scene,hero,state,look,ui,getLift:()=>lift})
+  // What multiplayer needs to know about the local player's ride.
+  const drive={steer:0,braking:false,reverse:false},exitSpot=new T.Vector3()
+  const bridge={
+    snapshot(){
+      const out={},v=garage.active
+      if(state.mode!=='walk'){
+        out.s=+drive.steer.toFixed(2)
+        if(drive.braking)out.br=true
+        if(drive.reverse)out.rv=true
+        if(state.headlights!=null)out.lt=state.headlights
+        if(v)out.ve=[v.color,v.style||'',v.model??null,v.glass?1:0,v.width,v.height,v.length,v.radius??0]
+      }else{
+        if(state.pose)out.po=state.pose
+        if(state.support?.height!=null)out.sp=state.support.height
+      }
+      if(state.tank&&garage.tank){
+        const tank=garage.tank.root
+        out.tk=[+(-tank.getObjectByName('Turret').rotation.y).toFixed(3),+tank.getObjectByName('TankCannon').rotation.x.toFixed(3)]
+      }
+      return out
+    },
+    // The vehicle this player is driving, as passengers see it.
+    ownVehicle(){
+      if(state.tank&&garage.tank){
+        const root=garage.tank.root
+        return {root,kind:'tank',aim:-root.getObjectByName('Turret').rotation.y}
+      }
+      const v=garage.active
+      if(state.mode==='car')return {root:hero.root,kind:rideKind('car',false,v?.model),
+        sx:(v?.width??1.66)/1.66,sy:Math.max(.973,(v?.height??1.63)/1.63),sz:(v?.length??3.36)/3.36}
+      if(state.mode==='scooter')return {root:hero.root,kind:'scooter'}
+      return null
+    },
+    canBoard(){
+      if(state.mode==='walk'&&!state.inside&&!state.seat&&!state.rest&&!state.fall&&!state.boat&&!state.swim&&!state.lookout&&!state.deck&&!session&&!dive&&!detention&&!lift)return true
+      ui.notice('步行、站在室外时才能上车。')
+      return false
+    },
+    board(){clear();getUp();state.pose=state.near=state.arrival=null;state.first=false;state.run=false;pitch=.18},
+    // Step off onto the first clear ground beside the ride.
+    unboard(vehicle,seat=0){
+      clear();lift=vertical=0
+      if(vehicle){
+        // Each seat steps out on its own side, so that nobody lands on anybody.
+        const {root,kind}=vehicle,away=kind==='tank'?2.3:isCar(kind)?1.55:1.05,side=seat===1?-1:1,back=[.2,1.2,1.2][seat]??.2
+        for(const [x,z] of [[side*away,back],[-side*away,back],[side*away,back+1.1],[-side*away,back+1.1],[0,away+1.6+seat],[0,-away-1.6-seat]]){
+          exitSpot.set(x,0,z).applyAxisAngle(T.Object3D.DEFAULT_UP,root.rotation.y).add(root.position)
+          const floor=ground(exitSpot.x,exitSpot.z)
+          capsule.start.set(exitSpot.x,floor+.346,exitSpot.z);capsule.end.set(exitSpot.x,floor+1.42,exitSpot.z)
+          if(canStep(root.position.x,root.position.z,exitSpot.x,exitSpot.z)&&!world.capsuleIntersect(capsule)){pos.set(exitSpot.x,floor,exitSpot.z);break}
+        }
+      }
+      pos.y=floorAt(pos.x,pos.z);eyeFloor=pos.y;hero.root.rotation.y=-heading;invulnerableUntil=t+1;lastHud=-1
+    }
+  }
+  mp=createMultiplayer({scene,world,hero,state,look,ui,bridge,getLift:()=>lift})
   // Moves the player and whatever he rides, without the reset of a map journey.
   function place(x,z,yaw){
     clear();pos.set(x,ground(x,z),z);state.yaw=heading=yaw;pitch=Math.min(pitch,.2)
@@ -739,6 +798,7 @@ async function boot(){
       if(e.code==='KeyO'&&state.mode==='car'&&!state.tank&&state.speed<.12){state.driverDoor=!state.driverDoor;return}
     }
     if(state.rest&&!state.paused&&['Escape','Space','KeyA','KeyW','KeyD','KeyS'].includes(e.code)){e.preventDefault();getUp();return}
+    if(state.ride&&['KeyF','KeyQ','Space'].includes(e.code)){e.preventDefault();return}
     if(!state.paused&&!e.repeat&&e.code==='KeyF'){lens.open('flight');return}
     if(!state.paused&&!e.repeat&&e.code==='KeyQ'){pose();return}
     if(!state.paused&&e.code==='Space'&&(state.boat||state.mode!=='walk')){e.preventDefault();keys.add(e.code);return}
@@ -828,6 +888,13 @@ async function boot(){
       state.fall=null;lastHud=-1
     }
     if(state.seat){desk.tick();hero.animate(t,0,0,false,0,false,false,true);return 0}
+    if(state.ride){
+      const key=k=>+keys.has(k)
+      state.yaw+=(key('ArrowRight')-key('ArrowLeft'))*dt*2.19
+      pitch=clamp(pitch+(key('ArrowDown')-key('ArrowUp'))*dt*1.24,-.36,.94)
+      heading=-hero.root.rotation.y
+      return 0
+    }
     const key=k=>+keys.has(k),lowest=quests.current?.fps?-.8:-.36
     state.yaw+=(key('ArrowRight')-key('ArrowLeft'))*dt*2.19
     pitch=clamp(pitch+(key('ArrowDown')-key('ArrowUp'))*dt*1.24,lowest,.94)
@@ -855,6 +922,7 @@ async function boot(){
       pos.x=x;pos.z=z;canTurn=true;break
     }
     if(canTurn)heading+=rotation
+    drive.steer=steering;drive.braking=!!braking;drive.reverse=signed<-.05
     if(motor){
       if(canTurn)state.yaw+=rotation
       else vel.set(Math.sin(heading)*signed,0,-Math.cos(heading)*signed)
@@ -953,7 +1021,7 @@ async function boot(){
   // Resolve collisions on the authoritative position. Render only the last pair of samples.
   function advance(dt){
     wallImpact=0
-    if(state.fall||state.rest||state.seat||state.lookout){residue=0;interpolate=drawWalk=false;return walk(dt)}
+    if(state.fall||state.rest||state.seat||state.lookout||state.ride){residue=0;interpolate=drawWalk=false;return walk(dt)}
     residue=Math.min(residue+dt,physicsStep*10)
     const count=Math.floor(residue/physicsStep)
     for(let i=0;i<count;i++){
@@ -985,6 +1053,12 @@ async function boot(){
       else camera.position.set(-.344,1.27,.077).applyQuaternion(hero.root.quaternion).add(pos)
       camera.rotation.set(state.tank?.21-pitch:-pitch,-state.yaw,0,'YXZ');return
     }
+    if(state.ride&&state.first){
+      hero.root.visible=false
+      if(camera.fov!==68){camera.fov=68;camera.updateProjectionMatrix()}
+      camera.position.copy(pos);camera.position.y+=state.ride.stand?1.52:1.2
+      camera.rotation.set(-pitch,-state.yaw,0,'YXZ');return
+    }
     const floor=pos.y-lift
     eyeFloor=Math.abs(floor-eyeFloor)>.55?floor:T.MathUtils.damp(eyeFloor,floor,13,dt)
     if(state.seat){
@@ -1003,7 +1077,7 @@ async function boot(){
     cameraBoost=T.MathUtils.damp(cameraBoost,state.cameraMotion?T.MathUtils.smoothstep(state.speed||0,2.4,driving?16:8):0,4,dt)
     const shoulder=state.shoulder&&!side&&!state.first&&state.mode==='walk'&&!state.swim&&!state.boat
     shoulderOffset=T.MathUtils.damp(shoulderOffset,shoulder?.46:0,8,dt)
-    vehicleOffset=T.MathUtils.damp(vehicleOffset,driving?2:state.bike?.8:0,7,dt)
+    vehicleOffset=T.MathUtils.damp(vehicleOffset,driving||state.ride?2:state.bike?.8:0,7,dt)
     let distance=side?clamp(camDist*.65,2.7,6)*Math.max(1,1.06/camera.aspect):camDist*(shoulder?.69:1)+vehicleOffset+cameraBoost*(driving?1.35:.33)
     const fov=state.lookout?clamp(camDist*13,30,78):side?38:(camera.aspect<.83?68:state.first||state.inside?64:54)+cameraBoost*(driving?9:4)
     // Fit the outer beds on narrow screens without moving the player out of reach.
@@ -1084,6 +1158,7 @@ async function boot(){
     state.canSail=!state.inside&&!state.boat&&!state.swim&&!state.deck&&!state.lookout&&(Math.hypot(pos.x-dock.x,pos.z-dock.z)<4.6||onLakeSteps(pos.x,pos.z)?.sign===1)
     if(dive){state.canSail=false;return}
     if(state.seat||state.fall)return
+    if(state.ride){state.near={label:'下车',act:()=>mp.carpool.getOff()};return}
     if(state.eating){state.near={label:'结束用餐',act:clearMeal};return}
     if(state.rest){
       const meal=state.meal&&state.rest.point.kind==='seat'
@@ -1224,7 +1299,10 @@ async function boot(){
       if(state.mode==='walk'){
         const v=garage.nearest(pos)
         if(v)state.near={label:v.label,act:()=>changeMode(v.mode,v.id)}
-        if(!rules.banned&&!state.air&&!garage.busy(t)){
+        // A friend's ride wins over taking a classmate's.
+        const friend=mp.carpool.nearby(pos),ride=friend&&(!v||friend.distance<Math.hypot(pos.x-v.x,pos.z-v.z))
+        if(ride)state.near={label:friend.label,act:()=>mp.carpool.ask(friend.id)}
+        if(!ride&&!rules.banned&&!state.air&&!garage.busy(t)){
           let distance=v?Math.hypot(pos.x-v.x,pos.z-v.z):nearest
           for(const p of world.impactObstacles){
             if(!p.riding||!p.root.visible||!p.canTake)continue
@@ -1336,7 +1414,7 @@ async function boot(){
     if(!state.inside&&Math.abs(pos.z-flagBase.z)<220&&Math.abs(pos.x)<220)setWind(nationalFlag,t,state.weather)
     if(!state.inside){
       if(state.arrival&&Math.hypot(pos.x-state.arrival.x,pos.z-state.arrival.z)>10)state.arrival=null
-      const contact=!dive&&!state.wheelOpen&&!lens.active&&!state.deck&&!state.boat&&!state.swim&&!state.lookout&&!state.fall&&t>=invulnerableUntil&&lift<.48
+      const contact=!dive&&!state.wheelOpen&&!lens.active&&!state.deck&&!state.boat&&!state.swim&&!state.lookout&&!state.fall&&!state.ride&&t>=invulnerableUntil&&lift<.48
       if(contact&&socialLife.group.visible&&!state.quiet&&state.crowdDensity!==0){
         const remark=socialLife.bump(t,previousPos,pos,dt,state.mode)
         if(remark)ui.notice(remark)
@@ -1401,6 +1479,7 @@ async function boot(){
     if(lens.active){ui.audio.step(t,0);lens.render(dt);return}
     const blend=interpolate&&!state.fall&&fromStep.distanceToSquared(pos)<.09
     if(blend){simulation.copy(pos);pos.lerpVectors(fromStep,simulation,residue/physicsStep)}
+    mp.after(t,dt,state)
     follow(dt);quests.hand.frame()
     state.saluteReady=garage.tank?.ready(t)
     if(t-lastHud>.047){

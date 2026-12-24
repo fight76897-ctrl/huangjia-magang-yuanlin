@@ -7,6 +7,8 @@
 .mp-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
 .mp-row .cmd{flex:1;min-width:110px}
 #mpChatSend{flex:0 0 auto;min-width:74px;padding:0 18px}
+.mp-row .mp-say{flex:1;min-width:0;padding:8px 10px;border:1px solid #aec2bc;border-radius:7px;font:inherit;font-size:14px;color:#173934;background:#fff;user-select:text}
+.mp-row #mpChatSend.cmd{flex:0 0 auto;min-width:74px}
 .mp-room-code{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:10px;background:#eaf3f0;border:1px dashed #6a9d92;margin:10px 0}
 .mp-room-code b{font:700 26px/1 ui-monospace,Consolas,monospace;letter-spacing:4px;color:#0e5c4d;user-select:text}
 .mp-status{margin:8px 0;padding:8px 10px;border-radius:7px;background:#f2f6f4;color:#2c524b;font-size:13px;line-height:1.45}

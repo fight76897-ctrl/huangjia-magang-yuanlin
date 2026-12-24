@@ -61,6 +61,7 @@
   "src/actors/animation/stride-data.js": [
     "src/vehicles/bicycle/cycling.js"
   ],
+  "src/actors/animation/upper-body.js": [],
   "src/actors/assets/actor-data.js": [],
   "src/actors/avatar/avatar-mesh.js": [],
   "src/actors/avatar/avatar-portrait.js": [
@@ -319,6 +320,7 @@
     "src/gameplay/interaction/pet-session.js",
     "src/gameplay/missions/missions.js",
     "src/gameplay/multiplayer/multiplayer.js",
+    "src/gameplay/multiplayer/seats.js",
     "src/gameplay/photography/photography.js",
     "src/gameplay/photography/poses.css",
     "src/gameplay/photography/poses.js",
@@ -445,6 +447,7 @@
     "src/gameplay/missions/water-fight.js",
     "src/presentation/phone/phone-apps.js",
     "src/presentation/phone/phone.js",
+    "src/vehicles/car/car-models.js",
     "src/world/map/routes.js"
   ],
   "src/gameplay/missions/orders.js": [],
@@ -462,13 +465,16 @@
     "src/actors/avatar/avatar-mesh.js",
     "src/actors/rig/arm-reach.js"
   ],
-  "src/gameplay/missions/props.js": [],
+  "src/gameplay/missions/props.js": [
+    "src/vehicles/car/car-models.js"
+  ],
   "src/gameplay/missions/race.js": [
     "src/gameplay/missions/tracks.json",
     "src/narrative/characters/named-profiles.js",
     "src/narrative/events/taunts.js",
     "src/physics/movement/motion.js",
     "src/vehicles/car/car-driver.js",
+    "src/vehicles/car/car-models.js",
     "src/vehicles/traffic/traffic.js",
     "src/world/map/layout.js"
   ],
@@ -486,18 +492,43 @@
     "src/world/map/layout.js"
   ],
   "src/gameplay/missions/water-rules.js": [],
+  "src/gameplay/multiplayer/carpool.js": [
+    "src/gameplay/multiplayer/seat-poses.js",
+    "src/gameplay/multiplayer/seats.js"
+  ],
   "src/gameplay/multiplayer/mqtt-ws.js": [],
   "src/gameplay/multiplayer/multiplayer.css": [],
   "src/gameplay/multiplayer/multiplayer.js": [
+    "src/gameplay/multiplayer/carpool.js",
     "src/gameplay/multiplayer/multiplayer.css",
     "src/gameplay/multiplayer/remote-players.js",
+    "src/gameplay/multiplayer/room-view.js",
     "src/gameplay/multiplayer/webrtc-room.js"
   ],
   "src/gameplay/multiplayer/remote-players.js": [
     "src/actors/animation/avatar-gait.js",
-    "src/actors/animation/npc-motion.js",
-    "src/actors/wardrobe/character-look.js",
+    "src/actors/animation/upper-body.js",
+    "src/actors/avatar/avatar-mesh.js",
+    "src/actors/player/people.js",
+    "src/actors/wardrobe/character-editor.js",
+    "src/gameplay/missions/water-fight.js",
+    "src/gameplay/multiplayer/seat-poses.js",
+    "src/gameplay/multiplayer/seats.js",
+    "src/physics/impact/knockdown.js",
+    "src/vehicles/bicycle/cycling.js",
+    "src/vehicles/car/campus-tank.js",
+    "src/vehicles/car/player-car.js",
+    "src/vehicles/scooter/board-scooter.js",
+    "src/vehicles/traffic/fleet-models.js",
     "src/world/map/layout.js"
+  ],
+  "src/gameplay/multiplayer/room-view.js": [],
+  "src/gameplay/multiplayer/seat-poses.js": [
+    "src/actors/avatar/avatar-student.js",
+    "src/vehicles/bicycle/cycling.js"
+  ],
+  "src/gameplay/multiplayer/seats.js": [
+    "src/vehicles/car/car-models.js"
   ],
   "src/gameplay/multiplayer/webrtc-room.js": [
     "src/gameplay/multiplayer/mqtt-ws.js"
@@ -752,7 +783,8 @@
     "src/gameplay/missions/props.js",
     "src/gameplay/missions/race.js",
     "src/presentation/phone/manual.js",
-    "src/presentation/phone/phone.js"
+    "src/presentation/phone/phone.js",
+    "src/vehicles/car/car-models.js"
   ],
   "src/presentation/phone/phone.css": [],
   "src/presentation/phone/phone.js": [
@@ -842,11 +874,13 @@
     "src/actors/rig/avatar-contacts.js",
     "src/vehicles/car/player-car.js"
   ],
+  "src/vehicles/car/car-models.js": [],
   "src/vehicles/car/player-car.js": [
     "src/actors/avatar/avatar-mesh.js",
     "src/actors/avatar/avatar-student.js",
     "src/physics/movement/motion.js",
-    "src/vehicles/bicycle/cycling.js"
+    "src/vehicles/bicycle/cycling.js",
+    "src/vehicles/car/car-models.js"
   ],
   "src/vehicles/scooter/board-scooter.js": [
     "src/actors/avatar/avatar-mesh.js",
@@ -855,7 +889,8 @@
     "src/vehicles/bicycle/cycling.js"
   ],
   "src/vehicles/traffic/fleet-models.js": [
-    "src/actors/avatar/avatar-mesh.js"
+    "src/actors/avatar/avatar-mesh.js",
+    "src/vehicles/car/car-models.js"
   ],
   "src/vehicles/traffic/rides.js": [
     "src/physics/collision/fleet-contacts.js",

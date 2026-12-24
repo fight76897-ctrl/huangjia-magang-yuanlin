@@ -6,6 +6,7 @@ import {raceTaunt} from '../../narrative/events/taunts.js'
 import {profiles} from '../../narrative/characters/named-profiles.js'
 import {rider} from '../../vehicles/traffic/traffic.js'
 import {carDriver} from '../../vehicles/car/car-driver.js'
+import {bodyStyle} from '../../vehicles/car/car-models.js'
 import {speeds} from '../../physics/movement/motion.js'
 import tracks from './tracks.json' with {type:'json'}
 
@@ -82,6 +83,8 @@ const who=name=>profiles.find(p=>p.name===name)??strangers[name]
 function paintedCar(scene,source,color,own=0x25b8a0,name=''){
   const root=new T.Group(),car=source.clone(true),from=new T.Color(own),to=new T.Color(color),c=new T.Color(),wheels=[]
   car.visible=true;car.position.setScalar(0);car.rotation.set(0,0,0);car.scale.setScalar(1)
+  // Rivals drive the coupé, whatever body the player has on.
+  bodyStyle(car,3)
   car.traverse(o=>{
     if(/Axle$/.test(o.name))wheels.push(o)
     if(o.name==='BrakeLamps'||o.name==='ReverseLamps'||o.name==='TurnSignal'||o.name==='RoofRails'||o.name==='SportLip')o.visible=o.name==='SportLip'

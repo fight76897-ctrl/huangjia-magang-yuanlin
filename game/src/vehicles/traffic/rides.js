@@ -258,6 +258,14 @@ export function parking(scene,root,world,studentVehicles=[]){
     if(active===v)visuals.mount(v)
     else if(fleet.has(v.id)){visuals.park(v);visuals.update(root.position)}
   }
+  // A new body for the player's own car: size and looks travel with the record.
+  function restyle({model,size:[length,width,height],radius}){
+    const v=inventory.get('car'),here=fleet.has(v.id)
+    if(here)contacts.remove(v)
+    Object.assign(v,{model,length,width,height,radius})
+    if(here){contacts.place(v);visuals.park(v);visuals.update(root.position)}
+    else if(active===v)visuals.mount(v)
+  }
   const reach=new Capsule(new T.Vector3(),new T.Vector3(),.28)
   let nextHandoff=0
   function handoffSide(person,pos,t){
@@ -341,7 +349,7 @@ export function parking(scene,root,world,studentVehicles=[]){
     contacts.dispose();visuals.dispose();tracked?.dispose()
     if(world)setParkingContacts(null)
   }
-  return {parked,fleet,shove,settle,get active(){return active},get tank(){return active===tank?tracked:null},change,repaint,animate,busy,nearest:contacts.nearest,save,dispose,drop,
+  return {parked,fleet,shove,settle,get active(){return active},get tank(){return active===tank?tracked:null},change,repaint,restyle,animate,busy,nearest:contacts.nearest,save,dispose,drop,
     owns:id=>saved.has(id),handoffSide,
     fits:(x,z,yaw)=>contacts.freeAt(x,z,yaw,active??inventory.get('car')),
     // Older callers disperse after change. Atomic swaps already picked a clear spot.

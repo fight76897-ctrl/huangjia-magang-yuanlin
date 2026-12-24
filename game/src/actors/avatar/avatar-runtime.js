@@ -290,9 +290,11 @@ export function animatedStudent(root,frame,rig,shirt){
   const fingers=fingerPose(model),shoulders=['LArm','RArm'].map(at)
   model.userData.correctClothing=()=>{wardrobe.correct();fingers()}
   let pose='',clock=0,pace=0,driven=false,hard=false,peak=0,expressionTime=-1
-  function appearance(){
+  function appearance(vehicle){
     const hex=index<colors.count?color.fromBufferAttribute(colors,index).getHex():shirt
-    wardrobe.apply(rig.face.userData,rig.female,!rig.head.visible,pose==='lie',!!root.userData.helmet,hex)
+    // A backpack would go through a seat back, or through whoever rides pillion.
+    const stow=vehicle==='car'||!!root.userData.stow
+    wardrobe.apply(rig.face.userData,rig.female,!rig.head.visible,pose==='lie',!!root.userData.helmet,hex,stow)
     const face=faces[+rig.female],w=face.morphTargetInfluences,d=face.morphTargetDictionary
     w[d.Cheeks]=w[d.Jaw]=0
     const elapsed=clock-expressionTime
@@ -430,7 +432,7 @@ export function animatedStudent(root,frame,rig,shirt){
     const vehicle=findRide(),support=vehicle==='bike'||vehicle==='scooter'?1-smoothstep(pace,.05,.8):0
     const onBars=vehicle==='bike'||vehicle==='scooter'
     for(const part of sleeves)if(part.morphTargetDictionary?.Handle!==undefined)part.morphTargetInfluences[part.morphTargetDictionary.Handle]=onBars?1:0
-    appearance()
+    appearance(vehicle)
     model.position.copy(frame.position);model.quaternion.copy(frame.quaternion)
     for(const [b,r] of rest)b.quaternion.copy(r)
     pelvis.position.copy(rig.body.position);pelvis.position.y+=.01

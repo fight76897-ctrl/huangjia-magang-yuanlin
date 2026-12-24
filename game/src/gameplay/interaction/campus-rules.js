@@ -55,7 +55,7 @@ export function campusRules(memory,pursuit,notice){
     const officers=staffing(count)
     const {caught,distance,officer,grabbing=0}=pursuit.update(t,dt,state,officers)
     nearest=distance
-    if(caught&&!state.air&&!state.fall){
+    if(caught&&!state.air&&!state.fall&&!state.ride){
       const result={caught:true,officer,count,officers,label:''}
       settle(true);return result
     }

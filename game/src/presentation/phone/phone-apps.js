@@ -4,12 +4,13 @@ import {MessageCircle,Soup,Trophy,CalendarDays,ShoppingBag,Wallet,BookMarked,Map
 import {el,glyph} from './phone.js'
 import {manual} from './manual.js'
 import {props,groups,wraps,wrapPrice} from '../../gameplay/missions/props.js'
+import {carModels} from '../../vehicles/car/car-models.js'
 import {ranks,kinds} from '../../gameplay/missions/orders.js'
 import {races,clockText,vehicleName} from '../../gameplay/missions/race.js'
 import {courses as trails} from '../../gameplay/missions/orienteering.js'
 import {eventList} from '../../gameplay/missions/events.js'
 
-const icons={MessageCircle,Soup,Trophy,PackageOpen,Droplets,Gift,CloudRain,Radar,PartyPopper,ShieldCheck,MousePointerClick,Megaphone,Package,Rabbit,Gauge,Rainbow,Zap,Droplet,Sparkles,HatGlasses,Bell,Compass,Lightbulb,Footprints,Flashlight,Bird,Bone,Coffee,WandSparkles,Sofa,BookMarked}
+const icons={MessageCircle,Soup,Trophy,PackageOpen,Droplets,Gift,CloudRain,Radar,PartyPopper,ShieldCheck,MousePointerClick,Megaphone,Package,Rabbit,Gauge,Rainbow,Zap,Droplet,Sparkles,HatGlasses,Bell,Compass,Lightbulb,Footprints,Flashlight,Bird,Bone,Coffee,WandSparkles,Sofa,BookMarked,CarFront}
 export const iconOf=name=>icons[name]??Bell
 const money=n=>'¥'+n.toLocaleString('zh-CN')
 const ago=at=>{const m=Math.floor((Date.now()-at)/60000);return m<1?'刚刚':m<60?m+' 分钟前':m<1440?Math.floor(m/60)+' 小时前':Math.floor(m/1440)+' 天前'}
@@ -101,7 +102,19 @@ export function phoneApps(kit){
           if(own)apply();else buy(name+'改色膜',wrapPrice,()=>{gear.ownWrap(i);kit.wrap(mode,i)})
         }})
       })))
+    // One body at a time for your own car; bought ones stay in the garage.
+    const driving=kit.garage.active?.id==='car'
+    const body=m=>{
+      const own=!m.price||gear.data.bodies[m.id],using=gear.data.body===m.id
+      const use=()=>{if(kit.carBody(m.id)){ui.notice(m.name+'换好了。按 5 或走到车边就能开。');ui.chime(880,.14,.1)}else ui.notice('先下车再换车型。');ctx.again()}
+      return el('div',{class:'ph-card'},el('div',{class:'ph-line'},badgeIcon('CarFront',...m.seats<4?['#e0605a','#a82f3a']:['#35a996','#1d6b60']),el('div',{},el('h3',{text:m.name}),el('p',{text:m.text}))),
+        el('p',{},el('span',{class:'ph-tag',text:`坐 ${m.seats} 人`}),m.speed>1?el('span',{class:'ph-tag gold',text:`极速 +${Math.round((m.speed-1)*100)}%`}):null),
+        using?go('使用中',null,{quiet:true,wide:true,disabled:true})
+          :own?go(driving?'下车后可换':'换上',use,{wide:true,disabled:driving})
+          :go(money(m.price)+' 买下',()=>buy(m.name,m.price,()=>{gear.ownBody(m.id);if(!kit.carBody(m.id))ui.notice('买好了，下车后在这里换上。')}),{wide:true}))
+    }
     ctx.page('商城',[el('div',{class:'ph-hero',style:'--a:#8f5fd0;--b:#57329a'},el('h3',{text:'可用 '+money(account.total())}),el('p',{text:'道具在这台手机里管理，消耗品在合适的时候会出现在屏幕右侧。'})),
+      el('div',{class:'ph-h',text:'车型'}),carModels.map(body),
       groups.flatMap(([id,title])=>[el('div',{class:'ph-h',text:title}),...props.filter(p=>(p.group??(p.use&&!['nitro'].includes(p.id)?'fun':'road'))===id)]).map(p=>{
         if(!p.id)return p
         const own=has(p),locked=p.level>delivery.job.level,cost=money(p.price)

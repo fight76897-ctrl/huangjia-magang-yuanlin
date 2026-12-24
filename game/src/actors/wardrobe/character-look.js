@@ -246,10 +246,10 @@ export function outfit(model,npc=false){
   const pivots=['JawControl','EyeL','EyeR'].map(n=>model.getObjectByName(n))
   const rest=pivots.map(b=>b.quaternion.clone())
   const [jaw,left,right]=pivots
-  function apply(look,female,hidden,lying,helmet,shirt){
+  function apply(look,female,hidden,lying,helmet,shirt,stow){
     const sex=female?'F':'M',cut=hairId(look.hair,female),lower=lowerFor(look.lower,female)
     const a=lower===look.lower?look:{...look,lower}
-    const layer=outerLayers[a.outer]||a.layer||0,bag=lying?4:a.bag??0,access=a.access??2
+    const layer=outerLayers[a.outer]||a.layer||0,bag=lying||stow?4:a.bag??0,access=a.access??2
     const key=[sex,cut,layer,bag,access,hidden,helmet,shirt,a.hairTint,a.lower,a.shoe,a.tint,a.pantsTint,a.outer,a.skin,a.design,a.accent,a.pantsDesign,a.pantsAccent].join(':')
     const baseSkin=skinBase(sex),skin=a.skin??baseSkin
     if(!npc&&key===previous)return

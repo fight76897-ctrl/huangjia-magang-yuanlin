@@ -11,6 +11,7 @@ import {racing} from './race.js'
 import {campusEvents} from './events.js'
 import {waterFight} from './water-fight.js'
 import {gearStore,wraps} from './props.js'
+import {carModel} from '../../vehicles/car/car-models.js'
 import {inbox} from './inbox.js'
 import {orienteering} from './orienteering.js'
 import {toys} from './toys.js'
@@ -75,12 +76,18 @@ export function missions({scene,world,state,hero,camera,named,actors,ui,api,gara
       if(!gear.take('firework'))return
       phone.close();show.launch(now,state.pos);ui.notice(state.night>.4?'抬头看！':'白天也能放，不过晚上更好看。')
     },
-    wrap(mode,i){gear.paint(mode,i);garage.repaint(mode,wraps[i][1])}}
+    wrap(mode,i){gear.paint(mode,i);garage.repaint(mode,wraps[i][1])},
+    // The body of the player's own car. Changing it needs both feet on the ground.
+    carBody(id){
+      if(garage.active?.id==='car')return false
+      gear.useBody(id);garage.restyle(carModel(id));return true
+    }}
   const delivery=kit.delivery=deliveries(kit)
   const race=kit.race=racing(kit),events=kit.events=campusEvents(kit),fight=kit.fight=waterFight(kit),orient=kit.orient=orienteering(kit),toybox=kit.toys=toys(kit),street=encounters(kit)
   const hand=phoneHand({hero,camera,world,state,scene})
   phone=createPhone({state,box,hand,apps:phoneApps(kit),clear:api.clear,chime:hz=>ui.chime(hz,.09,.05),place:()=>document.querySelector('#place').textContent})
   for(const mode of ['scooter','car'])if(gear.data.wrap[mode])garage.repaint(mode,wraps[gear.data.wrap[mode]][1])
+  if(gear.data.body!=='mini')garage.restyle(carModel(gear.data.body))
 
   // ------------------------------------------------------------------ gadgets
   const driving=()=>['car','scooter','bike','board'].includes(state.mode)&&!state.tank
@@ -147,7 +154,7 @@ export function missions({scene,world,state,hero,camera,named,actors,ui,api,gara
     if(boost>0){boost=Math.max(0,boost-dt);if(driving())dust.emit(state.pos.x-Math.sin(-hero.root.rotation.y)*(state.mode==='car'?1.8:.9),state.pos.y+.32,state.pos.z+Math.cos(hero.root.rotation.y)*(state.mode==='car'?1.8:.9),(Math.random()-.5)*2,Math.random()*1.4,(Math.random()-.5)*2,Math.random()<.5?0x66ccff:0xffb14d,.42,-1)}
     horn=Math.max(0,horn-dt)
     toybox.update(t,dt);street.update(t,dt)
-    state.tune=(gear.has('motor')&&state.mode==='scooter'?1.18:1)*(boost>0?1.42:1)*(state.mode==='walk'&&!state.swim?toybox.pace*(current?.pace??1):1)
+    state.tune=(gear.has('motor')&&state.mode==='scooter'?1.18:1)*(garage.active?.id==='car'&&state.mode==='car'?carModel(gear.data.body).speed:1)*(boost>0?1.42:1)*(state.mode==='walk'&&!state.swim?toybox.pace*(current?.pace??1):1)
     state.hull.horn=horn>0?1.5:0;state.spring=gear.has('spring')
     current?.update(t,dt,speed)
     way=guide(t)

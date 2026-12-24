@@ -1,0 +1,71 @@
+// Arm poses laid over whatever clip or rig the avatar is playing. Directions are
+// given in world space, so they do not depend on the skeleton's bind axes.
+import * as T from 'three'
+
+const {smoothstep}=T.MathUtils
+export const punchTime=.42
+export const punchStrike=.17 // the moment the fist arrives
+
+export function punchPhase(age){
+  if(!(age>=0&&age<punchTime))return null
+  return {w:smoothstep(age,0,.07)*(1-smoothstep(age,.3,punchTime)),
+    k:smoothstep(age,.07,punchStrike)*(1-smoothstep(age,.24,.36))}
+}
+
+const up=new T.Vector3(0,1,0),ahead=new T.Vector3(),right=new T.Vector3()
+const a=new T.Vector3(),from=new T.Vector3(),dir=new T.Vector3(),other=new T.Vector3()
+const turn=new T.Quaternion(),parent=new T.Quaternion(),still=new T.Quaternion()
+
+function apply(bone,weight){
+  turn.slerp(still,1-weight)
+  bone.parent.getWorldQuaternion(parent)
+  bone.quaternion.premultiply(parent).premultiply(turn).premultiply(parent.invert())
+  bone.updateWorldMatrix(false,true)
+}
+// Swing a bone so that it points from its joint along "dir".
+function point(bone,child,direction,weight){
+  if(!bone||!child)return
+  bone.updateWorldMatrix(true,true)
+  from.setFromMatrixPosition(child.matrixWorld).sub(a.setFromMatrixPosition(bone.matrixWorld)).normalize()
+  turn.setFromUnitVectors(from,direction)
+  apply(bone,weight)
+}
+const mix=(out,f,r,u)=>out.set(0,0,0).addScaledVector(ahead,f).addScaledVector(right,r).addScaledVector(up,u)
+function face(root){
+  const ry=root.rotation.y
+  ahead.set(-Math.sin(ry),0,-Math.cos(ry));right.set(Math.cos(ry),0,-Math.sin(ry))
+}
+
+// side is 'R' or 'L'; w blends the whole guard in, k extends the punching arm.
+export function punchPose(model,root,side,w,k){
+  if(!model||w<=0)return
+  face(root)
+  const chest=model.getObjectByName('Chest')
+  if(chest){
+    chest.updateWorldMatrix(true,false)
+    turn.setFromAxisAngle(up,(side==='R'?1:-1)*.38*k)
+    apply(chest,w)
+  }
+  for(const s of ['R','L']){
+    const out=s==='R'?1:-1,reach=s===side?k:0
+    const arm=model.getObjectByName(s+'Arm'),fore=model.getObjectByName(s+'Forearm'),palm=model.getObjectByName(s+'Palm')
+    mix(dir,.35,.3*out,-.85).lerp(mix(other,1,-.1*out,-.06),reach).normalize()
+    point(arm,fore,dir,w)
+    mix(dir,.5,-.28*out,.85).lerp(mix(other,1,-.18*out,.04),reach).normalize()
+    point(fore,palm,dir,w)
+  }
+}
+
+// Two hands on a water gun held at the chest.
+export function gunPose(model,root,pitch=0,w=1){
+  if(!model||w<=0)return
+  face(root)
+  const lift=Math.sin(pitch)
+  const set=(s,upper,lower)=>{
+    const arm=model.getObjectByName(s+'Arm'),fore=model.getObjectByName(s+'Forearm'),palm=model.getObjectByName(s+'Palm')
+    point(arm,fore,mix(dir,...upper).normalize(),w)
+    point(fore,palm,mix(dir,...lower).normalize(),w)
+  }
+  set('R',[.45,.2,-.8],[1,-.08,lift+.08])
+  set('L',[.8,-.05,-.55],[.8,.55,lift+.12])
+}

@@ -1,14 +1,30 @@
-// Renders connected remote players using the existing npcStudent() template
-// (zero extra GLB assets) with smooth interpolation, nameplates, and chat bubbles.
+// Friends in the room, drawn with the same rig, wardrobe and vehicles the local
+// player uses, so that a ride looks the same from both sides.
 import * as T from 'three'
-import {npcStudent} from '../../actors/animation/npc-motion.js'
+import {student} from '../../actors/player/people.js'
 import {gaitPhase} from '../../actors/animation/avatar-gait.js'
-import {bodyScale,extras} from '../../actors/wardrobe/character-look.js'
+import {punchPhase,punchPose,gunPose,punchTime} from '../../actors/animation/upper-body.js'
+import {sanitize} from '../../actors/wardrobe/character-editor.js'
+import {part} from '../../actors/avatar/avatar-mesh.js'
+import {playerCar} from '../../vehicles/car/player-car.js'
+import {campusTank} from '../../vehicles/car/campus-tank.js'
+import {boardScooter} from '../../vehicles/scooter/board-scooter.js'
+import {rideDresser} from '../../vehicles/traffic/fleet-models.js'
+import {crankAngle,oarTransform} from '../../vehicles/bicycle/cycling.js'
+import {knockdown} from '../../physics/impact/knockdown.js'
 import {ground} from '../../world/map/layout.js'
+import {gunArt} from '../missions/water-fight.js'
+import {rideKind,isCar,seatPose,helmet} from './seats.js'
+import {sitPose} from './seat-poses.js'
 
-const {damp}=T.MathUtils
+const modes=['walk','board','bike','scooter','car']
+// Length, width and height of each ride as parked, used until a friend says otherwise.
+const sizes={bike:[1.8,.57,1.15],car:[3.36,1.66,1.63],board:[.97,.26,.15],scooter:[1.49,.62,1.35]}
+const paints={bike:0xf3aa26,car:0x25b8a0,board:0x13998a,scooter:0x13998a}
+const num=(v,fallback=0)=>Number.isFinite(v)?v:fallback
+const up=new T.Vector3(0,1,0)
 
-function makeTextSprite(text,bg,fg,fontSize=30,padX=22,padY=12){
+export function makeTextSprite(text,bg,fg,fontSize=30,padX=22,padY=12){
   const canvas=document.createElement('canvas')
   const ctx=canvas.getContext('2d')
   const font=`600 ${fontSize}px 'Microsoft YaHei','Noto Sans SC','PingFang SC',sans-serif`
@@ -24,169 +40,313 @@ function makeTextSprite(text,bg,fg,fontSize=30,padX=22,padY=12){
   ctx.fillText(text,width/2,height/2+1,width-padX*2+6)
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace
-  const mat=new T.SpriteMaterial({map,transparent:true,depthWrite:false})
-  const sprite=new T.Sprite(mat)
+  const sprite=new T.Sprite(new T.SpriteMaterial({map,transparent:true,depthWrite:false}))
   sprite.scale.set(width/170,height/170,1)
   return sprite
 }
+const drop=sprite=>{if(!sprite)return;sprite.removeFromParent();sprite.material.map.dispose();sprite.material.dispose()}
 
-export function lookToAppearance(look={},female=false){
-  const outer=[0,7,8,9,5,10][look.outer||0]||0
-  const layer=outer||look.layer||0
-  const access=Number.isInteger(look.access)?look.access:2
-  const accessories=[]
-  for(let i=0;i<extras.length;i++){
-    if(access&(1<<i)){
-      const n=extras[i].toLowerCase()
-      accessories.push(n==='buds'?'headphones':n)
-    }
-  }
-  const bag=look.bag??0
-  return {
-    female:!!female,
-    hair:look.hair??0,
-    hairTint:look.hairTint??0,
-    layer,
-    lower:look.lower??0,
-    shoe:look.shoe??0,
-    bag:bag<3?(female?0xd6c3a7:0x29334a):0,
-    tint:look.tint||((female&&(layer===0||layer===6))?0xb1b69e:0xfffbef),
-    pants:look.pantsTint||(female?0x42444b:0x252c3d),
-    design:look.design||0,
-    accessories,
-    face:0,
-    age:20
-  }
-}
-
-export function createRemotePlayers(scene){
+export function createRemotePlayers({scene,world,effects={}}){
   const group=new T.Group();group.name='MultiplayerPlayers';scene.add(group)
   const actors=new Map()
+  const goal=new T.Vector3(),seat={pos:new T.Vector3(),ry:0,stand:false},muzzle=new T.Vector3(),aim=new T.Vector3()
+
+  function ensure(id,name){
+    let a=actors.get(id)
+    if(a)return a
+    const person=student(group,0xfffbef,0x22475b,true),root=person.root
+    root.name='RemotePlayer_'+id;root.visible=false
+    a={id,name:'',person,root,data:root.getObjectByName('Portrait').userData,
+      shade:root.children.find(o=>o.isMesh&&o.geometry.type==='PlaneGeometry'),
+      target:new T.Vector3(),vel:new T.Vector3(),ry:0,yaw:0,speed:0,lift:0,mode:'walk',inside:'',info:{},
+      odo:0,pedal:0,phase:0,shown:'',dressed:'',lookKey:'',ride:null,car:null,tank:null,boat:null,dresser:null,gun:null,
+      punch:null,fall:null,label:null,bubble:null,bubbleUntil:0,recvAt:0,ready:false}
+    actors.set(id,a)
+    setName(id,name||'同学')
+    return a
+  }
 
   function remove(id){
     const a=actors.get(id)
     if(!a)return
     actors.delete(id)
-    a.root.removeFromParent()
-    a.label?.material.map.dispose();a.label?.material.dispose()
-    a.bubble?.material.map.dispose();a.bubble?.material.dispose()
+    a.root.removeFromParent();a.tank?.dispose();a.boat?.removeFromParent()
+    drop(a.label);drop(a.bubble)
   }
-
-  function clear(){
-    for(const id of [...actors.keys()])remove(id)
-  }
-
-  function ensure(id,name){
-    let a=actors.get(id)
-    if(a)return a
-    const skin=npcStudent()
-    if(!skin)return null
-    const root=skin.root
-    root.name='RemotePlayer_'+id
-    const numericId=1200+[...id].reduce((s,ch)=>s+ch.charCodeAt(0),0)%900
-    a={
-      id,skin,root,name:name||'同学',
-      label:makeTextSprite(name||'同学','rgba(12,32,39,0.78)','#fff8e6',26,18,8),
-      bubble:null,bubbleUntil:0,
-      target:new T.Vector3(),yaw:0,targetYaw:0,speed:0,lift:0,
-      inside:'',mode:'walk',seat:false,swim:false,boat:false,
-      posePhase:0,ready:false,appearance:lookToAppearance({},false),tint:0xfffbef,
-      p:{id:numericId,style:numericId,carry:-1,posePhase:0,look:0,speed:0,range:5,seat:false,riding:false,appearance:null}
-    }
-    a.label.position.set(0,1.98,0)
-    root.add(a.label)
-    group.add(root)
-    actors.set(id,a)
-    return a
-  }
+  function clear(){for(const id of [...actors.keys()])remove(id)}
 
   function setName(id,name){
     const a=actors.get(id)
-    if(!a||a.name===name)return
+    if(!a||!name||a.name===name)return
     a.name=name
-    a.label.removeFromParent()
-    a.label.material.map.dispose();a.label.material.dispose()
+    drop(a.label)
     a.label=makeTextSprite(name,'rgba(12,32,39,0.78)','#fff8e6',26,18,8)
-    a.label.position.set(0,1.98,0)
-    a.root.add(a.label)
+    a.label.visible=false
+    group.add(a.label)
   }
 
   function showChat(id,name,text,now){
     const a=ensure(id,name)
-    if(!a)return
     setName(id,name)
-    if(a.bubble){
-      a.bubble.removeFromParent()
-      a.bubble.material.map.dispose();a.bubble.material.dispose()
-    }
-    a.bubble=makeTextSprite(text,'rgba(255,252,242,0.96)','#173934',24,18,10)
-    a.bubble.position.set(0,2.28,0)
-    a.root.add(a.bubble)
+    drop(a.bubble)
+    a.bubble=makeTextSprite(text.length>22?text.slice(0,21)+'…':text,'rgba(255,252,242,0.96)','#173934',24,18,10)
+    a.bubble.visible=false
+    group.add(a.bubble)
     a.bubbleUntil=now+5.5
+  }
+
+  function wear(a,look){
+    const female=!!look.female
+    a.data.setGender(female)
+    Object.assign(a.data,sanitize(look,female))
   }
 
   function applySnapshot(msg,rosterName){
     if(msg.t==='bye'){remove(msg.id);return}
-    const a=ensure(msg.id,msg.name||rosterName||'同学')
-    if(!a)return
-    if(msg.name)setName(msg.id,msg.name)
+    const a=ensure(msg.id,String(msg.name||rosterName||'同学').slice(0,16))
+    if(msg.name)setName(msg.id,String(msg.name).slice(0,16))
     if(msg.a){
-      a.appearance=lookToAppearance(msg.a,!!msg.a.female)
-      a.tint=a.appearance.tint
-      a.root.scale.setScalar(bodyScale(a.appearance.female)/bodyScale(false))
+      const key=JSON.stringify(msg.a)
+      if(key!==a.lookKey){a.lookKey=key;wear(a,msg.a)}
     }
-    a.target.set(msg.x||0,msg.y||0,msg.z||0)
-    a.targetYaw=Number.isFinite(msg.ry)?msg.ry:0
-    a.speed=Math.max(0,Number(msg.v)||0)
-    a.lift=Math.max(0,Number(msg.l)||0)
-    a.inside=String(msg.in||'')
-    a.mode=String(msg.m||'walk')
-    a.seat=!!msg.st
-    a.swim=!!msg.sw
-    a.boat=!!msg.bt
+    const now=performance.now(),x=num(msg.x),y=num(msg.y),z=num(msg.z)
+    const gap=(now-a.recvAt)/1000
+    // A little dead reckoning hides most of the network delay on fast rides.
+    if(a.ready&&gap>.025&&gap<.5){
+      a.vel.set((x-a.target.x)/gap,0,(z-a.target.z)/gap)
+      if(a.vel.lengthSq()>900)a.vel.setScalar(0)
+    }else if(gap>=.5)a.vel.setScalar(0)
+    a.target.set(x,y,z);a.recvAt=now
+    a.ry=num(msg.ry);a.speed=Math.max(0,num(msg.v));a.lift=Math.max(0,num(msg.l))
+    a.inside=String(msg.in||'');a.mode=modes.includes(msg.m)?msg.m:'walk'
+    a.info={st:!!msg.st,sw:!!msg.sw,bt:!!msg.bt,s:num(msg.s),br:!!msg.br,rv:!!msg.rv,
+      lt:typeof msg.lt==='number'?msg.lt:null,po:typeof msg.po==='string'?msg.po.slice(0,16):null,
+      sp:Number.isFinite(msg.sp)?msg.sp:null,
+      tk:Array.isArray(msg.tk)?[num(msg.tk[0]),num(msg.tk[1],.1)]:null,
+      ve:Array.isArray(msg.ve)?msg.ve:null,
+      pa:Array.isArray(msg.pa)?[String(msg.pa[0]),num(msg.pa[1])]:null,
+      gun:Array.isArray(msg.gun)?[num(msg.gun[0]),!!msg.gun[1]]:null,
+      dr:!!msg.dr,ni:!!msg.ni}
     if(!a.ready){
       a.root.position.copy(a.target)
-      a.yaw=a.targetYaw
+      a.yaw=a.root.rotation.y=a.ry
       a.ready=true
     }
   }
 
-  function update(t,dt,localInside,eyePos,activeScene=scene){
-    if(group.parent!==activeScene)activeScene.add(group)
-    for(const a of actors.values()){
-      const sameRoom=a.inside===localInside
-      a.root.visible=sameRoom&&a.ready
-      if(!a.root.visible)continue
-      const prevX=a.root.position.x,prevZ=a.root.position.z
-      if(a.root.position.distanceToSquared(a.target)>64){
-        a.root.position.copy(a.target)
-      }else{
-        a.root.position.x=damp(a.root.position.x,a.target.x,12,dt)
-        a.root.position.y=damp(a.root.position.y,a.target.y,12,dt)
-        a.root.position.z=damp(a.root.position.z,a.target.z,12,dt)
+  function punch(id,side,t){
+    const a=actors.get(id)
+    if(a)a.punch={side:side==='L'?'L':'R',start:t}
+  }
+  // A friend was knocked down. Everyone plays the same fall on their own screen.
+  function fall(id,hit){
+    const a=actors.get(id)
+    if(!a||!a.root.visible||a.info.pa||a.mode!=='walk')return
+    const dx=num(hit?.dx,1),dz=num(hit?.dz),side=hit?.side<0?-1:1
+    const reaction=knockdown(a.person,world,{x:dx,z:dz},Math.min(6,Math.max(1.6,num(hit?.force,3.8))),side,{mode:'walk',dx,dz,range:8})
+    a.fall={reaction}
+  }
+
+  function putAway(a){
+    helmet(a.root,false);a.car?.hide();a.ride?.hide()
+    if(a.tank)a.tank.root.visible=false
+    if(a.boat)a.boat.visible=false
+  }
+
+  function dress(a,mode){
+    const ve=a.info.ve,key=mode+':'+(ve?ve.join():'')
+    if(key===a.dressed)return
+    a.dressed=key
+    a.dresser??=rideDresser(a.root)
+    const [color,style,model,glass,w,h,l,r]=ve??[],[length,width,height]=sizes[mode]
+    a.dresser({mode,id:'friend-'+a.id,color:num(color,paints[mode]),style:typeof style==='string'?style:undefined,
+      model:Number.isInteger(model)&&model>=0?model:undefined,glass:!!glass,
+      width:num(w,width)||width,height:num(h,height)||height,length:num(l,length)||length,radius:num(r)||undefined})
+  }
+
+  // The friend's clone of the rowing boat.
+  function rowboat(a){
+    if(!a.boat){
+      const source=scene.getObjectByName('RowingBoat')
+      if(!source)return null
+      a.boat=source.clone(true);a.boat.name='FriendBoat';group.add(a.boat)
+      a.oars=['LeftOar','RightOar'].map((n,i)=>({arm:a.boat.getObjectByName(n),s:i?1:-1})).filter(o=>o.arm)
+    }
+    return a.boat
+  }
+
+  function pose(a,t,dt,env,step,speed){
+    const {person,root,info:i}=a
+    const mode=i.sw?'swim':i.bt?'boat':i.tk?'tank':a.mode
+    if(mode!==a.shown){putAway(a);a.shown=mode}
+    root.visible=true
+    if(a.shade)a.shade.visible=!(mode==='swim'||mode==='boat')
+    const floor=env.inside?null:ground
+    if(mode==='swim'){
+      a.phase+=dt*(.56+speed*1.06)
+      person.animate(t,a.phase,speed,false,0,false,false,false,null,{swim:true});return
+    }
+    if(mode==='boat'){
+      a.phase+=dt*(.56+speed*1.06)
+      const boat=rowboat(a)
+      if(boat){
+        boat.visible=true;boat.position.copy(root.position)
+        boat.rotation.set(.018*Math.cos(t*1.9),a.yaw,.029*Math.sin(t*1.53),'YXZ')
+        for(const {arm,s} of a.oars)oarTransform(s,a.phase,arm.position,arm.rotation)
       }
-      const delta=Math.atan2(Math.sin(a.targetYaw-a.yaw),Math.cos(a.targetYaw-a.yaw))
-      a.yaw+=delta*(1-Math.exp(-12*dt))
-      a.root.rotation.y=a.yaw
-      const step=Math.hypot(a.root.position.x-prevX,a.root.position.z-prevZ)
-      const moved=dt>0?Math.min(a.speed||6,step/dt):0
-      a.posePhase+=gaitPhase(step,moved)
-      a.p.appearance=a.appearance
-      a.p.posePhase=a.posePhase
-      a.p.speed=a.mode==='walk'?Math.max(moved,a.speed*.5):0
-      a.p.seat=a.seat||a.mode==='car'||a.boat
-      a.p.riding=a.mode==='bike'||a.mode==='scooter'
-      a.p.motor=a.mode==='scooter'
-      a.p.air=a.lift
-      a.p.range=eyePos?eyePos.distanceTo(a.root.position):10
-      a.skin.update(a.p,t,a.tint,a.p.range>28?1:0,a.root,a.inside?null:ground)
-      if(a.bubble&&t>=a.bubbleUntil){
-        a.bubble.removeFromParent()
-        a.bubble.material.map.dispose();a.bubble.material.dispose()
-        a.bubble=null
+      person.animate(t,a.phase,speed,false,0,true);return
+    }
+    if(mode==='bike'){
+      a.pedal+=step
+      person.animate(t,crankAngle(a.pedal),speed,true,a.lift,false,false,false,floor,null)
+      dress(a,'bike');return
+    }
+    if(mode==='car'||mode==='tank'){
+      person.animate(t,a.phase,0,false,a.lift,false,false,true,floor,null)
+      if(mode==='tank'){
+        root.visible=false
+        a.tank??=campusTank(group)
+        a.tank.root.visible=true
+        a.tank.place(root.position,-a.yaw,a.odo,i.tk[0],i.lt??env.night>.3,i.tk[1])
+        a.tank.animate(t);return
       }
+      a.car??=playerCar(person)
+      dress(a,'car')
+      a.car.update(t,speed,a.odo,i.s,env.night,i.br,{signedSpeed:i.rv?-speed:speed,door:false,lights:i.lt??undefined,roughness:.11})
+      return
+    }
+    a.phase+=gaitPhase(step,speed)
+    if(mode==='scooter'||mode==='board'){
+      person.animate(t,a.phase,speed,false,a.lift,false,false,false,floor,null)
+      a.ride??=boardScooter(person)
+      if(mode==='scooter')dress(a,'scooter')
+      a.ride.update(mode,t,speed,a.odo,i.s,env.night,i.br,{signedSpeed:i.rv?-speed:speed,lights:i.lt??undefined,roughness:.11})
+      return
+    }
+    if(i.st){person.animate(t,a.phase,0,false,0,false,false,true,floor,null);return}
+    const heading=-a.yaw,dx=root.position.x-a.px,dz=root.position.z-a.pz,length=Math.hypot(dx,dz)
+    const forward=length>1e-4?(dx*Math.sin(heading)-dz*Math.cos(heading))/length:1
+    const lateral=length>1e-4?(dx*Math.cos(heading)+dz*Math.sin(heading))/length:0
+    person.animate(t,a.phase,speed,false,a.lift,false,env.raining&&!env.inside,false,floor,
+      {forward,lateral,vertical:0,pose:i.po,support:i.sp!=null?{height:i.sp}:null})
+  }
+
+  function move(a,t,dt,env,now){
+    const {root}=a
+    if(a.fall){
+      putAway(a);root.visible=true;a.shown=''
+      if(a.fall.reaction.update(t,dt)){a.fall=null;root.position.copy(a.target);a.yaw=root.rotation.y=a.ry}
+      else a.yaw=root.rotation.y
+      return
+    }
+    const age=Math.min(.15,(now-a.recvAt)/1000)
+    goal.copy(a.target).addScaledVector(a.vel,age)
+    const px=a.px=root.position.x,pz=a.pz=root.position.z
+    if(root.position.distanceToSquared(goal)>64)root.position.copy(goal)
+    else root.position.lerp(goal,1-Math.exp(-14*dt))
+    const turn=Math.atan2(Math.sin(a.ry-a.yaw),Math.cos(a.ry-a.yaw))
+    a.yaw+=turn*(1-Math.exp(-14*dt));root.rotation.y=a.yaw
+    const step=Math.hypot(root.position.x-px,root.position.z-pz)
+    const speed=dt>0?Math.min(step/dt,a.speed+2):0
+    a.odo+=a.info.rv?-step:step
+    pose(a,t,dt,env,step,speed)
+  }
+
+  // Passengers are placed from the driver's ride on this screen, so they never lag behind it.
+  function carry(a,t,dt,env,now){
+    const [driver,index]=a.info.pa
+    const vehicle=env.vehicleOf(driver)
+    if(!vehicle||!seatPose(vehicle,index,seat))return move(a,t,dt,env,now)
+    const {person,root}=a
+    if(a.shown!=='seat'){putAway(a);a.shown='seat'}
+    a.fall=null;root.visible=true
+    root.position.copy(seat.pos);a.target.copy(seat.pos);a.vel.setScalar(0)
+    a.yaw=root.rotation.y=seat.ry
+    if(a.shade)a.shade.visible=false
+    root.userData.stow=true
+    if(seat.stand)person.animate(t,0,0,false,0)
+    else person.animate(t,0,0,false,0,false,false,true)
+    sitPose(root,seat.pose)
+    if(vehicle.kind==='scooter'){
+      if(!a.ride){a.ride=boardScooter(person);a.ride.hide()}
+      helmet(root,true)
     }
   }
 
-  return {group,applySnapshot,showChat,setName,remove,clear,update,get count(){return actors.size}}
+  function dressing(a,t,env){
+    const {root,info:i}=a,model=a.person.avatar?.model
+    if(a.punch){
+      const phase=punchPhase(t-a.punch.start)
+      if(phase)punchPose(model,root,a.punch.side,phase.w,phase.k)
+      else if(t-a.punch.start>punchTime)a.punch=null
+    }
+    const armed=!!i.gun&&a.shown==='walk'&&!a.fall
+    if(armed){
+      a.gun??=Object.assign(part(a.root,'water:gun:friend',gunArt(0xf08a34)),{name:'FriendGun'})
+      const [pitch,firing]=i.gun
+      a.gun.visible=true;a.gun.scale.setScalar(1.15)
+      a.gun.position.set(.09,1.2,-.4);a.gun.rotation.set(pitch,0,0)
+      gunPose(model,root,pitch)
+      if(firing){
+        muzzle.set(.09,1.2+Math.sin(pitch)*.5,-.92).applyAxisAngle(up,root.rotation.y).add(root.position)
+        aim.set(0,Math.sin(pitch),-Math.cos(pitch)).applyAxisAngle(up,root.rotation.y)
+        effects.stream?.(muzzle,aim)
+      }
+    }else if(a.gun)a.gun.visible=false
+    if(i.dr&&a.mode==='car')effects.drift?.(root.position,-a.yaw)
+    if(i.ni&&(a.mode==='car'||a.mode==='scooter'))effects.nitro?.(root.position,-a.yaw,a.mode)
+  }
+
+  // Passengers' names stack above the driver's, so that a full car stays readable.
+  function place(a,t,env){
+    const driver=a.shown==='seat'&&env.vehicleOf(a.info.pa[0])
+    let h=a.shown==='tank'?2.95:a.shown==='car'?2.12:1.98,at=a.root.position
+    if(driver){at=driver.root.position;h=(driver.kind==='tank'?2.95:isCar(driver.kind)?2.12:1.98)+.25*(a.info.pa[1]+1)}
+    a.label.visible=true
+    a.label.position.copy(at);a.label.position.y+=h
+    if(a.bubble){
+      if(t>=a.bubbleUntil){drop(a.bubble);a.bubble=null}
+      else{a.bubble.visible=true;a.bubble.position.copy(a.label.position);a.bubble.position.y+=.3}
+    }
+  }
+
+  function hide(a){
+    putAway(a);a.shown='';a.root.visible=false;a.label.visible=false
+    if(a.bubble)a.bubble.visible=false
+  }
+
+  // env: {roomKey, inside, eye, scene, night, raining, vehicleOf(id)}
+  // Drivers and walkers move first. Passengers are seated afterwards, once every
+  // ride (the local one too) stands where this frame draws it.
+  function step(seated,t,dt,env){
+    if(group.parent!==env.scene)env.scene.add(group)
+    const now=performance.now()
+    for(const a of actors.values()){
+      if(!!a.info.pa!==seated)continue
+      if(!a.ready||a.inside!==env.roomKey||env.eye&&a.target.distanceToSquared(env.eye)>240*240){hide(a);continue}
+      if(seated)carry(a,t,dt,env,now)
+      else{
+        a.root.userData.stow=a.mode==='scooter'&&env.pillion(a.id)
+        move(a,t,dt,env,now)
+      }
+      dressing(a,t,env)
+      place(a,t,env)
+    }
+  }
+  const update=(t,dt,env)=>step(false,t,dt,env),seatAll=(t,dt,env)=>step(true,t,dt,env)
+
+  // The ride of one friend, in the form the seats need.
+  function vehicleOf(id){
+    const a=actors.get(id)
+    if(!a||!a.ready||!a.root.parent)return null
+    const kind=rideKind(a.mode,!!a.info.tk,a.info.ve?.[2])
+    if(!kind)return null
+    if(kind==='tank')return a.tank?{root:a.tank.root,kind,aim:a.info.tk[0]}:null
+    const ve=a.info.ve
+    const body=isCar(kind)
+    return {root:a.root,kind,sx:body?num(ve?.[4],1.66)/1.66:1,sy:body?Math.max(.973,num(ve?.[5],1.63)/1.63):1,sz:body?num(ve?.[6],3.36)/3.36:1}
+  }
+
+  return {group,applySnapshot,showChat,setName,remove,clear,update,seatAll,punch,fall,vehicleOf,
+    get(id){return actors.get(id)},list:()=>[...actors.values()],get count(){return actors.size}}
 }

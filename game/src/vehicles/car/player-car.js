@@ -3,6 +3,7 @@ import {joint,part} from '../../actors/avatar/avatar-mesh.js'
 import {upper,fore} from '../../actors/avatar/avatar-student.js'
 import {solveLeg} from '../bicycle/cycling.js'
 import {speeds} from '../../physics/movement/motion.js'
+import {bodyStyle} from './car-models.js'
 
 const {lerp,clamp}=T.MathUtils,{sin,cos,PI}=Math
 const sides=[-1,1],radius=.296,axle=1.045,track=.704
@@ -99,12 +100,73 @@ function bodywork(m){
     block(ink,0,.216,s*1.469,1.494,.107,.301,.05)
     block(alloy,0,.217,s*1.622,1.058,.032,.024,.011)
   }
+}
+
+// Everything that goes up to the roof, so that the roadster can leave it off.
+function coupeRoof(m){
+  const {block,loft,line}=m
   // Floating ivory roof with a thin dark gutter and a hatch spoiler.
   surround(m,ink,[[1.48,.664,-.368,1.072,.176],top])
   loft(cream,[[1.499,.614,.842,.35],[1.511,.676,.921,.348],[1.536,.687,.926,.348],
     [1.576,.651,.873,.353],[1.605,.569,.773,.361],[1.625,.395,.518,.36]],48,.36)
   block(cream,0,1.521,1.257,1.168,.058,.166,.028)
   block(ink,0,1.491,1.304,.634,.036,.048,.014)
+  for(const s of sides)block(ink,s*.699,1.205,.566,.062,.611,.078,.018,[.015,0,s*.17])
+  // The mirror hangs from the roof.
+  line(ink,[0,1.518,-.519],[0,1.427,-.446],.013)
+  block(ink,0,1.423,-.449,.281,.084,.038,.018)
+  block(0x96bcca,0,1.423,-.429,.254,.064,.009,.004)
+}
+
+// The two-seat sports car keeps the shell below the window line and trades the
+// roof and back seat for a low screen, roll hoops, a deck and a wing.
+const header=[1.43,.668,-.44,1,.18]
+const screen=v=>sill.map((x,i)=>lerp(x,header[i],v))
+// Stripes follow the bonnet rows of the shoulder, nose first.
+const bonnet=[[.746,-1.62],[.79,-1.584],[.829,-1.474],[.881,-1.214],[.905,-.999]]
+function roadsterBody({surface,block,line,strand,add}){
+  for(const u of [0,1])strand(ink,Array.from({length:9},(_,i)=>[...end(screen(i/8),-1,u),.03,.022]),8,[0,0,1])
+  strand(ink,Array.from({length:25},(_,i)=>[...end(header,-1,i/24),.027,.027]),8,[0,1,0])
+  line(ink,[0,1.424,-.61],[0,1.372,-.566],.012)
+  block(ink,0,1.362,-.553,.242,.076,.035,.015)
+  block(0x96bcca,0,1.362,-.534,.216,.057,.009,.004)
+  // A painted deck covers the space where the back seat was.
+  const deck=(u,v)=>{
+    const [x,,z]=end(sill,1,u)
+    return [x,.909+.05*sin(PI*v)**.7*(1-(x/sill[1])**4),lerp(.58,z,v)]
+  }
+  surface(jade,32,10,deck)
+  block(ink,0,.62,.6,1.44,.58,.04)
+  block(ink,0,.917,.584,1.5,.034,.05,.012)
+  for(const s of sides){
+    // A fairing runs back from each headrest, with a roll hoop in front of it.
+    const cx=s*-driver
+    const hump=(v,a)=>[cx+.2*(1-.45*v)*cos(a),.93+(.19*(1-v)**1.3+.012)*sin(a),lerp(.66,1.24,v)]
+    surface(jade,14,9,(u,v)=>hump(v,PI*u),false,true)
+    surface(ink,14,1,(u,v)=>{const [x,y,z]=hump(0,PI*u);return [lerp(cx,x,v),lerp(.93,y,v),z]},false,true)
+    add(alloy,new T.TorusGeometry(.165,.024,8,20,PI),new T.Vector3(cx,1.14,.62))
+    for(const k of sides)line(alloy,[cx+k*.165,.92,.62],[cx+k*.165,1.14,.62],.024)
+    // Wing struts and end plates.
+    line(ink,[s*.46,.93,1.3],[s*.46,1.085,1.39],.022)
+    block(cream,s*.745,1.095,1.41,.028,.11,.23,.01)
+    // Racing stripes.
+    surface(cream,1,bonnet.length-1,(u,v,i,j)=>[s*lerp(.05,.15,u),bonnet[j][0]+.007,bonnet[j][1]],false,s<0)
+    surface(cream,1,10,(u,v)=>{
+      const [,y]=deck(.5,v)
+      return [s*lerp(.04,.12,u),y+.006,lerp(.58,sill[3]+sill[4],v)]
+    },false,s<0)
+    // Side vents and twin exhaust tips.
+    for(let i=0;i<3;i++)block(ink,s*.822,.69-i*.055,.56+i*.045,.014,.024,.2,.006)
+    for(const x of [.36,.47]){
+      line(alloy,[s*x,.262,1.6],[s*x,.262,1.705],.043,.043,16)
+      line(ink,[s*x,.262,1.705],[s*x,.262,1.709],.03,.03,16)
+    }
+  }
+  block(jade,0,1.098,1.41,1.48,.034,.21,.012,[-.09,0,0])
+  block(ink,0,.182,-1.6,1.4,.04,.22,.012)
+}
+function roadsterScreen({surface}){
+  surface(0x70c2d9,28,8,(u,v)=>end(screen(lerp(.02,.98,v)),-1,lerp(.012,.988,u)))
 }
 
 function windows({surface},panes,door=false){
@@ -148,15 +210,16 @@ function doorPanel({surface,line,block}){
   block(trim,-.697,.593,.021,.112,.609,1.368,.052)
   block(deep,-.664,.757,.054,.081,.139,1.228,.034)
   block(cream,-.619,.769,-.243,.022,.032,.19,.01)
-  for(const s of sides){
-    block(ink,-.75,.56,.681*s,.111,.667,.031,.012)
-    line(ink,[-.764,.903,s<0?-.766:.69],[-.651,1.495,s<0?-.343:.654],.021)
-  }
+  for(const s of sides)block(ink,-.75,.56,.681*s,.111,.667,.031,.012)
   for(const [y,h,c] of [[.35,.042,cream],[.393,.014,gold]])block(c,-.815,y,0,.012,h,1.358)
   block(deep,-.817,.708,.459,.024,.054,.203,.022)
   block(cream,-.833,.713,.459,.028,.031,.164,.014)
   for(const [r,c,x] of [[.105,deep,.822],[.098,cream,.825],[.084,jade,.827]])line(c,[-.814,.556,-.256],[-x,.556,-.256],r,r,32)
   for(const h of [.04,.118])block(cream,-.828,.556,-.256,.005,h,.158-h)
+}
+
+function doorPillars({line}){
+  for(const s of sides)line(ink,[-.764,.903,s<0?-.766:.69],[-.651,1.495,s<0?-.343:.654],.021)
 }
 
 function fittings(m){
@@ -167,7 +230,6 @@ function fittings(m){
   block(ink,0,.612,1.634,1.171,.164,.037,.018)
   block(0x832335,0,.62,1.655,1.076,.048,.011)
   for(const s of sides){
-    block(ink,s*.699,1.205,.566,.062,.611,.078,.018,[.015,0,s*.17])
     line(ink,[s*.728,.922,-.67],[s*.806,.996,-.639],.023)
     block(cream,s*.846,1.022,-.64,.172,.104,.109,.043,[0,-s*.17,0])
     block(ink,s*.841,1.022,-.589,.152,.088,.018,.008,[0,-s*.17,0])
@@ -227,7 +289,6 @@ function lighting({block,add}){
     for(let i=-1;i<=1;i++)block(red,s*.565+i*.056,.619,1.668,.034,.139,.012,.006)
     block(red,s*.553,.335,1.632,.168,.024,.01)
   }
-  block(red,0,1.489,1.331,.596,.019,.008)
 }
 
 function wheel({surface,line,add,block}){
@@ -251,8 +312,20 @@ function wheel({surface,line,add,block}){
   block(gold,.115,0,0,.008,.04,.04,0,[PI/4,0,0])
 }
 
+// The back seat: a base over the axle, two cushions, a backrest and the parcel shelf.
+function rearSeats({block}){
+  block(ink,0,.33,1.04,1.02,.16,.52,.04)
+  block(trim,0,.44,1.03,.98,.11,.5,.045)
+  block(trim,0,.75,1.26,1.14,.56,.13,.06,[.12,0,0])
+  for(const s of sides){
+    block(0xe6bb85,s*.31,.49,1,.4,.045,.4,.022)
+    block(0xe6bb85,s*.31,.78,1.19,.4,.46,.05,.024,[.12,0,0])
+    block(trim,s*.31,1.05,1.3,.24,.12,.1,.045)
+  }
+  block(ink,0,.875,1.4,1.2,.05,.16,.022)
+}
+
 function cabin({block,line,add}){
-  block(ink,0,.548,1.067,1.43,.647,.856,.058)
   block(trim,0,.793,-.775,1.45,.238,.453,.05)
   block(deep,0,.825,-.558,1.402,.118,.065,.028)
   block(cream,0,.775,-.521,1.379,.018,.015)
@@ -292,9 +365,6 @@ function cabin({block,line,add}){
     block(0x7aa7b6,-.029,.891-.018*i,-.503+.003*i,.095-i*.016,.006,.006)
     line(alloy,[(i-1)*.068,.748,-.548],[(i-1)*.068,.748,-.511],.019,.019,16)
   }
-  line(ink,[0,1.518,-.519],[0,1.427,-.446],.013)
-  block(ink,0,1.423,-.449,.281,.084,.038,.018)
-  block(0x96bcca,0,1.423,-.429,.254,.064,.009,.004)
   line(ink,[driver,.872,-.592],[driver,.964,-.321],.047,.057,20)
   line(trim,[driver,.96,-.67],[driver,.96,-.553],.098,.113,36)
   line(ink,[driver,.96,-.553],[driver,.96,-.545],.09,.09,36)
@@ -355,22 +425,31 @@ export function playerCar(hero){
   const hinge=joint(car,'DriverDoor',-.773,0,-.698)
   const panel=joint(hinge,'DoorPanel',.773,0,.698)
   part(panel,'mini:driver',doorPanel,paint).name='DoorFinish'
-  part(panel,'mini:doorFrame',m=>windows(m,false,true),pillars)
-  part(panel,'mini:doorGlass',m=>windows(m,true,true),glass).castShadow=false
+  const doorTop=joint(panel,'CoupeDoor'),coupe=joint(car,'CoupeTop'),open=joint(car,'Roadster')
+  part(doorTop,'mini:doorPillars',doorPillars,paint)
+  part(doorTop,'mini:doorFrame',m=>windows(m,false,true),pillars)
+  part(doorTop,'mini:doorGlass',m=>windows(m,true,true),glass).castShadow=false
   part(car,'mini:fittings',fittings,paint)
   part(car,'mini:interior',cabin)
-  part(car,'mini:pillars',m=>windows(m,false),pillars)
-  const panes=part(car,'mini:windows',m=>windows(m,true),glass)
+  part(car,'mini:rearSeats',rearSeats).name='RearSeats'
+  part(coupe,'mini:roof',coupeRoof,paint)
+  part(coupe,'mini:pillars',m=>windows(m,false),pillars)
+  const panes=part(coupe,'mini:windows',m=>windows(m,true),glass)
   panes.castShadow=panes.receiveShadow=false
+  part(open,'mini:roadster',roadsterBody,paint)
+  const shield=part(open,'mini:roadsterScreen',roadsterScreen,glass)
+  shield.castShadow=shield.receiveShadow=false
   const lamps=new T.MeshBasicMaterial({vertexColors:true})
   part(car,'mini:lighting',lighting,lamps).castShadow=false
+  part(coupe,'mini:highLamp',({block})=>block(red,0,1.489,1.331,.596,.019,.008),lamps).castShadow=false
   const stops=new T.MeshBasicMaterial({color:0xff3927})
   const brake=part(car,'mini:brakes',({block})=>{
     for(const s of sides)block(0xffffff,s*.565,.619,1.68,.158,.128,.01)
-    block(0xffffff,0,1.489,1.339,.596,.025,.009)
   },stops)
   brake.visible=false
   brake.name='BrakeLamps'
+  part(brake,'mini:highBrake',({block})=>block(0xffffff,0,1.489,1.339,.596,.025,.009),stops).name='HighBrake'
+  part(brake,'mini:deckBrake',({block})=>block(0xffffff,0,1.088,1.522,.5,.02,.012),stops).name='DeckBrake'
   const reverse=part(car,'mini:reverse',({block})=>{
     for(const s of sides)block(cream,s*.564,.417,1.65,.146,.046,.013,.006)
   },new T.MeshBasicMaterial({color:0xf4f9ff}))
@@ -399,6 +478,7 @@ export function playerCar(hero){
     wheels.push({s,front,pivot,rim})
   }
 
+  bodyStyle(car,null)
   const feedback=root.userData.carFeedback={brake:0,gas:0,reverse:0,door:0}
   let door=false,override=null,previous=-1,pitch=0,roll=0,lastSpeed=0
   function toSeat(p){return p.multiply(car.scale).applyQuaternion(car.quaternion).add(car.position).sub(frame.position)}

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {geometry,part} from '../../actors/avatar/avatar-mesh.js'
+import {bodyStyle,roadster} from '../car/car-models.js'
 
 const names={car:'PlayerCar',bike:'Bicycle',board:'Skateboard',scooter:'CampusScooter'}
 const finishes={car:0x25b8a0,bike:0xf3aa26,board:0x13998a,scooter:0x13998a}
@@ -8,7 +9,8 @@ const sides=[-1,1]
 
 function equipment(root){
   const bike=root.getObjectByName('Bicycle'),scooter=root.getObjectByName('CampusScooter'),car=root.getObjectByName('PlayerCar')
-  if(bike){
+  // Riders are dressed more than once, so each fitting is added only the first time.
+  if(bike&&!bike.getObjectByName('CityBasket')){
     const basket=part(bike,'fleet:basket',({line,block})=>{
       block(rubber,0,.774,-.618,.34,.018,.288)
       for(const s of sides){
@@ -32,7 +34,7 @@ function equipment(root){
       block(rubber,0,.748,.594,.224,.022,.423)
     }).name='CycleRack'
   }
-  if(scooter){
+  if(scooter&&!scooter.getObjectByName('TouringCase')){
     const trunk=part(scooter,'fleet:topcase',({block,line})=>{
       for(const s of sides)line(alloy,[s*.13,.69,.56],[s*.16,.813,.82],.016)
       block(rubber,0,.907,.78,.464,.227,.369,.052)
@@ -42,7 +44,7 @@ function equipment(root){
     })
     trunk.name='TouringCase';trunk.visible=false
   }
-  if(car){
+  if(car&&!car.getObjectByName('RoofRails')){
     const roof=part(car,'fleet:roof',({block,line})=>{
       for(const s of sides){
         for(const z of [-.192,.922])block(rubber,s*.465,1.594,z,.063,.164,.1,.025)
@@ -70,8 +72,9 @@ function dress(node,v){
     node.scale.set(v.width/1.66,Math.max(.973,v.height/1.63),v.length/3.36)
     node.userData.radius=v.radius??.296
     node.getObjectByName('RoofRails').visible=v.model===2||v.model===4
-    node.getObjectByName('PanoramicRoof').visible=!!v.glass
+    node.getObjectByName('PanoramicRoof').visible=!!v.glass&&v.model!==roadster
     node.getObjectByName('SportLip').visible=v.model===3
+    bodyStyle(node,v.model)
   }else if(v.mode==='bike'){
     node.getObjectByName('CityBasket').visible=v.style==='basket'
     node.getObjectByName('CycleRack').visible=v.style!=='sport'
@@ -81,7 +84,7 @@ function dress(node,v){
 
 // The five parking styles share the driver's cabin. Pull the rear glass and
 // roof forward for saloons and fastbacks, keeping the bumper and axle fixed.
-const profiles=[.49,.092,0,.35,.035]
+const profiles=[.38,.092,0,.33,.035]
 function rearGlass(y,z,profile){
   return z-profile*T.MathUtils.clamp((z-.65)/.68,0,1)*T.MathUtils.smoothstep(y,.905,1.51)
 }
@@ -122,13 +125,20 @@ function packed(node,mode){
   })
 }
 
-function distanceModel(mode){
-  const node=new T.Mesh(geometry('fleet:distant:'+mode,({loft,block,line,add})=>{
+function distanceModel(mode,open=false){
+  const node=new T.Mesh(geometry('fleet:distant:'+mode+(open?':open':''),({loft,block,line,add})=>{
     const paint=finishes[mode]
     if(mode==='car'){
       loft(paint,[[.185,.754,1.573],[.333,.826,1.67],[.805,.793,1.598],[.913,.744,1.304,.19]],16,.29)
-      loft(0x384e5b,[[.91,.744,1.213,.231],[1.503,.64,.884,.337]],12,.41)
-      loft(0xe3e2d8,[[1.5,.653,.914,.341],[1.617,.553,.771,.35]],12,.48)
+      if(open){
+        loft(rubber,[[.91,.66,.6,-.05],[.93,.66,.58,-.05]],12,.41)
+        block(0x9ccdd9,0,1.18,-.5,1.3,.54,.035,0,[.65,0,0])
+        for(const s of sides)block(paint,s*.344,1.02,.93,.34,.2,.55,.08)
+        block(paint,0,1.098,1.41,1.48,.05,.21)
+      }else{
+        loft(0x384e5b,[[.91,.744,1.213,.231],[1.503,.64,.884,.337]],12,.41)
+        loft(0xe3e2d8,[[1.5,.653,.914,.341],[1.617,.553,.771,.35]],12,.48)
+      }
       for(const s of sides){
         for(const z of [-1.045,1.045])line(rubber,[s*.635,.296,z],[s*.84,.296,z],.296,.296,12)
         block(0xd13328,s*.56,.6,1.653,.21,.132,.051);block(0xffedcc,s*.52,.61,-1.648,.24,.164,.066)
@@ -144,6 +154,50 @@ function distanceModel(mode){
     }
   }),new T.MeshLambertMaterial({vertexColors:true}))
   return packed(node,mode)
+}
+
+// Fit and repaint one model in place. The original geometry is kept in "skins"
+// so that a later colour or body style starts from the factory shape.
+function paintRide(model,v,skins){
+  dress(model,v)
+  const paint=new T.Color(finishes[v.mode]),target=new T.Color(v.color),c=new T.Color()
+  model.traverse(m=>{
+    if(!m.isMesh||!m.geometry.attributes.color)return
+    if(!skins.has(m)){
+      const attr=m.geometry.attributes.color,indices=[]
+      for(let i=0;i<attr.count;i++){
+        c.fromBufferAttribute(attr,i)
+        if(Math.abs(paint.r-c.r)+Math.abs(paint.g-c.g)+Math.abs(paint.b-c.b)<1e-5)indices.push(i)
+      }
+      const rear=[]
+      if(v.mode==='car'&&(m.parent===model||m.parent?.name==='CoupeTop')){
+        const p=m.geometry.attributes.position
+        for(let i=0;i<p.count;i++)if(p.getZ(i)>.65&&p.getY(i)>.905)rear.push(i)
+      }
+      skins.set(m,{original:m.geometry,indices,rear})
+      if(indices.length||rear.length)m.geometry=m.geometry.clone()
+    }
+    const {indices,rear,original}=skins.get(m)
+    if(rear.length){
+      const p=m.geometry.attributes.position,base=original.attributes.position
+      for(const i of rear)p.setZ(i,rearGlass(base.getY(i),base.getZ(i),profiles[v.model]??0))
+      p.needsUpdate=true;m.geometry.computeVertexNormals();m.geometry.boundingSphere=null
+    }
+    if(!indices.length)return
+    const attr=m.geometry.attributes.color
+    for(const i of indices)attr.setXYZ(i,target.r,target.g,target.b)
+    attr.needsUpdate=true
+  })
+}
+
+// The same fittings and paint for a rider who is not in the parking lot.
+export function rideDresser(root){
+  const skins=new Map()
+  return v=>{
+    equipment(root)
+    const model=root.getObjectByName(names[v.mode])
+    if(model)paintRide(model,v,skins)
+  }
 }
 
 export function fleetVisuals(scene,root){
@@ -168,41 +222,14 @@ export function fleetVisuals(scene,root){
     if(model){const base=model.clone();base.visible=true;sources.set(mode,base)}
   }
   function mount(v){
-    const model=root.getObjectByName(names[v.mode]);if(!model)return
-    dress(model,v)
-    const paint=new T.Color(finishes[v.mode]),target=new T.Color(v.color),c=new T.Color()
-    model.traverse(m=>{
-      if(!m.isMesh||!m.geometry.attributes.color)return
-      if(!skins.has(m)){
-        const attr=m.geometry.attributes.color,indices=[]
-        for(let i=0;i<attr.count;i++){
-          c.fromBufferAttribute(attr,i)
-          if(Math.abs(paint.r-c.r)+Math.abs(paint.g-c.g)+Math.abs(paint.b-c.b)<1e-5)indices.push(i)
-        }
-        const rear=[]
-        if(v.mode==='car'&&m.parent===model){
-          const p=m.geometry.attributes.position
-          for(let i=0;i<p.count;i++)if(p.getZ(i)>.65&&p.getY(i)>.905)rear.push(i)
-        }
-        skins.set(m,{original:m.geometry,indices,rear})
-        if(indices.length||rear.length)m.geometry=m.geometry.clone()
-      }
-      const {indices,rear,original}=skins.get(m)
-      if(rear.length){
-        const p=m.geometry.attributes.position,base=original.attributes.position
-        for(const i of rear)p.setZ(i,rearGlass(base.getY(i),base.getZ(i),profiles[v.model]??0))
-        p.needsUpdate=true;m.geometry.computeVertexNormals();m.geometry.boundingSphere=null
-      }
-      if(!indices.length)return
-      const attr=m.geometry.attributes.color
-      for(const i of indices)attr.setXYZ(i,target.r,target.g,target.b)
-      attr.needsUpdate=true
-    })
+    const model=root.getObjectByName(names[v.mode])
+    if(model)paintRide(model,v,skins)
   }
   function template(v,far){
-    const key=far?v.mode+':far':`${v.mode}:${v.style??v.model??'personal'}:${!!v.glass}`
+    const open=v.mode==='car'&&v.model===roadster
+    const key=far?v.mode+(open?':open':'')+':far':`${v.mode}:${v.style??v.model??'personal'}:${!!v.glass}`
     if(!models.has(key)){
-      if(far)models.set(key,distanceModel(v.mode))
+      if(far)models.set(key,distanceModel(v.mode,open))
       else{
         const model=sources.get(v.mode).clone();dress(model,v)
         if(v.mode==='car')for(const wheel of model.children.filter(o=>o.name.endsWith('Axle'))){
