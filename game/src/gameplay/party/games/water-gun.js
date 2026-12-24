@@ -29,9 +29,10 @@ function sight(a,b){
 
 export default {
   id:'water',name:'水枪大战',ref:'水枪 · Splash 对战',players:6,
-  brief:'按住喷水淋透对手，躲在箱子后面，水没了去水龙头接。',
+  brief:'鼠标指哪喷哪，躲在箱子后面，水没了去水龙头接。',
   buttons:{punch:'喷水',jump:'跳',special:'水球'},
-  keys:'WASD 移动 · 按住 J 或鼠标左键喷水 · 拖动鼠标瞄准 · K 扔水球 · 空格 跳',
+  dash:'dodge',
+  keys:'鼠标瞄准，按住左键喷水 · 右键或 K 朝准星扔水球 · Shift 翻身躲开 · WASD 移动 · 右键拖动或 Q/E 转视角',
   touch:'摇杆移动 · 按住"喷水" · 拖动画面瞄准',
   options:[{id:'mode',label:'模式',values:[['ffa','个人混战'],['2v2','2 对 2'],['1v1','1 对 1 单挑']]}],
   size:o=>o?.mode==='1v1'?2:o?.mode==='2v2'?4:6,
@@ -59,6 +60,9 @@ export default {
     function emit(x,y,z,vx,vy,vz,life){const d=pool[next=(next+1)%MAX];d.p.set(x,y,z);d.v.set(vx,vy,vz);d.life=life}
     const balloons=[]
     const guns=new Map()
+    // The ring under the pointer, pale red where the water cannot reach.
+    const reticle=art.add(new T.RingGeometry(.28,.44,28).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:0x9fe8ff,transparent:true,opacity:.95,depthTest:false}),0,0,0)
+    reticle.renderOrder=5;reticle.visible=false
     S.actors.forEach(a=>{
       a.data.team=teams?(a.team??a.index%2):a.index
       Object.assign(a.data,{wet:0,tank:100,out:0,soaks:0,safe:1.5,cool:0,aim:0})
@@ -120,9 +124,10 @@ export default {
     }
     const firing=a=>up(a)&&(a.flag&1)&&a.data.tank>0&&S.phase==='play'
     const G={
-      rules:teams?`${mode==='1v1'?'单挑':'两两组队'}：先淋透对面 ${target} 次的一方赢。\n按住喷水，绿色和木色箱子能挡水，水龙头旁边接水。`
-        :`个人混战：谁先淋透别人 ${target} 次谁赢。\n按住喷水，箱子能挡水，水龙头旁边接水。水球有溅射。`,
-      camDist:6.5,pitch:.32,
+      rules:teams?`${mode==='1v1'?'单挑':'两两组队'}：先淋透对面 ${target} 次的一方赢。\n鼠标瞄准、按住喷水，要对准人才淋得到；箱子能挡水，水龙头旁边接水。`
+        :`个人混战：谁先淋透别人 ${target} 次谁赢。\n鼠标瞄准、按住喷水，要对准人才淋得到；箱子能挡水，水龙头旁边接水。水球有溅射。`,
+      // With a mouse the view is higher, so the whole square can be aimed at.
+      camDist:S.touch?6.5:9.5,pitch:S.touch?.32:.72,
       spawn(i){
         // Team mates start along the same side of the square.
         const a=S.actors[i],k=S.actors.filter(b=>b.data.team===a.data.team).indexOf(a)
@@ -136,15 +141,21 @@ export default {
       speedOf:a=>a.flag&1?.78:1,
       press(a,id){
         if(id==='punch')return true
-        if(id==='special'){if(S.phase==='play')S.report({balloon:1,yaw:-S.state.yaw});return true}
+        if(id==='special'){
+          if(S.phase!=='play')return true
+          // With a mouse the balloon goes where the sight is, however far.
+          const yaw=S.aim(),at=yaw!=null&&S.cursor()
+          S.report(at?{balloon:1,yaw,d:Math.min(9,flat(a.pos,at))}:{balloon:1,yaw:-S.state.yaw})
+          return true
+        }
         return false
       },
       special(a,v){
         if(!v?.balloon||!up(a)||a.data.cool>0)return
         a.data.cool=7
-        const yaw=Number.isFinite(v.yaw)?v.yaw:a.yaw,best=assist(a,yaw,.5)
-        const d=best?Math.min(9,flat(a.pos,best.pos)):6
-        const tx=best?best.pos.x:a.pos.x-Math.sin(yaw)*d,tz=best?best.pos.z:a.pos.z-Math.cos(yaw)*d
+        const aimed=Number.isFinite(v.d),yaw=Number.isFinite(v.yaw)?v.yaw:a.yaw,best=assist(a,yaw,aimed?.1:.5)
+        const d=aimed?Math.max(1.5,Math.min(9,v.d)):best?Math.min(9,flat(a.pos,best.pos)):6
+        const tx=best&&!aimed?best.pos.x:a.pos.x-Math.sin(yaw)*d,tz=best&&!aimed?best.pos.z:a.pos.z-Math.cos(yaw)*d
         a.yaw=yawOf(tx-a.pos.x,tz-a.pos.z)
         S.emit({e:'balloon',by:a.id,x:a.pos.x,z:a.pos.z,tx,tz,t:.35+d*.05})
       },
@@ -152,7 +163,8 @@ export default {
         const firingNow=(S.held('punch')||mouse)&&up(a)&&a.data.tank>.5
         S.setFlag(firingNow?1:0)
         if(firingNow){
-          const yaw=-S.state.yaw,best=assist(a,yaw,.26)
+          // A mouse aims almost unaided; a thumb on the screen gets more help.
+          const aimed=S.aim(),yaw=aimed??-S.state.yaw,best=assist(a,yaw,aimed!=null?.06:.26)
           intent.face=best?yawOf(best.pos.x-a.pos.x,best.pos.z-a.pos.z):yaw
         }
       },
@@ -185,6 +197,7 @@ export default {
           const push=!see||l>7?1:l<4?-.8:0
           intent.x=dx/l*push+(-dz/l)*d.side*.6;intent.z=dz/l*push+dx/l*d.side*.6
           d.burst=(d.burst??0)+dt
+          if(see&&S.time-(d.hitAt??-9)<.25&&S.rng()<dt*2.5*a.skill)intent.dash=yawOf(-dz*d.side,dx*d.side)
           const shooting=see&&l<9.2&&d.burst%1.6<1.05&&d.tank>1
           a.flag=shooting?1:0
           if(shooting)intent.face=yawOf(dx,dz)+d.error
@@ -290,6 +303,13 @@ export default {
         }
         drops.count=n;drops.instanceMatrix.needsUpdate=true
         const me=S.self.data
+        const aim=S.self.alive&&!(me.out>0)&&S.phase!=='over'&&S.aim()!=null&&S.cursor()
+        reticle.visible=!!aim
+        if(aim){
+          const from=S.self.pos,d=flat(from,aim),k=Math.min(1,RANGE/d)
+          reticle.position.set(from.x+(aim.x-from.x)*k,.06,from.z+(aim.z-from.z)*k)
+          reticle.material.color.setHex(d>RANGE?0xffa490:0x9fe8ff)
+        }
         S.tint(Math.min(.55,me.wet/160))
         if(S.phase==='play'&&S.self.alive)S.meter(me.tank/100,0,0,innerWidth-42,innerHeight-132)
       },
@@ -301,7 +321,7 @@ export default {
       dispose(){
         canvas.removeEventListener('pointerdown',down);window.removeEventListener('pointerup',release);window.removeEventListener('blur',release)
         for(const gun of guns.values())gun.removeFromParent()
-        dropGeometry.dispose();dropMaterial.dispose();drops.dispose()
+        dropGeometry.dispose();dropMaterial.dispose();drops.dispose();reticle.material.dispose()
       }
     }
     return G

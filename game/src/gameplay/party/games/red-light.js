@@ -52,7 +52,7 @@ export default {
       redFor=0
     }
     const G={
-      rules:'绿灯（木头人背对你）时往前冲，念到最后一个字就要停住。\n红灯时还在动就淘汰——包括被别人推着动。\n走到终点的按先后排名。',
+      rules:'绿灯（木头人背对你）时往前冲，念到最后一个字就要停住。\nShift 能冲刺赶路或撞人，但红灯时还在动就淘汰——被推着动也算。\n走到终点的按先后排名。',
       camDist:9,pitch:.28,
       speedOf:()=>.92,
       spawn(i,n){
@@ -81,6 +81,8 @@ export default {
         if(going){
           const tx=world(FINISH+1.5,d.lane??p.v),dx=tx.x-a.pos.x,dz=tx.z-a.pos.z,len=Math.hypot(dx,dz)||1,k=.62+a.skill*.3
           intent.x=dx/len*k;intent.z=dz/len*k
+          // The daring ones lunge while the chant still has a way to go.
+          if(light==='green'&&timer>.7&&S.rng()<dt*.22*a.skill)intent.dash=yawOf(dx,dz)
         }else if(light==='red'&&S.rng()<dt*.09){
           const near=S.actors.find(b=>b!==a&&b.alive&&!b.data.done&&b.pos.distanceTo(a.pos)<1.6)
           if(near){a.yaw=yawOf(near.pos.x-a.pos.x,near.pos.z-a.pos.z);intent.punch=true}

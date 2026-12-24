@@ -26,7 +26,8 @@ export default {
   id:'prop',name:'变身躲猫猫',ref:'Prop Hunt',players:7,
   brief:'躲的人变成路上的东西，抓的人限时把他们打出来。打错会被自己震晕。',
   buttons:{punch:'打/叫',jump:'跳',special:'变身'},
-  keys:'WASD 移动 · 空格 跳 · K 变成旁边的东西 · J 打（抓的人）/ 怪叫（躲的人）',
+  dash:'dodge',
+  keys:'左键朝鼠标处打（抓的人）/ 怪叫（躲的人） · 右键或 K 变身 · Shift 冲刺 · 右键拖动或 Q/E 转视角',
   options:[{id:'role',label:'我来',values:[['','随机'],['hide','躲'],['seek','抓']]}],
   create(S){
     const art=S.art
@@ -79,9 +80,9 @@ export default {
       },
       press(a,id){
         if(id==='special'){
-          if(a.data.role!=='hider'){S.shout('你是抓的人','按 J 打东西','small');return true}
+          if(a.data.role!=='hider'){S.shout('你是抓的人','用出拳打可疑的东西','small');return true}
           const p=nearestProp(a)
-          if(!p&&a.data.prop==null){S.shout('离道具近一点','走到东西旁边再按 K','small');return true}
+          if(!p&&a.data.prop==null){S.shout('离道具近一点','走到东西旁边再变身','small');return true}
           S.report({prop:p?p.type:null})
           return true
         }

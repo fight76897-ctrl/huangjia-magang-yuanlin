@@ -13,6 +13,8 @@ import './party.css'
 const {clamp}=T.MathUtils
 export const RUN=4.8
 const GRAVITY=18,JUMP=6.2,RADIUS=.36,REACH=1.75
+// A dash is a short lunge: fast, straight, and costly when it hits nobody.
+const DASH=11,DASH_TIME=.25,DASH_WAIT=2.6,WHIFF=.65
 export const colors=[0xef5b5b,0x4d8ef0,0xf3b23c,0x4fb46a,0xa06be0,0x27bcbc,0xf07ab0,0x97a355]
 const css=c=>'#'+c.toString(16).padStart(6,'0')
 const round=v=>Math.round(v*100)/100
@@ -35,12 +37,15 @@ export function createStage(kit,game,config,net,done){
     camera,state,kit}
   const focus=new T.Vector3(),want=new T.Vector3(),sparks=[]
   let lastSent=0,shownCount=0,spectate=0,snapped=false,overAt=0,leaving=false,G=null,blind=false
+  // 'tackle' knocks over whoever it meets, 'dodge' only moves, false has none.
+  const dashes=game.dash??'tackle'
 
   // ---------------------------------------------------------------- the players
   for(const [index,p] of config.players.entries()){
     const a={...p,index,pos:new T.Vector3(),move:new T.Vector3(),push:new T.Vector3(),vy:0,yaw:0,speed:0,phase:index*1.7,
       alive:true,outAt:0,down:0,downTotal:1,stun:0,hits:0,hitAt:-9,invuln:0,punches:0,punchAt:-9,striking:false,side:'R',fallSide:1,
-      ground:true,jumpH:0,score:0,flag:0,data:{},person:null,tag:null,goal:null,think:S.rng(),skill:.85+S.rng()*.3}
+      ground:true,jumpH:0,score:0,flag:0,data:{},person:null,tag:null,goal:null,think:S.rng(),skill:.85+S.rng()*.3,
+      dash:null,dashAt:-9,dashes:0,tackle:null,leanAt:-9,aimYaw:0,aimUntil:-9}
     a.isSelf=p.id===config.selfId
     a.local=a.isSelf||(!!p.bot&&authority)
     a.color=p.color??colors[index%colors.length]
@@ -72,12 +77,16 @@ export function createStage(kit,game,config,net,done){
   title.textContent=game.name
   el('.pt-exit').onclick=()=>kit.finish()
 
-  const touch=matchMedia('(pointer:coarse)').matches
+  const touch=matchMedia('(pointer:coarse)').matches||document.body.classList.contains('hud-touch')
+  S.touch=touch
+  const action=(id,name,key,code,main)=>({id,name,key:game.keyNames?.[id]??key,code:game.codes?.[id]??code,main,button:game.mouse?.[id]})
   const pad=courtPad([
-    {id:'punch',name:game.buttons?.punch??'出拳',key:'J',code:['KeyJ','KeyZ','KeyF'],main:true},
-    {id:'jump',name:game.buttons?.jump??'跳',key:'空格',code:['Space']},
-    ...(game.buttons?.special?[{id:'special',name:game.buttons.special,key:'K',code:['KeyK','KeyX']}]:[])
-  ],{hint:{keys:game.keys??'WASD 移动 · 空格 跳 · J 出拳 · 拖动鼠标转视角（Q/E）',touch:game.touch??'摇杆移动 · 拖动画面转视角'}})
+    action('punch',game.buttons?.punch??'出拳',touch?'J':'左键 / J',['KeyJ','KeyZ','KeyF'],true),
+    action('jump',game.buttons?.jump??'跳','空格',['Space']),
+    ...(game.buttons?.special?[action('special',game.buttons.special,touch?'K':'右键 / K',['KeyK','KeyX'])]:[]),
+    ...(dashes?[action('dash','冲刺','Shift',['ShiftLeft','ShiftRight','KeyL'])]:[])
+  ],{hint:{keys:(game.keys??'WASD 移动 · 空格 跳 · 左键朝鼠标处出拳 · Shift 冲刺扑人，扑空会踉跄 · 右键拖动或 Q/E 转视角').split(' · ').join('\n'),
+    touch:game.touch??'摇杆移动 · 拖动画面转视角'}})
   pad.listen(id=>press(id),id=>release(id))
   pad.show(true)
   document.querySelector('#courtPad')?.classList.add('party')
@@ -85,14 +94,47 @@ export function createStage(kit,game,config,net,done){
   on(window,'keydown',e=>{if(e.code==='KeyQ'||e.code==='KeyE'){e.preventDefault();turning.add(e.code)}})
   on(window,'keyup',e=>turning.delete(e.code))
   on(window,'blur',()=>turning.clear())
-  // A click that did not drag the view throws a punch.
+
+  // ------------------------------------------------------- aiming with a mouse
+  // The left button hits toward the pointer, the right one turns the view (or,
+  // clicked without dragging, uses the second action).
   const canvas=document.querySelector('#scene')
-  let down=null
-  on(canvas,'pointerdown',e=>{if(e.pointerType==='mouse'&&e.button===0)down={x:e.clientX,y:e.clientY,at:performance.now()}})
-  on(canvas,'pointerup',e=>{
-    if(down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<6&&performance.now()-down.at<300){press('punch');release('punch')}
-    down=null
-  })
+  const ray=new T.Raycaster(),ndc=new T.Vector2(),level=new T.Plane(new T.Vector3(0,1,0),0),point=new T.Vector3()
+  let pointer=null,mouseUser=false,clicking=false,right=null
+  on(window,'pointermove',e=>{if(e.pointerType==='mouse')pointer={x:e.clientX,y:e.clientY}})
+  if(!game.mouse){
+    on(canvas,'pointerdown',e=>{
+      if(e.pointerType!=='mouse')return
+      pointer={x:e.clientX,y:e.clientY}
+      if(e.button===0){e.preventDefault();mouseUser=clicking=true;press('punch')}
+      else if(e.button===2)right={x:e.clientX,y:e.clientY,at:performance.now()}
+    })
+    on(window,'pointerup',e=>{
+      if(e.button===0&&clicking){clicking=false;release('punch')}
+      else if(e.button===2&&right){
+        if(game.buttons?.special&&Math.hypot(e.clientX-right.x,e.clientY-right.y)<6&&performance.now()-right.at<300){press('special');release('special')}
+        right=null
+      }
+    })
+    on(window,'blur',()=>{clicking=false;right=null})
+  }
+  // Where the pointer is on the level the player stands on.
+  S.cursor=()=>{
+    if(!pointer)return null
+    const r=canvas.getBoundingClientRect()
+    ndc.set((pointer.x-r.left)/r.width*2-1,1-(pointer.y-r.top)/r.height*2)
+    camera.updateMatrixWorld();ray.setFromCamera(ndc,camera)
+    level.constant=-(S.self.pos.y+1)
+    // Pointing over the horizon: far along the same heading.
+    return ray.ray.intersectPlane(level,point)??point.copy(ray.ray.direction).setY(0).normalize().multiplyScalar(30).add(S.self.pos)
+  }
+  // The way somebody playing with a mouse wants to face; null without one.
+  S.aim=()=>{
+    const p=mouseUser&&S.cursor()
+    if(!p)return null
+    const dx=p.x-S.self.pos.x,dz=p.z-S.self.pos.z
+    return Math.hypot(dx,dz)>.25?yawOf(dx,dz):null
+  }
 
   S.shout=(a,b='',tone='')=>pad.shout(a,b,tone)
   S.label=(id,name)=>pad.label(id,name)
@@ -119,13 +161,34 @@ export function createStage(kit,game,config,net,done){
     return true
   }
   S.punchStart=startPunch
+  function startDash(a,yaw){
+    if(!dashes||!canAct(a)||a.fixed||a.local&&!a.ground||S.now-a.dashAt<DASH_WAIT)return false
+    a.dashAt=a.leanAt=S.now;a.dashes++;a.yaw=yaw;a.aimUntil=-9
+    const dx=-Math.sin(yaw),dz=-Math.cos(yaw)
+    a.dash={until:S.now+DASH_TIME,dx,dz}
+    if(authority&&dashes==='tackle')a.tackle={at:S.now,x:a.pos.x,z:a.pos.z,dx,dz}
+    if(a.isSelf)chime(240,.14,.06,90)
+    return true
+  }
+  S.dashStart=startDash
+  // The player lunges the way they are running, else the way they look.
+  function dash(a){
+    const s=pad.stick,yaw=state.yaw,x=Math.cos(yaw)*s.x-Math.sin(yaw)*s.z,z=Math.sin(yaw)*s.x+Math.cos(yaw)*s.z
+    const heading=Math.hypot(x,z)>.2?yawOf(x,z):S.aim()??a.yaw
+    if(startDash(a,heading)&&!authority)S.send({t:'act',a:'dash',yaw:heading,x:a.pos.x,y:a.pos.y,z:a.pos.z},config.authority)
+  }
   function press(id){
     const a=S.self
     if(S.phase==='over')return
     if(!a.alive){if(id==='punch')spectate++;return}
+    if((id==='punch'||id==='special')&&canAct(a)){
+      const yaw=S.aim()
+      if(yaw!=null){a.yaw=a.aimYaw=yaw;a.aimUntil=S.now+punchTime}
+    }
     if(G.press?.(a,id))return
     if(S.phase!=='play')return
     if(id==='jump'){a.wantJump=true;return}
+    if(id==='dash')return dash(a)
     if(id==='punch'){
       if(!startPunch(a))return
       if(!authority)S.send({t:'act',a:'punch',yaw:a.yaw,x:a.pos.x,y:a.pos.y,z:a.pos.z},config.authority)
@@ -181,7 +244,7 @@ export function createStage(kit,game,config,net,done){
     if(ev.e==='hit'&&a){
       a.stun=ev.stun;a.invuln=.25;a.fallSide=ev.side
       if(ev.down>0){a.down=a.downTotal=ev.down}
-      if(a.local){a.push.x=ev.px;a.push.z=ev.pz;a.vy=Math.max(a.vy,ev.vy);a.ground=false}
+      if(a.local){a.push.x=ev.px;a.push.z=ev.pz;a.vy=Math.max(a.vy,ev.vy);a.ground=false;a.dash=null}
       if(!ev.quiet){spark(a.pos.x,a.pos.y+1.25,a.pos.z,ev.down>0?'砰！':'啪！');if(a.isSelf||ev.by===S.self.id)chime(ev.down>0?120:170,.12,.1,70)}
     }else if(ev.e==='out'&&a&&a.alive){
       a.alive=false;a.outAt=S.now;S.outs.push(a);a.down=a.downTotal=Math.max(a.down,1.6)
@@ -190,11 +253,16 @@ export function createStage(kit,game,config,net,done){
       else S.feed(`${a.name} 淘汰了${ev.why?' · '+ev.why:''}`)
     }else if(ev.e==='spawn'&&a){
       a.pos.set(ev.x,ev.y,ev.z);a.yaw=ev.yaw;a.vy=0;a.push.set(0,0,0);a.move.set(0,0,0);a.down=a.stun=0;a.invuln=1;a.ground=true
-      a.net=null;a.teleport=S.now
+      a.net=null;a.teleport=S.now;a.dash=a.tackle=null
       if(a.isSelf)snapped=false
     }else if(ev.e==='shout'){
       if(!ev.to||ev.to===S.self.id)S.shout(ev.title,ev.sub,ev.tone)
       if(ev.beep)chime(...ev.beep)
+    }else if(ev.e==='whiff'&&a){
+      a.stun=Math.max(a.stun,WHIFF)
+      if(a.local){a.dash=null;a.move.multiplyScalar(.25)}
+      spark(a.pos.x,a.pos.y+1.5,a.pos.z,'扑空')
+      if(a.isSelf)chime(130,.2,.08,70)
     }else if(ev.e==='splash'){
       spark(ev.x,(G.waterY??-1.3),ev.z,'扑通！');chime(160,.3,.1,80)
     }else if(ev.e==='end')finish(ev)
@@ -240,9 +308,11 @@ export function createStage(kit,game,config,net,done){
     const k=frozen||!a.alive?0:a.stun>0?.3:1
     const speed=RUN*(G.speedOf?.(a)??1),tx=intent.x*speed*k,tz=intent.z*speed*k
     const f=Math.min(1,(a.ground?13:3.5)*dt)
-    a.move.x+=(tx-a.move.x)*f;a.move.z+=(tz-a.move.z)*f
+    const lunge=!frozen&&a.dash&&S.now<a.dash.until?a.dash:null
+    if(lunge){a.move.x=lunge.dx*DASH;a.move.z=lunge.dz*DASH}
+    else{a.move.x+=(tx-a.move.x)*f;a.move.z+=(tz-a.move.z)*f}
     const drag=Math.exp(-(a.ground?4.2:.9)*dt);a.push.x*=drag;a.push.z*=drag
-    if(intent.jump&&a.ground&&!frozen&&a.stun<=0){a.vy=JUMP*(G.jumpOf?.(a)??1);a.ground=false;if(a.isSelf)chime(380,.08,.03,620)}
+    if(intent.jump&&a.ground&&!frozen&&!lunge&&a.stun<=0){a.vy=JUMP*(G.jumpOf?.(a)??1);a.ground=false;if(a.isSelf)chime(380,.08,.03,620)}
     a.vy=Math.max(-22,a.vy-GRAVITY*dt)
     const px=a.pos.x,pz=a.pos.z,py=a.pos.y
     a.pos.x+=(a.move.x+a.push.x)*dt;a.pos.z+=(a.move.z+a.push.z)*dt;a.pos.y+=a.vy*dt
@@ -253,8 +323,11 @@ export function createStage(kit,game,config,net,done){
     else a.ground=false
     a.jumpH=floor==null?0:Math.max(0,a.pos.y-floor)
     a.speed=Math.hypot(a.pos.x-px,a.pos.z-pz)/Math.max(dt,1e-3)
-    if(!frozen&&(intent.x||intent.z))a.yaw=turnTo(a.yaw,yawOf(intent.x,intent.z),dt*13)
-    if(intent.face!=null&&!frozen)a.yaw=turnTo(a.yaw,intent.face,dt*16)
+    if(frozen||lunge)return
+    // Somebody aiming keeps facing that way while running another.
+    if(intent.face!=null)a.yaw=turnTo(a.yaw,intent.face,dt*16)
+    else if(a.aimUntil>S.now)a.yaw=a.aimYaw
+    else if(intent.x||intent.z)a.yaw=turnTo(a.yaw,yawOf(intent.x,intent.z),dt*13)
   }
 
   // Somebody on another screen: follow what that screen says.
@@ -311,6 +384,27 @@ export function createStage(kit,game,config,net,done){
     if(best)S.hit(best,a,{dir:f,force:G.punchForce??6.5})
   }
 
+  // Sweep the path a lunge has covered: the first body on it goes down.
+  function tackles(){
+    for(const a of S.actors){
+      const t=a.tackle
+      if(!t)continue
+      if(!a.alive||a.down>0||a.held){a.tackle=null;continue}
+      const age=S.now-t.at,reach=Math.min(age,DASH_TIME)*DASH+.35
+      const found=S.actors.find(b=>{
+        if(b===a||!b.alive||b.invuln>0||b.held||G.friendly?.(a,b)||Math.abs(b.pos.y-a.pos.y)>1.2)return false
+        const x=b.pos.x-t.x,z=b.pos.z-t.z,along=x*t.dx+z*t.dz
+        if(along<-.2||along>reach+.45)return false
+        const s=Math.max(0,Math.min(along,reach))
+        return Math.hypot(x-t.dx*s,z-t.dz*s)<.85
+      })
+      if(found){
+        a.tackle=null
+        if(!G.punch?.(a,found))S.hit(found,a,{dir:{x:t.dx,z:t.dz},force:G.tackleForce??8,up:3.2,down:G.tackleDown??1.1})
+      }else if(age>DASH_TIME+.06){a.tackle=null;if(!G.noWhiff)S.emit({e:'whiff',id:a.id})}
+    }
+  }
+
   // ---------------------------------------------------------------- drawing
   function spark(x,y,z,words){
     const s=makeTextSprite(words,'rgba(255,214,70,.95)','#5a2b00',34,14,6)
@@ -323,7 +417,9 @@ export function createStage(kit,game,config,net,done){
     root.visible=!gone&&!G.hidden?.(a)
     a.tag.visible=root.visible&&!G.hideTag?.(a)
     if(gone)return
-    root.position.copy(a.pos);root.rotation.set(0,a.yaw,0)
+    // Lunging leans the whole body forward.
+    const lean=(S.now-a.leanAt)/.32
+    root.position.copy(a.pos);root.rotation.set(lean<1&&a.down<=0?-.8*Math.sin(Math.PI*lean):0,a.yaw,0,'YXZ')
     if(G.animate?.(a,dt))return
     const v=a.down>0?0:Math.min(a.speed,RUN*1.35)
     if(v>.05)a.phase+=gaitPhase(v*dt,v)
@@ -359,6 +455,7 @@ export function createStage(kit,game,config,net,done){
   function panel(){
     const h=G.hud?.()??{}
     text(info,h.info??'')
+    if(dashes){const left=DASH_WAIT-(S.now-S.self.dashAt);S.label('dash',left>0?`冲刺 ${Math.ceil(left)}`:'冲刺')}
     text(timeText,h.time!=null?`${Math.floor(Math.max(0,h.time)/60)}:${String(Math.floor(Math.max(0,h.time)%60)).padStart(2,'0')}`:'')
     const rows=S.actors.map(a=>[a,h.tag?.(a)??(a.alive?'':'出局')])
     const key=rows.map(([a,t])=>a.id+':'+t+a.alive).join('|')
@@ -377,19 +474,20 @@ export function createStage(kit,game,config,net,done){
   function pack(){
     return {t:'s',c:round(S.time),ph:S.phase,
       a:S.actors.map(a=>[a.bot?round(a.pos.x):0,a.bot?round(a.pos.y):0,a.bot?round(a.pos.z):0,a.bot?round(a.yaw):0,a.bot?round(a.speed):0,
-        round(a.down),a.punches,a.alive?1:0,a.score,a.flag]),
+        round(a.down),a.punches,a.alive?1:0,a.score,a.flag,a.dashes]),
       g:G.pack?.()}
   }
   function unpack(d){
     // Glide toward the authority's clock so that moving hazards do not jump.
     if(Math.abs(d.c-S.time)<.6)S.time+=(d.c-S.time)*.2;else S.time=d.c
     if(S.phase==='intro'&&d.ph==='play')S.now=Math.max(S.now,3.5)
-    d.a.forEach(([x,y,z,yaw,v,down,punches,alive,score,flag],i)=>{
+    d.a.forEach(([x,y,z,yaw,v,down,punches,alive,score,flag,lunges],i)=>{
       const a=S.actors[i];if(!a)return
       if(a.bot)a.net={x,y,z,yaw,v}
       if(!a.isSelf){
         if(punches>a.punches){a.punchAt=S.now;a.side=punches%2?'R':'L'}
         a.punches=punches;a.flag=flag
+        if(lunges>a.dashes){a.dashes=lunges;a.leanAt=S.now}
         if(down>a.down+.15){a.down=down;a.downTotal=Math.max(down,1.5)}
       }
       a.score=score
@@ -407,6 +505,8 @@ export function createStage(kit,game,config,net,done){
       if(d.a==='flag'){a.flag=d.v|0;return}
       if(Number.isFinite(d.x)){a.pos.set(d.x,d.y,d.z);a.yaw=+d.yaw||0}
       if(d.a==='punch'){a.punchAt=-9;startPunch(a)}
+      // Their own screen keeps the cooldown; allow for a late message.
+      else if(d.a==='dash'){if(S.now-a.dashAt>DASH_WAIT-.6)a.dashAt=-99;startDash(a,a.yaw)}
       else if(d.a==='special')G.special?.(a,d.v)
       return
     }
@@ -426,6 +526,9 @@ export function createStage(kit,game,config,net,done){
   // ---------------------------------------------------------------- the round
   G=game.create(S)
   S.game=G
+  // The controls stay up through the countdown and the first moments.
+  let hinting=true
+  pad.hint()
   const spawns=S.actors.map((a,i)=>G.spawn(i,S.actors.length,a))
   if(G.waterY==null&&G.killY!=null)G.waterY=G.killY+1
   S.actors.forEach((a,i)=>{
@@ -455,6 +558,7 @@ export function createStage(kit,game,config,net,done){
         G.start?.()
       }
     }else if(S.phase==='play')S.time+=dt
+    if(hinting&&(S.phase==='over'||S.time>7)){hinting=false;pad.hint('')}
 
     for(const a of S.actors){
       if(a.invuln>0)a.invuln-=dt
@@ -473,6 +577,7 @@ export function createStage(kit,game,config,net,done){
       }else if(S.phase==='play'&&a.alive){
         intent=G.bot(a,dt)??intent
         if(intent.punch)startPunch(a)
+        if(intent.dash!=null)startDash(a,intent.dash)
         if(intent.special)G.special?.(a,intent.special)
       }
       simulate(a,intent,dt)
@@ -481,6 +586,7 @@ export function createStage(kit,game,config,net,done){
     state.speed=S.self.speed
     separate()
     if(authority&&S.phase==='play'){
+      tackles()
       for(const a of S.actors){
         if(a.striking&&S.now-a.punchAt>=punchStrike){a.striking=false;if(a.alive)strike(a)}
         if(a.alive&&G.killY!=null&&a.pos.y<G.killY){
@@ -518,9 +624,9 @@ export function createStage(kit,game,config,net,done){
     for(const p of sparks){p.s.material.map.dispose();p.s.material.dispose()}
     G.dispose?.()
     art.dispose()
-    hero.root.visible=true;hero.root.rotation.order='XYZ'
+    hero.root.visible=true;hero.root.rotation.x=hero.root.rotation.z=0;hero.root.rotation.order='XYZ'
     done.closed?.()
   }
 
-  return {own:true,stage:S,update,press(){},dispose}
+  return {own:true,aims:!game.mouse,stage:S,update,press(){},dispose}
 }

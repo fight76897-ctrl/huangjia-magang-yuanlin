@@ -16,6 +16,8 @@ export default {
   id:'carball',name:'车球大战',ref:'Rocket League',players:4,teams:2,
   brief:'开碰碰车踢大球。加速、起跳、漂移，撞爆对手让他重生。',
   buttons:{punch:'加速',jump:'跳',special:'漂移'},
+  // No body to lunge with.
+  dash:false,
   keys:'W 前进 · S 刹车/倒车 · A D 转向 · J 加速 · 空格 跳 · K 漂移 · C 切换球镜头',
   touch:'摇杆推前开车、左右转向',
   options:[{id:'size',label:'人数',values:[['4','2 对 2'],['2','1 对 1'],['6','3 对 3']]}],

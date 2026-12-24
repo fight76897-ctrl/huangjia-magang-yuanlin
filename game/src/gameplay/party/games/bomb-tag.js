@@ -9,7 +9,7 @@ const crates=[[-4.5,-3.5,.9,.9],[4.5,3.5,.9,.9],[-4,5,1.4,.5],[4,-5,1.4,.5],[0,0
 
 export default {
   id:'bomb',name:'传炸弹',ref:'Crab Game「Hot Potato」',players:8,
-  brief:'拿到炸弹就追上别人打一下传出去，倒计时结束还在手里的出局。',
+  brief:'拿到炸弹就追上别人打中或扑中传出去，倒计时结束还在手里的出局。',
   buttons:{punch:'出拳/传',jump:'跳'},
   create(S){
     const art=S.art
@@ -40,8 +40,8 @@ export default {
       for(const a of picked)S.emit({e:'got',id:a.id})
     }
     const G={
-      rules:'炸弹冒红光的人要在爆炸前打中别人，把炸弹传出去。\n拿着炸弹跑得稍快一点；箱子可以用来绕人。\n最后活下来的人赢。',
-      camDist:10,pitch:.55,reach:1.85,
+      rules:'炸弹冒红光的人要在爆炸前打中别人，把炸弹传出去。\nShift 冲刺扑中也算传，扑空会踉跄；躲的人也能靠冲刺逃开。\n拿着炸弹跑得稍快一点；箱子可以用来绕人。最后活下来的人赢。',
+      camDist:10,pitch:.55,reach:1.85,tackleDown:.8,
       spawn(i,n){const a=i/n*Math.PI*2;return {x:C.x+Math.cos(a)*7,z:C.z+Math.sin(a)*7,y:0,yaw:yawOf(-Math.cos(a),-Math.sin(a))}},
       floor:()=>0,
       collide(a){keepInCircle(a.pos,C.x,C.z,R);if(a.pos.y<1.05)for(const b of crates)pushOutBox(a.pos,b)},
@@ -70,6 +70,7 @@ export default {
           const dx=prey.pos.x-a.pos.x,dz=prey.pos.z-a.pos.z,len=Math.hypot(dx,dz)||1
           intent.x=dx/len;intent.z=dz/len
           if(len<1.55&&S.rng()<dt*7){a.yaw=yawOf(dx,dz);intent.punch=true}
+          else if(len>1.9&&len<3.1&&S.rng()<dt*1.2*a.skill)intent.dash=yawOf(dx,dz)
         }else{
           if(d.think<=0){
             d.think=.25+S.rng()*.35
@@ -87,6 +88,7 @@ export default {
             d.hop=danger>4&&S.rng()<.12
           }
           if(d.dir){intent.x=d.dir.x;intent.z=d.dir.z}
+          if(d.dir&&S.rng()<dt*1.1*a.skill&&S.alive().some(b=>isHolder(b)&&flat(a.pos,b.pos)<2.6))intent.dash=yawOf(d.dir.x,d.dir.z)
           if(d.hop){intent.jump=true;d.hop=false}
         }
         return intent
@@ -105,7 +107,7 @@ export default {
       apply(ev){
         if(ev.e==='got'){
           const a=S.byId(ev.id)
-          if(a===S.self){S.shout('炸弹在你手里！','追上别人按 J 传出去','bad');S.chime(220,.25,.14,440)}
+          if(a===S.self){S.shout('炸弹在你手里！','打中或扑中别人传出去','bad');S.chime(220,.25,.14,440)}
           else if(ev.by===S.self.id){S.shout('传出去了！','快跑','good')}
         }else if(ev.e==='boom'){
           boomAt=S.now;blast.position.set(ev.x,1,ev.z)

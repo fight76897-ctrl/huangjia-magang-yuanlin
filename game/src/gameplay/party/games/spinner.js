@@ -45,7 +45,7 @@ export default {
     }
     const knock=(a,dir)=>S.hit(a,null,{dir,force:9.5,up:4.2,down:1.1})
     const G={
-      rules:'红色低杆扫过来时按空格跳过去；紫色高杆经过时不要跳。\n被扫中会飞出去，掉进湖里出局。\n可以出拳把别人推到杆子上。',
+      rules:'红色低杆扫过来时按空格跳过去；紫色高杆经过时不要跳。\n被扫中会飞出去，掉进湖里出局。\n出拳或 Shift 冲撞能把别人顶到杆子上、撞下水，撞空会踉跄。',
       camDist:11,pitch:.62,camFloor:TOP,killY:waterLevel-.9,
       spawn(i,n){const a=(i+.5)/n*Math.PI*2;return {x:C.x+Math.cos(a)*4,z:C.z+Math.sin(a)*4,y:TOP,yaw:yawOf(-Math.cos(a),-Math.sin(a))}},
       floor:(x,z,y)=>y<TOP-.45?null:raft.holds(x,z)?TOP:null,
@@ -74,6 +74,11 @@ export default {
         if(d.lead==null&&arrive<.9){d.lead=.25+(S.rng()-.5)*.16/a.skill;if(S.rng()<.07/a.skill)d.lead=-1}
         const above=Math.abs(wrap(phi-high(S.time+arrive)))<.5
         if(d.lead!=null&&arrive<d.lead&&a.ground&&!(above&&S.rng()<.6)){intent.jump=true;d.lead=-1}
+        // Somebody dawdling near the rim is worth a charge.
+        if(S.time>6&&S.rng()<dt*.6*a.skill&&r<edge-2){
+          const prey=S.actors.find(b=>b!==a&&b.alive&&b.down<=0&&flat(a.pos,b.pos)>1.6&&flat(a.pos,b.pos)<3&&Math.hypot(b.pos.x-C.x,b.pos.z-C.z)>r+1.2)
+          if(prey)intent.dash=yawOf(prey.pos.x-a.pos.x,prey.pos.z-a.pos.z)
+        }
         if(S.rng()<dt*.35){
           const near=S.actors.find(b=>b!==a&&b.alive&&flat(a.pos,b.pos)<1.5)
           if(near){a.yaw=yawOf(near.pos.x-a.pos.x,near.pos.z-a.pos.z);intent.punch=true}

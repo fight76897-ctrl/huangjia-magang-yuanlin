@@ -43,7 +43,7 @@ export default {
     // Which floor somebody stands on right now.
     const layerOf=a=>floors.findIndex(y=>Math.abs(a.pos.y-y)<.12)
     const G={
-      rules:'站过的砖过一会儿就掉，别停在原地。\n跳着走能少踩几块；掉到下一层还能继续，掉进湖里出局。\n可以出拳把别人打下去。',
+      rules:'站过的砖过一会儿就掉，别停在原地。\n跳着走能少踩几块；掉到下一层还能继续，掉进湖里出局。\n出拳或 Shift 冲撞能把别人打下去，撞空会踉跄。',
       camDist:10.5,pitch:.78,camFloor:waterLevel+2,killY:waterLevel-.2,speedOf:()=>.85,
       spawn(i,n){
         const a=i/n*Math.PI*2,c=cells[cellAt(C.x+Math.cos(a)*9,C.z+Math.sin(a)*9)]

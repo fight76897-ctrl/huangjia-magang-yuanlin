@@ -41,8 +41,8 @@ export default {
     }
     const sit=(a,i)=>{seats[i]=a.id;S.emit({e:'sit',id:a.id,i})}
     const G={
-      rules:'音乐响着的时候在圈外走动，音乐一停马上坐到椅子上。\n椅子比人少一把；坐下的人 1 秒半内还能被推下来。\n最后剩下的人赢。',
-      camDist:9,pitch:.6,
+      rules:'音乐响着的时候在圈外走动，音乐一停马上坐到椅子上。\nShift 能冲刺抢座，也能把人撞倒；坐下的人 1 秒半内还能被推下来。\n椅子比人少一把，最后剩下的人赢。',
+      camDist:9,pitch:.6,noWhiff:true,
       spawn(i,n){const a=i/n*Math.PI*2;return {x:C.x+Math.cos(a)*5.5,z:C.z+Math.sin(a)*5.5,y:0,yaw:yawOf(-Math.sin(a),Math.cos(a))}},
       floor:()=>0,
       collide(a){
@@ -93,6 +93,7 @@ export default {
         if(best){
           const dx=best.x-a.pos.x,dz=best.z-a.pos.z,l=Math.hypot(dx,dz)||1
           intent.x=dx/l;intent.z=dz/l
+          if(l>1.8&&l<3.6&&S.rng()<dt*1.4*a.skill)intent.dash=yawOf(dx,dz)
           const rival=S.actors.find(b=>b!==a&&b.alive&&b.data.chair==null&&flat(a.pos,b.pos)<1.3&&flat(b.pos,best)<dist)
           if(rival&&S.rng()<dt*3){a.yaw=yawOf(rival.pos.x-a.pos.x,rival.pos.z-a.pos.z);intent.punch=true}
         }else{

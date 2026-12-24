@@ -9,9 +9,9 @@ const C={x:70,z:-468},TOP=waterLevel+1.2,INNER=5.6,R=11,CALM=4,SHRINK=45
 
 export default {
   id:'brawl',name:'落水大乱斗',ref:'Party Animals · Gang Beasts',players:8,
-  brief:'湖面浮台上互殴：打晕、抓起来、扔进水里。浮台会一块块掉下去。',
+  brief:'湖面浮台上互殴：打晕、冲撞、抓起来扔进水里。浮台会一块块掉下去。',
   buttons:{punch:'出拳',jump:'跳',special:'抓/扔'},
-  keys:'WASD 移动 · 空格 跳 · J 出拳 · K 抓起/扔出 · 拖动鼠标转视角',
+  keys:'左键朝鼠标处出拳 · 右键或 K 抓起/朝鼠标方向扔 · Shift 冲撞 · 空格 跳 · 右键拖动或 Q/E 转视角',
   create(S){
     const art=S.art
     const raft=sectors(art,{x:C.x,z:C.z,top:TOP,inner:INNER,outer:R,count:12,colors:[0xd9a066,0xc98a4b],start:SHRINK,gap:3.4,random:S.rng})
@@ -43,7 +43,7 @@ export default {
       if(best)S.emit({e:'grab',by:a.id,id:best.id})
     }
     const G={
-      rules:'J 出拳，连中三下会倒地；K 把人抓起来，再按一次扔出去。\n被抓住时狂按 J 或空格能挣脱。\n掉进湖里出局，浮台会越来越小。',
+      rules:'出拳连中三下会倒地；抓人后再按一次，朝鼠标指的方向扔出去。\nShift 冲撞能直接撞倒人，撞空自己会踉跄。\n被抓住时狂按出拳或空格能挣脱。掉进湖里出局，浮台会越来越小。',
       camDist:10.5,pitch:.6,camFloor:TOP,killY:waterLevel-.9,punchForce:5.6,
       spawn(i,n){const a=i/n*Math.PI*2;return {x:C.x+Math.cos(a)*7,z:C.z+Math.sin(a)*7,y:TOP,yaw:yawOf(-Math.cos(a),-Math.sin(a))}},
       floor:(x,z,y)=>y<TOP-.45?null:raft.holds(x,z)?TOP:null,
@@ -110,6 +110,8 @@ export default {
         if(foe?.alive){
           const dx=foe.pos.x-a.pos.x,dz=foe.pos.z-a.pos.z,l=Math.hypot(dx,dz)||1
           intent.x=dx/l*.9;intent.z=dz/l*.9
+          // Charge somebody a few steps off, unless that means charging into the lake.
+          if(foe.down<=0&&l>1.9&&l<3.2&&S.rng()<dt*.45*a.skill&&raft.holds(a.pos.x+dx/l*3.4,a.pos.z+dz/l*3.4))intent.dash=yawOf(dx,dz)
           if(l<1.5){
             if(foe.down>0&&S.rng()<dt*1.6){a.yaw=yawOf(dx,dz);intent.special=true}
             else if(foe.down<=0&&S.rng()<dt*1.3*a.skill){a.yaw=yawOf(dx,dz);intent.punch=true}

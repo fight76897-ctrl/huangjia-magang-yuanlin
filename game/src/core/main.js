@@ -849,6 +849,8 @@ async function boot(){
   addEventListener('keyup',e=>keys.delete(e.code))
   canvas.onpointerdown=e=>{
     if(drag||state.paused||state.aerial||state.wheelOpen)return
+    // Party games aim and hit with the left button; the right one turns the view.
+    if(session?.aims&&e.pointerType==='mouse'&&e.button===0)return
     document.activeElement?.blur();capture(e);drag={x:e.clientX,y:e.clientY,id:e.pointerId}
   }
   canvas.onpointermove=e=>{
