@@ -1,10 +1,10 @@
 // Football in bumper cars on the infield, after Rocket League: drive into the
-// ball, boost, hop, drift, and wreck the other side with a full-speed hit.
+// ball, boost, hop, flip into it, drift, and wreck the other side at full speed.
 import * as T from 'three'
 import {stadium,trackPoint} from '../../../world/map/layout.js'
 import {facing,flat,colors} from '../stage.js'
 
-const HALF=23,WIDE=14,GOAL=5.3,DEPTH=3,BALL=1.15,TIME=120,EXTRA=30
+const HALF=23,WIDE=14,GOAL=5.3,DEPTH=3,BALL=1.15,TIME=120,EXTRA=30,FLIP=.45,MID_UP=.6
 const cos=Math.cos(stadium.yaw),sin=Math.sin(stadium.yaw)
 const world=(u,v)=>{const [x,z]=trackPoint(u,v);return {x,z}}
 const local=(x,z)=>({u:(x-stadium.x)*cos+(z-stadium.z)*sin,v:-(x-stadium.x)*sin+(z-stadium.z)*cos})
@@ -14,11 +14,12 @@ const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
 
 export default {
   id:'carball',name:'车球大战',ref:'Rocket League',players:4,teams:2,
-  brief:'开碰碰车踢大球。加速、起跳、漂移，撞爆对手让他重生。',
+  brief:'开碰碰车踢大球。加速、起跳翻滚、漂移，撞爆对手让他重生。',
   buttons:{punch:'加速',jump:'跳',special:'漂移'},
-  // No body to lunge with.
-  dash:false,
-  keys:'W 前进 · S 刹车/倒车 · A D 转向 · J 加速 · 空格 跳 · K 漂移 · C 切换球镜头',
+  // No body to lunge with; the mouse buttons boost and drift.
+  dash:false,mouse:{punch:0,special:2},
+  codes:{punch:['KeyJ','KeyZ','KeyF','ShiftLeft','ShiftRight']},keyNames:{punch:'左键 / Shift',special:'右键 / K'},
+  keys:'W 前进 · S 刹车/倒车 · A D 转向 · 左键或 Shift 加速 · 空格 跳，空中再按翻滚 · 右键或 K 漂移 · C 切换球镜头',
   touch:'摇杆推前开车、左右转向',
   options:[{id:'size',label:'人数',values:[['4','2 对 2'],['2','1 对 1'],['6','3 对 3']]}],
   create(S){
@@ -49,10 +50,12 @@ export default {
     const key=e=>{if(e.code==='KeyC'&&!e.repeat){ballCam=!ballCam;S.shout(ballCam?'球镜头':'车后镜头','','small')}}
     window.addEventListener('keydown',key)
 
+    const euler=new T.Euler(),spin=new T.Quaternion()
     const cars=S.actors.map((a,i)=>{
       a.data.team=a.team??i%2
       Object.assign(a.data,{vx:0,vz:0,speed:0})
-      const g=new T.Group();S.group.add(g)
+      // The outer group turns about the middle of the car, so that it can roll.
+      const outer=new T.Group(),g=new T.Group();g.position.y=-MID_UP;outer.add(g);S.group.add(outer)
       const color=teamColors[a.data.team],own=colors[i%colors.length]
       art.box(1.5,.36,2.5,color,0,.45,0,g)
       art.box(1.46,.26,.7,color,0,.72,-.9,g)
@@ -64,7 +67,7 @@ export default {
       const wheels=[]
       for(const x of [-.82,.82])for(const z of [-.82,.82]){const w=art.cyl(.33,.33,.24,0x1b1d20,x,.33,z,g,16);w.rotation.z=Math.PI/2;wheels.push(w)}
       const flame=art.cone(.2,.9,0xffb03a,0,.45,1.75,g);flame.rotation.x=Math.PI/2
-      return {g,wheels,flame,roll:0}
+      return {g:outer,wheels,flame,roll:0}
     })
     const spot=a=>{
       const mates=S.actors.filter(b=>b.data.team===a.data.team),k=mates.indexOf(a),side=a.data.team===0?-1:1
@@ -73,7 +76,7 @@ export default {
       const f=a.data.team===0?dirU:{x:-dirU.x,z:-dirU.z}
       return {x:p.x,z:p.z,y:0,yaw:Math.atan2(-f.x,-f.z)}
     }
-    const reset=a=>{a.data.vx=a.data.vz=a.data.speed=0;a.data.px=undefined}
+    const reset=a=>{Object.assign(a.data,{vx:0,vz:0,speed:0,flipReady:false,flipAt:-9,combo:0,spin:null});a.data.px=undefined;a.flag=0}
     const kickoff=()=>{
       Object.assign(ball,{x:mid.x,y:BALL,z:mid.z,vx:0,vy:0,vz:0});freeze=2.2
       for(const a of S.actors){reset(a);a.data.boost=60;a.data.wreck=0;S.respawn(a,spot(a))}
@@ -92,22 +95,34 @@ export default {
       const throttle=freeze>0?0:-s.z,steer=freeze>0?0:s.x
       const f=facing(a),r={x:Math.cos(a.yaw),z:-Math.sin(a.yaw)}
       let vf=(d.vx??0)*f.x+(d.vz??0)*f.z,vr=(d.vx??0)*r.x+(d.vz??0)*r.z
+      // A second jump in the air flips the car: forward, or sideways while turning.
+      const press=!!intent.jump&&!d.jumpHeld;d.jumpHeld=!!intent.jump
+      if(press&&freeze<=0){
+        if(a.ground){a.vy=6.4;a.ground=false;d.airAt=S.now;d.flipReady=true}
+        else if(d.flipReady&&S.now-d.airAt<1.1){
+          const side=Math.abs(steer)>.5&&Math.abs(throttle)<.3
+          d.flipReady=false;d.flipAt=S.now;d.flipKind=side?steer>0?2:3:1
+          if(side)vr+=Math.sign(steer)*9;else vf+=throttle<-.3?-8:8
+          a.vy=Math.max(a.vy,2.6);if(a.isSelf)S.chime(420,.12,.06,700)
+        }
+      }
+      const flipping=S.now-(d.flipAt??-9)<FLIP
+      if(a.isSelf)S.setFlag(flipping?d.flipKind:0);else a.flag=flipping?d.flipKind:0
       const boosting=freeze<=0&&!!intent.boost&&(d.boost??0)>0
       if(throttle>.1)vf+=15*throttle*dt
       else if(throttle<-.1)vf+=(vf>0?28:10)*throttle*dt
       else vf*=Math.exp(-.9*dt)
       if(boosting){vf+=24*dt;d.boost=Math.max(0,d.boost-32*dt)}else d.boost=Math.min(100,(d.boost??60)+9*dt)
-      const top=(boosting?20:13.5)*(a.bot?.9*Math.min(1.05,a.skill):1)
+      const top=(boosting?20:13.5)*(a.bot?.9*Math.min(1.05,a.skill):1)+(flipping?6:0)
       if(vf>top)vf=Math.max(top,vf-22*dt)
       if(vf<-7)vf=-7
       const drift=!!intent.drift&&Math.abs(vf)>3
       a.yaw-=steer*(drift?3.7:2.5)*Math.min(1,Math.abs(vf)/5)*Math.sign(vf||1)*dt
-      vr*=Math.exp(-(drift?1.3:9)*dt)
+      vr*=Math.exp(-(flipping?.8:drift?1.3:9)*dt)
       const g=facing(a),h={x:Math.cos(a.yaw),z:-Math.sin(a.yaw)}
       d.vx=g.x*vf+h.x*vr+a.push.x*dt*4;d.vz=g.z*vf+h.z*vr+a.push.z*dt*4
       a.push.multiplyScalar(Math.exp(-3*dt))
       a.pos.x+=d.vx*dt;a.pos.z+=d.vz*dt
-      if(intent.jump&&a.ground&&freeze<=0){a.vy=6.4;a.ground=false}
       a.vy-=18*dt;a.pos.y+=a.vy*dt
       if(a.pos.y<=0){a.pos.y=0;a.vy=0;a.ground=true}
       walls(a)
@@ -122,7 +137,9 @@ export default {
         const len=Math.hypot(dx,dy,dz)||1,nx=dx/len,ny=dy/len,nz=dz/len
         const rel=(a.data.vx-ball.vx)*nx+(a.vy-ball.vy)*ny+(a.data.vz-ball.vz)*nz
         if(rel>0){
-          ball.vx+=nx*rel*1.35;ball.vz+=nz*rel*1.35;ball.vy+=ny*rel*1.1+Math.min(4.5,rel*.2)+(a.ground?0:2.5)
+          // Flipping into it hits much harder.
+          const power=a.flag?1.75:1.35
+          ball.vx+=nx*rel*power;ball.vz+=nz*rel*power;ball.vy+=ny*rel*1.1+Math.min(4.5,rel*.2)+(a.ground?0:2.5)
           if(rel>3&&S.time-(a.data.kickAt??-9)>.3){a.data.kickAt=S.time;S.emit({e:'kick',v:Math.min(1,rel/15)})}
           lastTouch=a.id
         }
@@ -156,7 +173,7 @@ export default {
         note:winner==null?`${score[0]} : ${score[1]} 平局`:`${teamNames[winner]} ${score[0]} : ${score[1]} 获胜`})
     }
     const G={
-      rules:'把大球撞进对方球门。橙队进右边，蓝队进左边。\n按住 J 加速（能量会慢慢回复），全速撞到对手能让他爆车重生。\n2 分钟进球多者胜，打平加时进一球决胜。',
+      rules:'把大球撞进对方球门。橙队进右边，蓝队进左边。\n按住加速（能量会慢慢回复），全速撞到对手能让他爆车重生。\n跳起后再按跳会翻滚，撞球更狠。2 分钟进球多者胜，打平加时进一球决胜。',
       camDist:10,radius:1.15,pitch:.35,
       spawn(i){const a=S.actors[i];a.data.boost=60;return spot(a)},
       floor:()=>0,
@@ -195,6 +212,9 @@ export default {
         intent.drift=Math.abs(angle)>1.4&&d.speed>7
         intent.boost=Math.abs(angle)<.25&&dist>9&&d.boost>35&&a.skill>.95
         intent.jump=ball.y>2.2&&flat(a.pos,ball)<3.5&&S.rng()<dt*3
+        // The better drivers flip into a ball that is straight ahead.
+        if(d.combo>0){d.combo-=dt;intent.jump=d.combo<=0}
+        else if(a.ground&&a.skill>.95&&Math.abs(angle)<.2&&d.speed>6&&ball.y<2&&flat(a.pos,ball)>3&&flat(a.pos,ball)<5&&S.rng()<dt*2){intent.jump=true;d.combo=.16}
         return intent
       },
       start(){freeze=.3},
@@ -245,7 +265,11 @@ export default {
         const car=cars[a.index],d=a.data
         const wrecked=d.wreck>0
         car.g.visible=!wrecked;a.person.root.visible=!wrecked;a.tag.visible=!wrecked
-        car.g.position.copy(a.pos);car.g.rotation.y=a.yaw
+        if(a.flag&&d.spin==null){d.spin=S.now;d.kind=a.flag}
+        const turn=d.spin==null?0:Math.min(1,(S.now-d.spin)/FLIP)*Math.PI*2
+        if(!a.flag&&turn>=Math.PI*2)d.spin=null
+        euler.set(d.kind===1?-turn:0,a.yaw,d.kind===2?-turn:d.kind===3?turn:0,'YXZ');spin.setFromEuler(euler)
+        car.g.position.copy(a.pos);car.g.position.y+=MID_UP;car.g.quaternion.copy(spin)
         const speed=a.local?d.speed:a.speed
         car.roll+=speed*dt/.33
         for(const w of car.wheels)w.rotation.x=car.roll
@@ -253,7 +277,7 @@ export default {
         if(d.boosting)car.flame.scale.set(1,.7+Math.random()*.7,1)
         // The driver sits exactly where the car is, which friends' screens copy.
         const root=a.person.root
-        root.position.copy(a.pos);root.rotation.set(0,a.yaw,0)
+        root.position.set(0,-MID_UP,0).applyQuaternion(spin).add(car.g.position);root.quaternion.copy(spin)
         a.person.animate(S.now,0,0,false,0,false,false,true)
         if(a.bot)a.person.detail?.(S.now,S.camera.position.distanceTo(a.pos),true)
         a.tag.position.set(a.pos.x,a.pos.y+2.15,a.pos.z)
