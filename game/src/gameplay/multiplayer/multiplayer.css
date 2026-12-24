@@ -1,0 +1,23 @@
+.mp-tabs{display:flex;gap:8px;margin-bottom:12px}
+.mp-tabs button{flex:1;height:38px;border-radius:8px;border:1px solid #c3d5cf;background:#f4f8f6;color:#173934;font-size:14px;font-weight:600}
+.mp-tabs button.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.mp-field{display:grid;gap:6px;margin:10px 0;font-size:13px;color:#2c4a46}
+.mp-field input,.mp-field textarea{width:100%;padding:8px 10px;border:1px solid #aec2bc;border-radius:7px;font:inherit;font-size:14px;color:#173934;background:#fff;user-select:text;touch-action:pan-y}
+.mp-field textarea{min-height:66px;resize:vertical;font-family:ui-monospace,Consolas,monospace;font-size:12px;word-break:break-all}
+.mp-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
+.mp-row .cmd{flex:1;min-width:110px}
+#mpChatSend{flex:0 0 auto;min-width:74px;padding:0 18px}
+.mp-room-code{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:10px;background:#eaf3f0;border:1px dashed #6a9d92;margin:10px 0}
+.mp-room-code b{font:700 26px/1 ui-monospace,Consolas,monospace;letter-spacing:4px;color:#0e5c4d;user-select:text}
+.mp-status{margin:8px 0;padding:8px 10px;border-radius:7px;background:#f2f6f4;color:#2c524b;font-size:13px;line-height:1.45}
+.mp-peers{margin:10px 0;padding:0;list-style:none;display:grid;gap:6px}
+.mp-peers li{display:flex;align-items:center;justify-content:space-between;padding:7px 10px;border-radius:7px;background:#f7faf9;border:1px solid #dae6e2;font-size:13px;color:#1a3c37}
+.mp-peers li span{font-size:11px;color:#0e6b58;font-weight:600}
+.mp-chat-log{max-height:130px;overflow:auto;padding:8px 10px;margin:8px 0;border-radius:7px;background:#f7faf9;border:1px solid #dae6e2;font-size:13px;color:#1a3c37;display:grid;gap:5px;user-select:text}
+.mp-chat-log p{margin:0;line-height:1.45;word-break:break-word}
+.mp-chat-log b{color:var(--accent);margin-right:4px}
+.mp-note{font-size:12px;line-height:1.5;color:#546c68;margin:6px 0}
+.mp-switch{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:#2c4a46;margin:10px 0}
+#mpBadge{position:absolute;left:var(--edge);bottom:max(22px,env(safe-area-inset-bottom));z-index:3;height:36px;padding:0 14px;border-radius:100px;border:1px solid #ffffff66;background:rgba(12,32,39,.72);color:#fff8e6;font-size:13px;font-weight:600;backdrop-filter:blur(10px);box-shadow:0 3px 12px #00131b24}
+#mpBadge svg{width:16px;height:16px;color:var(--gold)}
+@media(pointer:coarse){#mpBadge{bottom:auto;top:calc(var(--edge) + 52px)}}

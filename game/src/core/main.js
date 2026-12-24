@@ -77,6 +77,7 @@ import {detentionScene} from '../presentation/camera/detention-scene.js'
 import {campusRules,secretSequence} from '../gameplay/interaction/campus-rules.js'
 import {kitchenGarden} from '../gameplay/interaction/kitchen-garden.js'
 import {missions} from '../gameplay/missions/missions.js'
+import {createMultiplayer} from '../gameplay/multiplayer/multiplayer.js'
 
 const canvas=document.querySelector('#scene'),load=document.querySelector('#load')
 const small=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>1
@@ -649,7 +650,8 @@ async function boot(){
   const shadows=characterShadows({renderer,scene,state,hero,floorAt})
   for(const person of named.people)shadows.register(person)
   const aerial=overview({state,renderer,scene,camera,hero,world,clear,travel,sites,launch:lens.launch})
-  const ui=interfaceFor(trees,state,{clear,jump,travel,pose,photo:lens.open,overview:()=>aerial.open(),resize,enter,leave,sail,hangWish,crossGallery,changeMode,gender,hair,dress,look,applyLook,start,rest,climb,eat,sit,wear,rooftop,rooftops,freePlay,openStop,cats:cats.cats,
+  let mp
+  const ui=interfaceFor(trees,state,{clear,jump,travel,pose,photo:lens.open,overview:()=>aerial.open(),resize,enter,leave,sail,hangWish,crossGallery,changeMode,gender,hair,dress,look,applyLook,start,rest,climb,eat,sit,wear,rooftop,rooftops,freePlay,openStop,cats:cats.cats,multiplayer:()=>mp?.open(),
     dinnerBlocked:()=>!!(named.companion||lens.active||rules.wanted||session||detention||dive),
     goDinner({site,room,floor,x,z}){
       enter(sites[site],room,floor);pos.set(x,0,z);state.yaw=heading=Math.PI/2;lastHud=-1
@@ -662,6 +664,7 @@ async function boot(){
       if(!seat)return
       pos.set(seat.exitX??seat.x,0,seat.exitZ??seat.z+(room==='单人学习舱'?1.62:.83));sit(seat)
     }})
+  mp=createMultiplayer({scene,hero,state,look,ui,getLift:()=>lift})
   // Moves the player and whatever he rides, without the reset of a map journey.
   function place(x,z,yaw){
     clear();pos.set(x,ground(x,z),z);state.yaw=heading=yaw;pitch=Math.min(pitch,.2)
@@ -1394,6 +1397,7 @@ async function boot(){
     }else{sky(t,lens.active?camera.position:pos,dusk,state,heading);boatUpdate(state,heading,t,phase)}
     named.update(t,dt,host)
     socialLife.update(t,dt,state)
+    mp.update(t,dt,state)
     if(lens.active){ui.audio.step(t,0);lens.render(dt);return}
     const blend=interpolate&&!state.fall&&fromStep.distanceToSquared(pos)<.09
     if(blend){simulation.copy(pos);pos.lerpVectors(fromStep,simulation,residue/physicsStep)}

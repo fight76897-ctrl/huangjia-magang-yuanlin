@@ -318,6 +318,7 @@
     "src/gameplay/interaction/night-entry.js",
     "src/gameplay/interaction/pet-session.js",
     "src/gameplay/missions/missions.js",
+    "src/gameplay/multiplayer/multiplayer.js",
     "src/gameplay/photography/photography.js",
     "src/gameplay/photography/poses.css",
     "src/gameplay/photography/poses.js",
@@ -485,6 +486,22 @@
     "src/world/map/layout.js"
   ],
   "src/gameplay/missions/water-rules.js": [],
+  "src/gameplay/multiplayer/mqtt-ws.js": [],
+  "src/gameplay/multiplayer/multiplayer.css": [],
+  "src/gameplay/multiplayer/multiplayer.js": [
+    "src/gameplay/multiplayer/multiplayer.css",
+    "src/gameplay/multiplayer/remote-players.js",
+    "src/gameplay/multiplayer/webrtc-room.js"
+  ],
+  "src/gameplay/multiplayer/remote-players.js": [
+    "src/actors/animation/avatar-gait.js",
+    "src/actors/animation/npc-motion.js",
+    "src/actors/wardrobe/character-look.js",
+    "src/world/map/layout.js"
+  ],
+  "src/gameplay/multiplayer/webrtc-room.js": [
+    "src/gameplay/multiplayer/mqtt-ws.js"
+  ],
   "src/gameplay/photography/album.js": [],
   "src/gameplay/photography/photography.css": [],
   "src/gameplay/photography/photography.js": [

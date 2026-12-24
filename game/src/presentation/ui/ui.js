@@ -8,7 +8,7 @@ import {Scooter,CarFront,Route,GraduationCap,Zap,PersonStanding,CircleStop,Slide
 import {openClassroom} from '../../gameplay/study/classroom.js'
 import {medicalNotebook} from '../../gameplay/study/medical-cards.js'
 import {banquets} from '../../narrative/events/banquets.js'
-import {Utensils,Lightbulb,LockKeyhole,Soup,HandHelping,PackageOpen,Gift,Trophy,Droplets,Radar} from 'lucide'
+import {Utensils,Lightbulb,LockKeyhole,Soup,HandHelping,PackageOpen,Gift,Trophy,Droplets,Radar,Users} from 'lucide'
 import {journalLine} from '../../narrative/events/unsigned-orders.js'
 import {studentLife} from '../../gameplay/social/student-union.js'
 import {arcadeMenu,playArcade} from '../../gameplay/social/campus-arcade.js'
@@ -40,7 +40,7 @@ const icons={Utensils,Lightbulb,LockKeyhole,Layers,MapPin,Map:MapIcon,VolumeX,Vo
   X,Check,ChevronLeft,ChevronRight,Flag,Download,Navigation,LocateFixed,Play,RotateCcw,Images,Expand,Shrink,ImageIcon,Ruler,Undo2,Trash2,NotebookPen,FolderOpen,ExternalLink}
 const $=s=>document.querySelector(s)
 const gardenName=fieldViews.garden[0]
-Object.assign(icons,{Soup,HandHelping,PackageOpen,Gift,Trophy,Droplets,Radar,Scooter,CarFront,Route,GraduationCap,Zap,PersonStanding,CircleStop,SlidersHorizontal,Timer,Orbit,Sprout,KeyRound,ShieldAlert,PartyPopper,Waves})
+Object.assign(icons,{Soup,HandHelping,PackageOpen,Gift,Trophy,Droplets,Radar,Users,Scooter,CarFront,Route,GraduationCap,Zap,PersonStanding,CircleStop,SlidersHorizontal,Timer,Orbit,Sprout,KeyRound,ShieldAlert,PartyPopper,Waves})
 function icon(name){return createElement(icons[name],{'aria-hidden':'true'})}
 function decorate(){
   document.querySelectorAll('[data-i]').forEach(e=>e.replaceWith(icon(e.dataset.i)))
@@ -592,7 +592,7 @@ export function interfaceFor(trees,state,api){
       $('#env-quiet').parentElement.insertAdjacentHTML('afterend','<label class="envSwitch">图书馆夜间闭馆<input type="checkbox" id="curfew" role="switch"></label>')
       $('#curfew').checked=!!state.curfew;$('#curfew').onchange=e=>state.curfew=e.target.checked
     },
-    map:campus,journal,pause,snap:api.photo,jump:api.jump,pose:api.pose,
+    map:campus,journal,pause,snap:api.photo,jump:api.jump,pose:api.pose,multiplayer:api.multiplayer,
     sound(){audio.toggle(!audio.enabled);soundLabel()},
     time(){
       state.syncClock=false
