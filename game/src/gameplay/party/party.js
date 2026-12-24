@@ -5,7 +5,7 @@ import './party.css'
 import {createStage,colors} from './stage.js'
 import {createTable} from './table.js'
 import {createContest} from './contest.js'
-import {games,partyGames,tableGames,contests} from './games/index.js'
+import {games,partyGames,tableGames,contests,raceGames} from './games/index.js'
 
 const botNames=['小马','阿岗','陈同学','李学长','王学姐','张胖子','林小花','黄大强','周学霸','吴小满']
 const uid=()=>Math.random().toString(36).slice(2,10)
@@ -13,7 +13,9 @@ const WAIT=20
 
 // launch(make) starts make(kit) as the running session, or returns null.
 // compete(sport,versus) goes to where a sport is held and starts it there.
-export function createParty({mp,notice,chime,launch,compete,finish,look,name,ready}){
+// drive(game,config,net,done) takes the player to a start line; without a
+// config it is the ordinary race against computer drivers.
+export function createParty({mp,notice,chime,launch,compete,drive,finish,look,name,ready}){
   let current=null,waiting=null,offer=null,joined=null,tickTimer=0
   const choices=new Map()
   const friends=()=>mp?.active?mp.friends():[]
@@ -32,7 +34,7 @@ export function createParty({mp,notice,chime,launch,compete,finish,look,name,rea
   const node=(tag,props={},...children)=>{const e=Object.assign(document.createElement(tag),props);e.append(...children);return e}
 
   // A contest takes as many as the room holds.
-  function sizeOf(game,options){return game.contest?8:game.size?.(options)??(+options?.size||game.players)}
+  function sizeOf(game,options){return game.contest||game.race?8:game.size?.(options)??(+options?.size||game.players)}
   const isTeam=(game,options)=>!!(game.teams||game.teamsFor?.(options))
   function optionsOf(game){
     let o=choices.get(game.id)
@@ -54,11 +56,11 @@ export function createParty({mp,notice,chime,launch,compete,finish,look,name,rea
     if(n&&isTeam(game,o)&&sizeOf(game,o)>2)options.push(select(game,{id:'side',label:'好友',values:[['against','对抗'],['with','和我同队']]}))
     const buttons=node('div')
     if(n){
-      buttons.append(node('button',{type:'button',textContent:game.contest?'邀请好友 PK':'邀请好友一起',onclick:()=>invite(game)}))
-      buttons.append(node('button',{type:'button',className:'alt',textContent:'只和 AI 玩',onclick:()=>solo(game)}))
-    }else buttons.append(node('button',{type:'button',textContent:game.contest?'挑战 AI':'开始',onclick:()=>solo(game)}))
+      buttons.append(node('button',{type:'button',textContent:game.race?'邀请好友赛车':game.contest?'邀请好友 PK':'邀请好友一起',onclick:()=>invite(game)}))
+      buttons.append(node('button',{type:'button',className:'alt',textContent:game.race?'单人跑（对手是 AI）':'只和 AI 玩',onclick:()=>solo(game)}))
+    }else buttons.append(node('button',{type:'button',textContent:game.race?'单人跑（对手是 AI）':game.contest?'挑战 AI':'开始',onclick:()=>solo(game)}))
     return node('div',{className:'pl-card'},
-      node('h3',{textContent:game.name}),node('small',{textContent:game.contest?`${game.ref} · 2–8 人`:`参考 ${game.ref} · ${sizeOf(game,o)} 人`}),
+      node('h3',{textContent:game.name}),node('small',{textContent:game.contest||game.race?`${game.ref} · 2–8 人`:`参考 ${game.ref} · ${sizeOf(game,o)} 人`}),
       node('p',{textContent:game.brief}),...(options.length?[node('div',{className:'pl-options'},...options)]:[]),buttons)
   }
   function list(){
@@ -66,12 +68,12 @@ export function createParty({mp,notice,chime,launch,compete,finish,look,name,rea
     const n=friends().length
     sub.textContent=n?`房间里有 ${n} 位好友，邀请他们一起玩；空位由 AI 补上`:'想和朋友一起玩？先在“联机房间”里创建或加入房间'
     const scroll=body.scrollTop
-    body.replaceChildren(node('h4',{textContent:'派对闯关 · 开放世界'}),...partyGames.map(card),node('h4',{textContent:'运动对决 · 同场比成绩'}),...contests.map(card),node('h4',{textContent:'牌桌 · 打牌下棋'}),...tableGames.map(card))
+    body.replaceChildren(node('h4',{textContent:'好友赛车 · 开车上路'}),...raceGames.map(card),node('h4',{textContent:'派对闯关 · 开放世界'}),...partyGames.map(card),node('h4',{textContent:'运动对决 · 同场比成绩'}),...contests.map(card),node('h4',{textContent:'牌桌 · 打牌下棋'}),...tableGames.map(card))
     body.scrollTop=scroll
   }
   // A contest that is over, seen from outside its event, is out of the way.
   function tidy(){
-    const stage=current?.game.contest&&current.session.stage
+    const stage=(current?.game.contest||current?.game.race)&&current.session.stage
     if(stage&&stage.phase==='over'&&stage.watching)stage.close()
   }
   function open(){
@@ -108,7 +110,7 @@ export function createParty({mp,notice,chime,launch,compete,finish,look,name,rea
     const listing=node('ul',{},...[...waiting.invited].map(([id,state])=>node('li',{textContent:`${mp.name(id)}　${states[state]}`})))
     body.replaceChildren(node('div',{className:'pl-wait'},
       node('h3',{textContent:`${waiting.game.name} · ${left} 秒后自动开始`}),listing,
-      node('p',{textContent:'没加入的位置由 AI 补上。'}),
+      node('p',{textContent:waiting.game.race?'只算真人，没加入的不上场。':'没加入的位置由 AI 补上。'}),
       node('button',{type:'button',textContent:'现在开始',onclick:begin}),
       node('button',{type:'button',className:'alt',textContent:'取消',onclick:()=>{cancel();list()}})))
   }
@@ -127,7 +129,8 @@ export function createParty({mp,notice,chime,launch,compete,finish,look,name,rea
   }
   function roster(game,options,humans){
     // A contest needs one rival; a computer is it only when nobody else comes.
-    const size=game.contest?Math.max(2,Math.min(8,humans.length+1)):sizeOf(game,options),own={id:selfId(),name:name(),bot:false,look:look()}
+    // Road races have no computer seats: their rivals only exist alone.
+    const size=game.race?Math.min(8,humans.length+1):game.contest?Math.max(2,Math.min(8,humans.length+1)):sizeOf(game,options),own={id:selfId(),name:name(),bot:false,look:look()}
     const players=[own,...humans.slice(0,size-1)]
     // A computer never borrows the name of somebody who is playing.
     const taken=new Set(players.map(p=>p.name))
@@ -166,6 +169,7 @@ export function createParty({mp,notice,chime,launch,compete,finish,look,name,rea
     cancel()
     const options={...optionsOf(game)}
     if(dialog.open)dialog.close()
+    if(game.race){tidy();if(!current)drive(game);return}
     deal(uid(),game,options,[])
   }
 
@@ -191,9 +195,13 @@ export function createParty({mp,notice,chime,launch,compete,finish,look,name,rea
     }
     if(dialog.open)dialog.close()
     dismiss()
-    // A board still up from the last contest gives way to this round.
-    if(current?.game.contest)current.session.stage.close()
-    if(game.contest){
+    // A board still up from the last contest or race gives way to this round.
+    if(current?.game.contest||current?.game.race)current.session.stage.close()
+    if(game.race){
+      const stage=drive(game,local,net,done)
+      if(!stage)return false
+      current=round;round.session={stage}
+    }else if(game.contest){
       const contest=createContest({game,config:local,net,done,chime,finish})
       const session=compete(game.sport,contest.versus)
       if(!session)return false
@@ -233,7 +241,7 @@ export function createParty({mp,notice,chime,launch,compete,finish,look,name,rea
     const game=games.find(g=>g.id===d.game)
     if(!game)return
     tidy()
-    if(current||offer||joined||waiting||!ready()){send({t:'reply',sid:d.sid,ok:false,busy:true},from);return}
+    if(current||offer||joined||waiting||!ready(game)){send({t:'reply',sid:d.sid,ok:false,busy:true},from);return}
     const refuse=()=>{send({t:'reply',sid:d.sid,ok:false},from);dismiss()}
     const accept=()=>{
       send({t:'reply',sid:d.sid,ok:true,look:look()},from)
@@ -280,7 +288,7 @@ export function createParty({mp,notice,chime,launch,compete,finish,look,name,rea
     if(current&&current.people.includes(id)){
       current.left.add(id)
       // A contest carries on without whoever opened it; a game cannot.
-      if(id===current.config.authority&&!current.game.contest){
+      if(id===current.config.authority&&!current.game.contest&&!current.game.race){
         if(current.session.stage.phase!=='over'){notice('房主离开了房间，这局结束。');finish()}
       }else current.session.stage.drop(id)
     }
@@ -291,7 +299,7 @@ export function createParty({mp,notice,chime,launch,compete,finish,look,name,rea
   mp?.on('reset',()=>{
     cancel();dismiss()
     if(current&&current.people.length){
-      if(current.config.authority!==current.config.selfId&&!current.game.contest){if(current.session.stage.phase!=='over')finish()}
+      if(current.config.authority!==current.config.selfId&&!current.game.contest&&!current.game.race){if(current.session.stage.phase!=='over')finish()}
       else for(const id of current.people){current.left.add(id);current.session.stage.drop(id)}
     }
     if(dialog.open)list()

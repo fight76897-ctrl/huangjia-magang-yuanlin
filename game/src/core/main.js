@@ -80,6 +80,7 @@ import {detentionScene} from '../presentation/camera/detention-scene.js'
 import {campusRules,secretSequence} from '../gameplay/interaction/campus-rules.js'
 import {kitchenGarden} from '../gameplay/interaction/kitchen-garden.js'
 import {missions} from '../gameplay/missions/missions.js'
+import {races} from '../gameplay/missions/race.js'
 import {createMultiplayer} from '../gameplay/multiplayer/multiplayer.js'
 import {createParty} from '../gameplay/party/party.js'
 import {rideKind,isCar} from '../gameplay/multiplayer/seats.js'
@@ -428,6 +429,23 @@ async function boot(){
     getUp();standUp();clearMeal();changeMode('walk',null,true);garage.cancel();state.pose=null
     start(sport,venue(sport),versus)
     return session
+  }
+  // A road race starts on foot in the open, wherever the player was.
+  function raceLaunch(game,config,net,done){
+    if(!partyReady())return null
+    if(quests.current){ui.notice(`先完成或放弃“${quests.current.title}”，再开始赛车。`);return null}
+    social.cancel()
+    const overlay=document.querySelector('#overlay')
+    if(overlay.open)overlay.close()
+    ui.hudControls.close();lens.close();wheel.close()
+    if(aerial.active)aerial.close()
+    mp?.carpool.getOff(true)
+    if(state.inside)travel(state.inside.site)
+    else if(state.boat||state.swim)travel(places[4])
+    else if(state.lookout||state.deck)travel(places[0])
+    getUp();standUp();clearMeal();changeMode('walk',null,true);garage.cancel();state.pose=null;clear();vertical=lift=0
+    if(!config){quests.race.begin(races.find(r=>r.id===game.race));return null}
+    return quests.friendRace(game.race,config,net,done)
   }
   function freePlay(kind){
     if(kind==='exercise')travel(exercisePoint)
@@ -786,7 +804,7 @@ async function boot(){
     }
   }
   mp=createMultiplayer({scene,world,hero,state,look,ui,bridge,getLift:()=>lift})
-  party=createParty({mp,notice:ui.notice,chime:ui.chime,launch:partyLaunch,compete:contestLaunch,finish,ready:partyReady,
+  party=createParty({mp,notice:ui.notice,chime:ui.chime,launch:partyLaunch,compete:contestLaunch,drive:raceLaunch,finish,ready:game=>partyReady()&&!(game?.race&&quests?.current),
     look:()=>({...look(),female:!!memory.get('female')}),name:()=>mp.room.name})
   mp.session.party=()=>{ui.close();party.open()}
   chat=createChat({mp,ui})
@@ -830,7 +848,7 @@ async function boot(){
     clear();pos.set(x,ground(x,z),z);state.yaw=heading=yaw;pitch=Math.min(pitch,.2)
     eyeFloor=pos.y;hero.root.rotation.y=-heading;lastHud=-1
   }
-  quests=missions({scene,world,state,hero,camera,named,actors,ui,garage,rules,place,chat,api:{clear,changeMode,travel,enter,openStop,
+  quests=missions({scene,world,state,hero,camera,named,actors,ui,garage,rules,place,chat,raceFriends:()=>{ui.close();party.open()},api:{clear,changeMode,travel,enter,openStop,
     turn(x,y){if(state.paused)return;state.yaw+=x;pitch=clamp(pitch+y,-.8,.94)},
     bump(kept){motion.scale(kept);shake(.35,'thud')},
     free:(x,z)=>state.mode==='car'?fitsCar(x,z,heading):canStep(pos.x,pos.z,x,z)}})

@@ -8,6 +8,7 @@ import {navigator as routes} from '../../world/map/routes.js'
 import {beacon,deliveryBox,fireworks,gates,rainbow,sparks,trailMarks} from './mission-scene.js'
 import {deliveries} from './delivery.js'
 import {racing} from './race.js'
+import {friendRace} from './friend-race.js'
 import {campusEvents} from './events.js'
 import {waterFight} from './water-fight.js'
 import {gearStore,wraps} from './props.js'
@@ -22,7 +23,7 @@ import './missions.css'
 
 const icon=glyph=>createElement(glyph,{'aria-hidden':'true'})
 const marks={Soup,Trophy,Gift,Radar,PartyPopper,ShieldCheck,Droplets,Compass,Bell}
-export function missions({scene,world,state,hero,camera,named,actors,ui,api,garage,rules,place,chat}){
+export function missions({scene,world,state,hero,camera,named,actors,ui,api,garage,rules,place,chat,raceFriends}){
   const {memory}=state,account=ui.commerce.account,gear=gearStore(),box=inbox()
   const light=beacon(scene),arrows=trailMarks(scene),bag=deliveryBox(hero),arches=gates(scene),ribbon=rainbow(scene),dust=sparks(scene,420,.26),show=fireworks(scene,{chime:ui.chime,event:ui.audio.event})
   const drift=createDrift({scene,state,hero,ui,flames:dust})
@@ -84,6 +85,7 @@ export function missions({scene,world,state,hero,camera,named,actors,ui,api,gara
       if(garage.active?.id==='car')return false
       gear.useBody(id);garage.restyle(carModel(id));return true
     }}
+  kit.raceFriends=()=>{phone.close();raceFriends?.()}
   const delivery=kit.delivery=deliveries(kit)
   const race=kit.race=racing(kit),events=kit.events=campusEvents(kit),fight=kit.fight=waterFight(kit),orient=kit.orient=orienteering(kit),toybox=kit.toys=toys(kit),street=encounters(kit)
   const hand=phoneHand({hero,camera,world,state,scene})
@@ -183,6 +185,7 @@ export function missions({scene,world,state,hero,camera,named,actors,ui,api,gara
   }
   card.addEventListener('click',e=>{if(!e.target.closest('button'))current?.tap?.()})
   return {update,key,phone,hand,account,gear,box,delivery,race,events,fight,orient,toys:toybox,street,drift,
+    friendRace:(id,config,net,done)=>friendRace({kit,id,config,net,done,chime:ui.chime}),
     get current(){return current},
     prompt:()=>current?.prompt?.()??null,
     damage:(type,v)=>current?.damage?.(type,v),

@@ -69,6 +69,12 @@ export function records(storage){
       r.place=Math.min(r.place??4,place);if(place===1)r.wins++
       try{storage?.setItem(key,JSON.stringify(data))}catch{}
       return fresh
+    },
+    // A time without a placing, from a race between friends.
+    time(id,time){
+      const r=data[id],fresh=!r.best||time<r.best
+      if(fresh){r.best=time;try{storage?.setItem(key,JSON.stringify(data))}catch{}}
+      return fresh
     }}
 }
 
@@ -116,22 +122,29 @@ export function racing(kit){
     if(!race.night)return ''
     return !book.data.ring.wins?'先在“马岗大环线”拿一次第一':state.hour>=22||state.hour<2?'':'晚上 22:00 开放'
   }
-  function begin(race){
-    if(!open(race)||!kit.available('比赛'))return
-    if(kit.rules.banned)return ui.notice(`禁驾还剩 ${kit.rules.banned} 秒，先等一等。`)
+  // With "versus" the rivals are friends: no computer drivers, a place on the
+  // grid, and a start that everybody shares. Answers whether the race began.
+  function begin(race,versus){
+    if(!open(race)||!kit.available('比赛'))return false
+    if(kit.rules.banned){ui.notice(`禁驾还剩 ${kit.rules.banned} 秒，先等一等。`);return false}
     kit.phone.close()
     const c=course(race.track??race.id),total=c.length*race.laps,lane=race.mode==='car'?1.9:1.15,o={}
     const top=speeds[race.mode].max,accel=speeds[race.mode].accel
     const crowd=state.crowdDensity,cars=state.trafficDensity
     c.at(0,o)
     const side=[Math.cos(o.yaw),Math.sin(o.yaw)]
-    // Grid: the player starts behind on the outside.
-    c.at(-13,o)
-    api.travel({x:o.x+side[0]*lane,z:o.z+side[1]*lane,yaw:o.yaw,pitch:.1,field:true})
-    if(!api.changeMode(race.mode)){ui.notice('起点被挡住了，稍后再试。');return}
+    // Grid: alone, behind on the outside; with friends, two abreast in the order they joined.
+    const back=versus?7+Math.floor(versus.slot/2)*5.5:13,offset=versus&&versus.slot%2?-lane:lane
+    c.at(-back,o)
+    // A tree or a kerb on one side of the grid: take the other, or the middle.
+    const placed=[offset,-offset,0].some(x=>{
+      api.travel({x:o.x+side[0]*x,z:o.z+side[1]*x,yaw:o.yaw,pitch:.1,field:true})
+      return api.changeMode(race.mode)
+    })
+    if(!placed){ui.notice('起点被挡住了，稍后再试。');return false}
     state.crowdDensity=Math.min(crowd,.28);state.trafficDensity=0;state.run=state.racing=true
     const car=race.mode==='car'&&hero.root.getObjectByName('PlayerCar')
-    const field=race.rivals.map(([name,skill],i)=>{
+    const field=(versus?[]:race.rivals).map(([name,skill],i)=>{
       const model=car?paintedCar(scene,car,paints[i],kit.garage.active?.color,name):rider(scene,race.mode==='scooter'?[0,2,4][i]:[1,3,5][i],who(name))
       model.root.visible=true
       return {name,skill:skill+Math.min(.05,book.data[race.id].wins*.012),model,s:-3-i*4.2,v:0,lane:(i%2?1:-1)*lane,want:(i%2?1:-1)*lane,off:0,push:0,wave:Math.random()*9,done:null,
@@ -139,10 +152,10 @@ export function racing(kit){
         hull:{active:true,x:o.x,y:0,z:o.z,vx:0,vz:0,speed:0,l:car?2.1:.9,w:car?.9:.4,horn:1.3}}
     })
     if(state.hull)state.hull.others=field.map(r=>r.hull)
-    let phase='count',timer=3.6,time=0,progress=-13,last=-13,next=1,penalty=0,wrong=0,still=0,place=4,spoken=4
+    let phase=versus?'wait':'count',timer=3.6,time=0,progress=-back,last=-back,next=1,penalty=0,wrong=0,still=0,place=versus?1:4,spoken=4,called=false
     const marks=Math.max(5,Math.round(c.length/110)),gap=c.length/marks
     state.hold=true
-    const order=()=>1+field.filter(r=>r.done!=null||r.s>progress).length
+    const order=()=>versus?versus.place(progress):1+field.filter(r=>r.done!=null||r.s>progress).length
     function showGates(){
       const s=next*gap,lap=Math.floor((next-1)/marks)+1,final=next===marks*race.laps
       c.at(s,o);kit.gates.place(0,o.x,o.z,o.yaw,{text:final?'终点 FINISH':next%marks===0?`第 ${lap+1} 圈`:`检查点 ${((next-1)%marks)+1}/${marks-1}`,color:final?'#a5341f':'#1f6d63',tint:final?0xff8b5e:0xffd27a})
@@ -151,17 +164,21 @@ export function racing(kit){
     showGates()
     const mission={id:'race',icon:'Trophy',title:race.name,color:0xffd27a,
       get goal(){c.at(next*gap,o);return {x:o.x,z:o.z}},
-      get goalLabel(){return `第 ${place} / ${field.length+1} 名`},
+      get goalLabel(){return `第 ${place} / ${versus?versus.size():field.length+1} 名`},
       get path(){const list=[[state.pos.x,state.pos.z]];for(let s=progress+7;s<Math.min(progress+80,next*gap+30);s+=7){c.at(s,o);list.push([o.x,o.z])}return list},
       get elapsed(){return time+penalty},
       get bar(){return {label:race.laps>1?`第 ${Math.min(race.laps,Math.floor(Math.max(0,progress)/c.length)+1)}/${race.laps} 圈`:'赛程',value:Math.max(0,progress)/total,color:'#f0b341'}},
       update(t,dt,speed){
+        if(phase==='wait'){
+          if(versus.go())phase='count'
+          else if(!called){called=true;kit.call('等好友到场…','',8)}
+        }
         if(phase==='count'){
           timer-=dt
           const n=Math.ceil(timer-.6)
           if(n<spoken&&n>=1){spoken=n;kit.call(String(n),race.text);ui.chime(520,.16,.1)}
           if(timer<=.6){phase='run';state.hold=false;kit.call('出发！','',.9);ui.chime(1040,.4,.12)}
-        }else time+=dt
+        }else if(phase==='run')time+=dt
         const {pos}=state
         if(phase==='run'){
           const found=c.locate(pos.x,pos.z,progress)
@@ -181,13 +198,26 @@ export function racing(kit){
           }else if(progress>next*gap+16){progress=next*gap+16;kit.call('漏了检查点','回头穿过拱门',1)}
         }
         rivals(t,dt)
+        if(versus){versus.report(progress);bumps()}
         const now=order()
         if(now!==place){if(phase==='run'&&time>2)ui.chime(now<place?1180:440,.14,.07);place=now}
       },
       prompt:()=>null,
       damage(type){if(type==='person'&&phase==='run'){penalty+=3;kit.call('+3 秒','撞到同学',1)}},
-      caught(){end();ui.notice('比赛中止：被保安拦下了。')},
-      cancel(){end();ui.notice('已退出比赛。')}}
+      caught(){end();versus?.leave();ui.notice('比赛中止：被保安拦下了。')},
+      cancel(){end();versus?.leave();ui.notice('已退出比赛。')},
+      // The others are home and the time for stragglers has run out.
+      timeUp(){end()}}
+    // Each game pushes only its own ride off a friend it overlaps.
+    function bumps(){
+      if(phase!=='run'||state.mode==='walk')return
+      const reach=race.mode==='car'?2.1:1
+      for(const q of versus.others()){
+        const dx=state.pos.x-q.x,dz=state.pos.z-q.z,d=Math.hypot(dx,dz)
+        if(d>=reach||d<.01)continue
+        kit.shove(dx/d,dz/d,(reach-d)*.3);kit.bump(.975)
+      }
+    }
     function rivals(t,dt){
       const {pos}=state
       for(const r of field){
@@ -231,6 +261,13 @@ export function racing(kit){
       kit.gates.hide();kit.clear(mission)
     }
     function finish(){
+      if(versus){
+        const result=time+penalty
+        memory.set('race:runs',(memory.get('race:runs')||0)+1)
+        if(!race.custom)book.time(race.id,result)
+        end();ui.chime(1319,.5,.12);versus.finish(result)
+        return
+      }
       const result=time+penalty,finished=field.map(r=>({name:r.name,time:r.done??time+Math.max(.6,(total-r.s)/Math.max(6,r.v))}))
       const table=[...finished,{name:'你',time:result,me:true}].sort((a,b)=>a.time-b.time),rank=table.findIndex(r=>r.me)+1
       const fresh=book.add(race.id,result,rank),prize=race.prize[rank-1]??0
@@ -246,6 +283,7 @@ export function racing(kit){
       if(race.id==='ring'&&rank===1)kit.tell({from:'车队阿凯',icon:'Trophy',text:'可以啊。晚上十点以后敢不敢再来一圈？灯一开，才叫比赛。',action:'races',label:'看看赛事'},'race:night')
     }
     kit.begin(mission)
+    return true
   }
   return {book,begin,open,why}
 }

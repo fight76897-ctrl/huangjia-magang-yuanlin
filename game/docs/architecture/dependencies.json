@@ -322,6 +322,7 @@
     "src/gameplay/interaction/night-entry.js",
     "src/gameplay/interaction/pet-session.js",
     "src/gameplay/missions/missions.js",
+    "src/gameplay/missions/race.js",
     "src/gameplay/multiplayer/multiplayer.js",
     "src/gameplay/multiplayer/seats.js",
     "src/gameplay/party/party.js",
@@ -433,6 +434,10 @@
     "src/world/map/places.js",
     "src/world/map/routes.js"
   ],
+  "src/gameplay/missions/friend-race.js": [
+    "src/gameplay/missions/race.js",
+    "src/gameplay/party/contest.css"
+  ],
   "src/gameplay/missions/inbox.js": [],
   "src/gameplay/missions/mission-scene.js": [
     "src/actors/avatar/avatar-mesh.js",
@@ -443,6 +448,7 @@
     "src/gameplay/missions/delivery.js",
     "src/gameplay/missions/encounters.js",
     "src/gameplay/missions/events.js",
+    "src/gameplay/missions/friend-race.js",
     "src/gameplay/missions/inbox.js",
     "src/gameplay/missions/mission-scene.js",
     "src/gameplay/missions/missions.css",
@@ -579,6 +585,7 @@
     "src/gameplay/party/games/contests.js",
     "src/gameplay/party/games/hex.js",
     "src/gameplay/party/games/prop-hunt.js",
+    "src/gameplay/party/games/races.js",
     "src/gameplay/party/games/red-light.js",
     "src/gameplay/party/games/spinner.js",
     "src/gameplay/party/games/water-gun.js",
@@ -591,6 +598,7 @@
     "src/gameplay/party/arena.js",
     "src/gameplay/party/stage.js"
   ],
+  "src/gameplay/party/games/races.js": [],
   "src/gameplay/party/games/raft.js": [
     "src/gameplay/party/arena.js",
     "src/world/map/layout.js"
