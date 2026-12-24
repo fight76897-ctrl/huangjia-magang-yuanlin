@@ -537,6 +537,10 @@
   "src/gameplay/party/arena.js": [
     "src/shared/utils/random.js"
   ],
+  "src/gameplay/party/contest.css": [],
+  "src/gameplay/party/contest.js": [
+    "src/gameplay/party/contest.css"
+  ],
   "src/gameplay/party/games/bomb-tag.js": [
     "src/gameplay/party/arena.js",
     "src/gameplay/party/stage.js"
@@ -554,6 +558,7 @@
     "src/gameplay/party/arena.js",
     "src/gameplay/party/stage.js"
   ],
+  "src/gameplay/party/games/contests.js": [],
   "src/gameplay/party/games/hex.js": [
     "src/gameplay/party/stage.js",
     "src/world/map/layout.js"
@@ -563,6 +568,7 @@
     "src/gameplay/party/games/brawl.js",
     "src/gameplay/party/games/car-ball.js",
     "src/gameplay/party/games/chairs.js",
+    "src/gameplay/party/games/contests.js",
     "src/gameplay/party/games/hex.js",
     "src/gameplay/party/games/prop-hunt.js",
     "src/gameplay/party/games/red-light.js",
@@ -599,6 +605,7 @@
   ],
   "src/gameplay/party/party.css": [],
   "src/gameplay/party/party.js": [
+    "src/gameplay/party/contest.js",
     "src/gameplay/party/games/index.js",
     "src/gameplay/party/party.css",
     "src/gameplay/party/stage.js",
@@ -698,6 +705,7 @@
   ],
   "src/gameplay/sports/club-meets.js": [
     "src/actors/player/people.js",
+    "src/gameplay/multiplayer/remote-players.js",
     "src/gameplay/sports/dance-session.js",
     "src/gameplay/sports/note-lane.js",
     "src/gameplay/sports/outdoor-sports.js",
@@ -740,6 +748,7 @@
     "src/gameplay/sports/dance-session.css",
     "src/gameplay/sports/rhythm-board.js",
     "src/gameplay/sports/rhythm.js",
+    "src/shared/utils/random.js",
     "src/vehicles/bicycle/cycling.js"
   ],
   "src/gameplay/sports/exercise.css": [],
@@ -767,6 +776,8 @@
   "src/gameplay/sports/outdoor-sports.js": [
     "src/actors/avatar/avatar-student.js",
     "src/actors/player/people.js",
+    "src/actors/wardrobe/character-editor.js",
+    "src/gameplay/multiplayer/remote-players.js",
     "src/gameplay/sports/note-lane.js",
     "src/gameplay/sports/outdoor-sports.css",
     "src/shared/utils/draw.js",

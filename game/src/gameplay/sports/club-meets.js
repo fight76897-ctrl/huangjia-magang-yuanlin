@@ -6,6 +6,7 @@ import {rhythmBoard} from './rhythm-board.js'
 import {makeChart,createPlay,wanted,beatAt} from './rhythm.js'
 import {dragonCourse} from './outdoor-sports.js'
 import {noteLane} from './note-lane.js'
+import {makeTextSprite} from '../multiplayer/remote-players.js'
 
 const {clamp,damp,smoothstep}=T.MathUtils
 const tau=Math.PI*2
@@ -150,7 +151,7 @@ function courseProps(scene,name){
   return {group,prop,dispose(){group.removeFromParent();for(const r of resources)r.dispose()}}
 }
 
-export function lakeSwim({hero,scene,camera,chime}){
+export function lakeSwim({hero,scene,camera,chime,versus}){
   const {group,prop,dispose}=courseProps(scene,'ClubSwim')
   const rival=student(group,0xf98141,0x214568,true,1)
   rival.root.name='ClubSwimmer'
@@ -163,9 +164,24 @@ export function lakeSwim({hero,scene,camera,chime}){
   for(const swimmer of swimmers)swimmer.root.getObjectByName('Portrait').userData.bag=4
   // Freestyle has a rhythm: the next arm catches water a moment after the last.
   const beat=[.52,.74],cycle=1.1,pace=1.45
-  let distance,time,breath,velocity,strokes,side,cooldown,phase,cue,delay,queued,since
+  let distance,time,breath,velocity,strokes,side,cooldown,phase,cue,delay,queued,since,told,leader,tag
   function reset(){
-    distance=time=velocity=strokes=cooldown=phase=delay=0;breath=100;side=-1;cue='';queued=since=undefined
+    distance=time=velocity=strokes=cooldown=phase=delay=told=0;breath=100;side=-1;cue='';queued=since=undefined
+  }
+  // In a contest the other lane is whichever friend is furthest ahead.
+  function opponent(){
+    const best=versus.rivals().sort((a,b)=>b.distance-a.distance)[0]
+    if(!best)return {distance:0,speed:0}
+    if(best.id!==leader){
+      leader=best.id;untag()
+      tag=makeTextSprite(best.name,'#0b2529d9','#fff',26,16,8)
+      tag.position.y=1.5;tag.renderOrder=10;rival.root.add(tag)
+    }
+    return best
+  }
+  function untag(){
+    if(!tag)return
+    tag.removeFromParent();tag.material.map.dispose();tag.material.dispose();tag=undefined
   }
   function press(dir){
     // A press just before the arm is ready is taken as soon as it is.
@@ -186,17 +202,26 @@ export function lakeSwim({hero,scene,camera,chime}){
     if(since!==undefined)since+=dt
     if(!cooldown&&queued!==undefined)press(queued)
     velocity=damp(velocity,.21,1.13,dt);distance=Math.min(40,distance+dt*velocity);phase+=dt*(.56+velocity*1.06)
-    const other=Math.min(40,time*pace)
+    const foe=versus?opponent():null
+    const other=foe?Math.min(40,Math.max(0,foe.distance)):Math.min(40,time*pace),stroke=foe?foe.speed:pace
     swimmers.forEach((p,i)=>{
       p.root.position.set(start+(i?other:distance),y-swimRootDepth+.018*Math.sin(t*2.5),z+i*3.7)
       p.root.rotation.y=-Math.PI/2
-      p.animate(t,i?time*(pace*1.48):phase,i?pace:velocity,false,0,false,false,false,null,{swim:true})
+      p.animate(t,i?time*(pace*1.48):phase,i?stroke:velocity,false,0,false,false,false,null,{swim:true})
     })
     const narrow=camera.aspect<.8
     camera.fov=narrow?65:52;camera.updateProjectionMatrix()
     camera.position.set(start+distance-(narrow?8:4.6),y+(narrow?3.5:2.1),z+(narrow?1.85:-1.75))
     camera.lookAt(start+distance+1.5,y-.07,z+(narrow?1.85:1.2))
-    if(distance>=40||other>=40)return finish(distance>=40&&time<40/pace,Math.round(distance*2+Math.max(0,40-time)),
+    // Friends each swim their own forty metres; a minute is enough for anyone.
+    const over=distance>=40||(versus?time>=60:other>=40)
+    if(versus&&dt>0&&(over||time>=told)){
+      told=time+.25
+      const home=distance>=40
+      versus.report({score:home?Math.round(100000-time*100):Math.round(distance*100),
+        text:home?`${time.toFixed(1)} 秒`:`${distance.toFixed(1)} 米`,done:over,distance,speed:over?0:velocity})
+    }
+    if(over)return finish(distance>=40&&(versus||time<40/pace),Math.round(distance*2+Math.max(0,40-time)),
       `${distance.toFixed(1)} 米 · ${time.toFixed(1)} 秒 · ${strokes} 次划水`)
     const low=breath<18
     return {phase:'swim',score:`${distance.toFixed(1)} / 40 米`,stat:`对手 ${other.toFixed(1)} 米 · 气息 ${Math.round(breath)}%`,
@@ -206,6 +231,7 @@ export function lakeSwim({hero,scene,camera,chime}){
   return {reset,press,update,dispose(){
     if(bag===undefined)delete outfit.bag
     else outfit.bag=bag
+    untag()
     dispose()
   }}
 }

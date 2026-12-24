@@ -68,7 +68,7 @@ function controls(activity){
 // The host owns room transitions, Escape and Space/E. Additional direction
 // keys belong to the active match only. All clocks use the host's simulation dt.
 export function createClubGames(ctx){
-  const {kind,state,hero,host,camera,finish}=ctx
+  const {kind,state,hero,host,camera,finish,versus}=ctx
   const activity=activityOf(kind)
   if(!activity)throw Error('Unknown club event '+kind)
   const scene=state.inside?.scene??ctx.scene
@@ -98,6 +98,13 @@ export function createClubGames(ctx){
     mode='done';best=Math.max(score,best);ui.panel.removeAttribute('data-free')
     // A last beat key that lands late must not start the song over.
     again=performance.now()+(game.guard??0)
+    // A contest keeps its own score and leaves the club's record alone.
+    if(versus){
+      text(ui.score,'游完了');text(ui.stat,'');text(ui.cue,summary)
+      again=performance.now()+900
+      prompt('返回',LogOut,'win');ui.story.hidden=true
+      return ctx.chime?.(660,.35,.08,1046)
+    }
     const first=won&&wins===0
     plays++;if(won)wins++
     memory?.set(kind,score);memory?.set(kind+'Best',best)
@@ -123,6 +130,8 @@ export function createClubGames(ctx){
   function update(t,dt){
     if(mode==='disposed'||state.paused)return
     time=t
+    // A contest sets everybody off together.
+    if(versus&&mode==='ready'&&versus.go())return press(0)
     const view=game.update(t,mode==='play'?dt:0)
     if(mode!=='play')return
     if(view.result)return complete(view.result)
@@ -150,6 +159,8 @@ export function createClubGames(ctx){
     if(mode==='disposed'||state.paused||![-1,0,1].includes(direction))return
     if(mode!=='play'){
       if(direction||performance.now()<again)return
+      if(versus&&mode==='done'){dispose();return finish()}
+      if(versus&&!versus.go())return
       if(mode==='done'&&game.say)game.say(story.again)
       else if(mode==='done'){
         ui.aside.textContent=`${activity.foe?.name??activity.npcName} · ${story.again}`
@@ -190,6 +201,7 @@ export function createClubGames(ctx){
   })
   ui.exit.onclick=()=>{dispose();finish()}
   game.reset(plays);update(0,0);text(ui.score,activity.venue);text(ui.stat,activity.room||'社团联赛')
-  text(ui.cue,activity.goal);prompt('开始',Play,plays?'rematch':'intro')
+  text(ui.cue,activity.goal);prompt(versus?'等待开始…':'开始',Play,plays?'rematch':'intro')
+  if(versus)ui.story.hidden=true
   return {press,update,dispose,get mode(){return mode},get inner(){return game}}
 }

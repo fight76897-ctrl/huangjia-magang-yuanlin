@@ -304,6 +304,7 @@ async function boot(){
   }
   function finish(){
     if(!session)return
+    contestAsk.remove()
     session.dispose();session=null;state.pet=null;state.activity=null
     if('quiet' in restore)state.quiet=restore.quiet
     // A friend whose shift ended during the match has gone home meanwhile.
@@ -355,17 +356,19 @@ async function boot(){
     }])
     return options.filter(([kind])=>kind!=='clubTennis')
   }
-  function start(kind,object){
+  function start(kind,object,versus){
     if(session||state.fall||state.seat||dive)return
     if(kind==='clubTrail'){
       quests.orient.begin(quests.orient.courses[0],{onEnd:({won})=>{const message=settleEvent(memory,kind,won);if(message)ui.notice(message)}});return
     }
-    if(isClubGame(kind)&&!atVenue(clubActivities.find(a=>a.kind===kind),object))return
+    // A contest between friends needs no host of the club standing by.
+    if(!versus&&isClubGame(kind)&&!atVenue(clubActivities.find(a=>a.kind===kind),object))return
     ui.clearNotice()
     getUp();state.pose=null;changeMode('walk');clear();vertical=lift=0
     restore={pos:pos.clone(),yaw:state.yaw,heading,pitch,camDist,fov:camera.fov}
-    const context={state,hero,host,camera,finish,kind,scene,chime:ui.chime}
+    const context={state,hero,host,camera,finish,kind,scene,chime:ui.chime,...(versus?{versus}:{})}
     state.activity=kind;state.near=null
+    if(!versus&&mp?.active&&mp.friends().length&&party?.has(kind))document.body.append(contestAsk)
     document.body.classList.add('playing')
     if(isClubGame(kind)){
       if(kind==='clubTennis'&&Math.hypot(pos.x-tennisCourt.x,pos.z-tennisCourt.z)>22){travel(tennisCourt);restore.pos.copy(pos);restore.yaw=state.yaw;restore.heading=heading}
@@ -393,6 +396,28 @@ async function boot(){
     else if(kind==='exercise')session=exerciseSession(context,object)
     else if(kind==='basket'||kind==='cup')session=basketballSession(context)
     else session=sportSession(context)
+  }
+  // Among friends, an event under way can be turned into a contest on the spot.
+  const contestAsk=Object.assign(document.createElement('button'),{id:'contestAsk',type:'button',textContent:'邀请好友 PK',
+    onclick(){const kind=state.activity;finish();party.challenge(kind)}})
+  // Where each event of a contest is held. Returns what the event is started on.
+  function venue(sport){
+    if(sport==='exercise'){travel(exercisePoint);return exercisePoint}
+    if(sport==='race')return travel({x:track.x+1,z:track.z}),null
+    if(sport==='dragon'||sport==='clubSwim')return travel({x:41.8,z:-469}),null
+    if(sport==='dance')return enter(sites[3],danceRoom,1),null
+    enter(sites[7],{gym:'健身房',basket:'主球场'}[sport])
+    return state.inside?.locations.find(p=>p.kind===sport)??null
+  }
+  function contestLaunch(sport,versus){
+    if(!partyReady())return null
+    const overlay=document.querySelector('#overlay')
+    if(overlay.open)overlay.close()
+    ui.hudControls.close();lens.close();wheel.close()
+    if(aerial.active)aerial.close()
+    getUp();standUp();clearMeal();changeMode('walk',null,true);garage.cancel();state.pose=null
+    start(sport,venue(sport),versus)
+    return session
   }
   function freePlay(kind){
     if(kind==='exercise')travel(exercisePoint)
@@ -748,7 +773,7 @@ async function boot(){
     }
   }
   mp=createMultiplayer({scene,world,hero,state,look,ui,bridge,getLift:()=>lift})
-  party=createParty({mp,notice:ui.notice,chime:ui.chime,launch:partyLaunch,finish,ready:partyReady,
+  party=createParty({mp,notice:ui.notice,chime:ui.chime,launch:partyLaunch,compete:contestLaunch,finish,ready:partyReady,
     look:()=>({...look(),female:!!memory.get('female')}),name:()=>mp.room.name})
   mp.session.party=()=>{ui.close();party.open()}
   // Moves the player and whatever he rides, without the reset of a map journey.

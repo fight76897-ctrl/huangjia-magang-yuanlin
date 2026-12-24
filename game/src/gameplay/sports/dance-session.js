@@ -1,6 +1,7 @@
 // The dance room of 秋实堂: a two-person routine played like QQ炫舞.
 import * as T from 'three'
 import {createElement,Disc3,LogOut} from 'lucide'
+import {seeded} from '../../shared/utils/random.js'
 import {solveLeg,soleOffset} from '../../vehicles/bicycle/cycling.js'
 import {rhythmBoard} from './rhythm-board.js'
 import {makeChart,grade,beatAt} from './rhythm.js'
@@ -84,7 +85,7 @@ export function dancer(student,side){
   return {pose,reset}
 }
 
-export function danceSession({state,hero,camera,chime,finish,host}){
+export function danceSession({state,hero,camera,chime,finish,host,versus}){
   const panel=document.createElement('section')
   panel.id='danceGame';panel.setAttribute('aria-label','街舞队合练')
   panel.innerHTML=`<div class="dance-title"><h2>街舞队</h2><span></span></div>
@@ -114,6 +115,7 @@ export function danceSession({state,hero,camera,chime,finish,host}){
   }
   function score(){
     const {stats}=board.play
+    if(!done)versus?.report({score:stats.score,text:`${stats.score.toLocaleString('zh-CN')} 分`,done:false})
     total.textContent=stats.score.toLocaleString('zh-CN')
     detail.textContent=`合拍 ${stats.hits} / ${chart.rounds.length}${stats.combo>1?` · ${stats.combo} 连击`:''}`
   }
@@ -128,7 +130,8 @@ export function danceSession({state,hero,camera,chime,finish,host}){
   }
   function start(){
     board?.dispose()
-    chart=makeChart()
+    // In a contest everybody dances the same steps.
+    chart=makeChart(versus?seeded(versus.seed):Math.random)
     board=rhythmBoard({chart,chime,onResult:judged,parent:bar})
     elapsed=-4*chart.beat;done=false;lastGood=lastMiss=spinAt=-Infinity
     result.hidden=true;bar.hidden=false
@@ -138,7 +141,10 @@ export function danceSession({state,hero,camera,chime,finish,host}){
   // Main passes Space and E here; the board reads its own keys. A last beat
   // that lands late must not start the song over.
   function press(){if(performance.now()-doneAt>900)again()}
-  function again(){if(done&&!disposed&&!state.paused)start()}
+  function again(){
+    if(!done||disposed||state.paused)return
+    if(versus){dispose();finish()}else start()
+  }
   function complete(){
     done=true;doneAt=performance.now();board.active=false
     const {stats}=board.play,rank=grade(stats,chart.rounds.length)
@@ -150,12 +156,22 @@ export function danceSession({state,hero,camera,chime,finish,host}){
 ${['PERFECT','GREAT','GOOD','BAD','MISS'].map(k=>`${k}\u00a0${stats[k.toLowerCase()]}`).join(' · ')}
 最长连击 ${stats.best}`
     result.hidden=false;bar.hidden=true;leader.textContent='合练完成'
+    if(versus){
+      result.querySelector('button').textContent='返回'
+      versus.report({score:stats.score,text:`${stats.score.toLocaleString('zh-CN')} 分`,done:true})
+    }
     chime?.(523,.47,.085,1046)
   }
   function update(t,dt){
     if(disposed||state.paused)return
     if(width!==innerWidth||height!==innerHeight||aspect!==camera.aspect)frame()
-    if(!done){elapsed+=dt;board.update(elapsed)}
+    if(!done){
+      // A contest holds the music until everybody is on the floor.
+      const waiting=versus&&!versus.go()
+      board.active=!waiting
+      if(!waiting)elapsed+=dt
+      board.update(elapsed)
+    }
     const beat=beatAt(chart,elapsed),end=chart.rounds.length*4
     // The routine loops every sixteen beats, leads changing half way.
     const loop=beat<0?beat:Math.min(beat,end)%16

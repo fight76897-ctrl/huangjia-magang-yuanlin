@@ -12,7 +12,9 @@ import uno from '../tables/uno.js'
 import landlord from '../tables/landlord.js'
 import rps from '../tables/rps.js'
 import gomoku from '../tables/gomoku.js'
+import {contests} from './contests.js'
 
 export const partyGames=[redLight,bombTag,propHunt,carBall,hex,spinner,chairs,brawl,waterGun]
 export const tableGames=[uno,landlord,rps,gomoku]
-export const games=[...partyGames,...tableGames]
+export {contests}
+export const games=[...partyGames,...tableGames,...contests]

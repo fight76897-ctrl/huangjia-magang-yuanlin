@@ -8,6 +8,8 @@ import {upper,fore} from '../../actors/avatar/avatar-student.js'
 import {solveLeg,soleOffset} from '../../vehicles/bicycle/cycling.js'
 import {noteLane} from './note-lane.js'
 import {seeded} from '../../shared/utils/random.js'
+import {sanitize} from '../../actors/wardrobe/character-editor.js'
+import {makeTextSprite} from '../multiplayer/remote-players.js'
 import './outdoor-sports.css'
 
 const {clamp}=T.MathUtils
@@ -93,33 +95,57 @@ export function dragonCourse(scene,hero,camera){
   }
 }
 
-function sprintCourse(scene,hero,camera){
+// Friends in a contest run the lanes on either side, the computer's otherwise.
+function contender(group,rival){
+  let person
+  if(rival.look){
+    person=student(group,0xfffbef,0x22475b,true)
+    const data=person.root.getObjectByName('Portrait').userData,female=!!rival.look.female
+    data.setGender(female);Object.assign(data,sanitize(rival.look,female))
+  }else person=student(group,rival.color??0xfa8151,0x673647,false,rival.variant??2)
+  const tag=makeTextSprite(rival.name,'#0b2529d9','#fff',26,16,8)
+  tag.position.y=2.02;tag.renderOrder=10;person.root.add(tag)
+  return {person,tag}
+}
+
+function sprintCourse(scene,hero,camera,versus){
   const group=new T.Group();group.name='Sprint60';scene.add(group)
-  const runners=[student(group,0xfa8151,0x673647,false,2),hero,student(group,0x53bcd4,0x22475b,false,1)]
+  const rivals=[8.05,7.6]
+  const covered=(speed,time)=>speed*(time-.58*(1-Math.exp(-time/.58)))
+  // Each runner: who, how many lanes from the player, and how far by now.
+  const computer=(person,offset,pace)=>({person,offset,at:time=>({distance:Math.min(60,covered(pace,time)),speed:pace*(1-Math.exp(-time/.58))})})
+  const friends=versus?versus.rivals().slice(0,4):[],tags=[]
+  const runners=versus?friends.map((rival,i)=>{
+    const {person,tag}=contender(group,rival);tags.push(tag)
+    return {person,offset:[-1,1,-2,2][i],at:()=>versus.rivals().find(r=>r.id===rival.id)??{distance:0,speed:0}}
+  }):[computer(student(group,0xfa8151,0x673647,false,2),-1,rivals[0]),computer(student(group,0x53bcd4,0x22475b,false,1),1,rivals[1])]
   const geometry=new T.BoxGeometry(3.66,.008,.115),paint=new T.MeshBasicMaterial({color:0xfff7df})
   for(const z of [-30,30]){
     const line=new T.Mesh(geometry,paint),[x,v]=trackPoint(lane,z)
     line.position.set(x,-.029,v);line.rotation.y=-stadium.yaw;group.add(line)
   }
-  const rivals=[8.05,7.6]
-  const covered=(speed,time)=>speed*(time-.58*(1-Math.exp(-time/.58)))
+  const place=(person,offset,distance)=>{
+    const [x,z]=trackPoint(lane+offset*1.22,30-distance)
+    person.root.position.set(x,-.039,z);person.root.rotation.y=-stadium.yaw
+  }
   return {
     rank(time){return 1+rivals.filter(speed=>covered(speed,time)>=60).length},
     draw(t,distance,time,speed,done){
       const v=30-distance
-      runners.forEach((runner,i)=>{
-        const pace=i===0?rivals[0]:rivals[1],d=i===1?distance:Math.min(60,covered(pace,time))
-        const [x,z]=trackPoint(lane+(i-1)*1.22,30-d)
-        runner.root.position.set(x,-.039,z);runner.root.rotation.y=-stadium.yaw
-        const velocity=i===1?speed:pace*(1-Math.exp(-time/.58))
-        runner.animate(t,d*2.36,d>=60||i===1&&done?0:velocity,false,0)
-      })
+      place(hero,0,distance);hero.animate(t,distance*2.36,distance>=60||done?0:speed,false,0)
+      for(const {person,offset,at} of runners){
+        const state=at(time),d=Math.max(0,Math.min(60,state.distance))
+        place(person,offset,d);person.animate(t,d*2.36,d>=60?0:state.speed,false,0)
+      }
       const narrow=clamp(1.35-camera.aspect,0,1),[cx,cz]=trackPoint(lane+1.46-narrow*1.4,v+5.15+3.4*narrow)
       camera.position.set(cx,1.82+narrow,cz)
       const [x,z]=trackPoint(lane,v-.48)
       camera.lookAt(x,.85,z)
     },
-    dispose(){group.removeFromParent();geometry.dispose();paint.dispose()}
+    dispose(){
+      group.removeFromParent();geometry.dispose();paint.dispose()
+      for(const tag of tags){tag.material.map.dispose();tag.material.dispose()}
+    }
   }
 }
 
@@ -136,7 +162,7 @@ function drumCalls(rand){
 
 export function sportSession({state,hero,camera,chime,finish,kind,scene,versus}){
   const dragon=kind==='dragon',visible=hero.root.visible
-  const course=dragon?dragonCourse(scene,hero,camera):sprintCourse(scene,hero,camera)
+  const course=dragon?dragonCourse(scene,hero,camera):sprintCourse(scene,hero,camera,versus)
   const hud=document.createElement('section')
   hud.id='outdoorSport';hud.dataset.sport=dragon?'dragon':'sprint'
   hud.innerHTML=`<header><h2>${dragon?'景湖 · 龙舟赛':'田径场 · 60 米'}</h2>
@@ -166,9 +192,9 @@ export function sportSession({state,hero,camera,chime,finish,kind,scene,versus})
     mode='done';state.memory.set(kind,value)
     cooldown=.8;action.disabled=true;showPads(false)
     feedback.textContent=dragon?`抵达终点 · 合拍 ${hits} / ${beats}`
-      :`第 ${course.rank(value)} 名 · ${value.toFixed(2)} 秒${penalty?`（含抢跑 ${penalty.toFixed(1)} 秒）`:''}`
+      :`${versus?'':`第 ${course.rank(value)} 名 · `}${value.toFixed(2)} 秒${penalty?`（含抢跑 ${penalty.toFixed(1)} 秒）`:''}`
     action.replaceChildren(createElement(RotateCcw),versus?'返回':'再赛一次')
-    versus?.report({score:dragon?hits*100+perfect*20:Math.round(10000-value*100),text:dragon?`合拍 ${hits}`:`${value.toFixed(2)} 秒`,done:true})
+    versus?.report({score:dragon?hits*100+perfect*20:Math.round(10000-value*100),text:dragon?`合拍 ${hits}`:`${value.toFixed(2)} 秒`,done:true,distance:60,speed:0})
     chime?.(660,.36,.1,1320)
   }
 
@@ -282,7 +308,7 @@ export function sportSession({state,hero,camera,chime,finish,kind,scene,versus})
             button.style.setProperty('--spread',`${next?Math.round(16*Math.max(0,1-due)):0}px`)
             button.classList.toggle('os-now',next&&Math.abs(due-1)*ideal<=.045)
           }
-          if(elapsed>reported){reported=elapsed+.5;versus?.report({score:Math.round(distance*10),text:`${Math.round(distance)} 米`,done:false})}
+          if(elapsed>reported){reported=elapsed+.25;versus?.report({score:Math.round(distance*10),text:`${Math.round(distance)} 米`,done:false,distance,speed})}
         }
       }
     }
