@@ -81,7 +81,9 @@ try{
   await click('#interact');await click('#named-clubBattle');await page.evaluate(()=>term.state.hour=11);await click('#accept');await tick()
   assert(!await page.evaluate(()=>term.state.activity))
   await visit('xu-xinyi','studio',17);await click('#named-clubBattle');await click('#accept');await tick();await click('.cg-actions button[data-dir="0"]');await tick()
-  await page.evaluate(()=>term.advance(145));await page.waitForSelector('#clubGame[data-mode="done"]');await shot('competition')
+  // The dance battle lasts a whole song of sixteen bars.
+  for(let i=0;i<10&&!await page.locator('#clubGame[data-mode="done"]').count();i++)await page.evaluate(()=>term.advance(100))
+  await page.waitForSelector('#clubGame[data-mode="done"]');await shot('competition')
   assert.equal(await page.evaluate(()=>term.state.memory.get('union:events')),1)
   await click('.cg-exit');await tick()
   const visits=[['clubDance','xu-xinyi','studio',16],['clubBattle','xu-xinyi','studio',19],['clubBasket','chen-yuhang','arena',15],['clubBadminton','liang-jiawen','badminton',19],['clubTable','zhou-yuan','club',17],['clubDragon','a-ze','dragon',10],['clubSwim','a-ze','dragon',10]]
