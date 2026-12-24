@@ -44,8 +44,9 @@ try{
     assert.equal(await p.locator('#walkLabels,#nearbyBuildings,#marker,#toast,#referencePhoto,#survey').count(),0)
     await click('#journal');await p.waitForSelector('#bulletin');await click('#close');await tick()
     await click('#map');await p.waitForSelector('#bigmap canvas');await click('#close');await tick()
-    for(const [i,mode] of ['board','bike','scooter','car','walk'].entries()){
-      if(mobile){await click('#transport');await click('#ride-'+mode)}else await p.keyboard.press(''+[2,3,4,5,1][i])
+    for(const mode of ['board','bike','scooter','car','walk']){
+      if(!mobile&&mode==='walk')await p.keyboard.press('KeyF')
+      else{await click('#transport');await click('#ride-'+mode)}
       await tick();assert.equal(await p.evaluate(()=>gameTest.state.mode),mode)
       await shot(mode)
     }

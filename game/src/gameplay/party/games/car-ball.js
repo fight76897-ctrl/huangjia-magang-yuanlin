@@ -51,6 +51,7 @@ export default {
     window.addEventListener('keydown',key)
 
     const euler=new T.Euler(),spin=new T.Quaternion()
+    const camWant=new T.Vector3(),camLook=new T.Vector3(),camTo={x:0,z:0}
     const cars=S.actors.map((a,i)=>{
       a.data.team=a.team??i%2
       Object.assign(a.data,{vx:0,vz:0,speed:0})
@@ -284,13 +285,16 @@ export default {
         return true
       },
       camera(camera,dt,target){
-        const me=target.pos,to=ballCam?{x:ball.x-me.x,z:ball.z-me.z}:facing(target)
-        const l=Math.hypot(to.x,to.z)||1,back=camera.aspect<.83?12:9.5
-        const want=new T.Vector3(me.x-to.x/l*back,me.y+4.4,me.z-to.z/l*back)
-        camera.position.lerp(want,1-Math.exp(-7*dt))
-        const look=ballCam?new T.Vector3((me.x+ball.x)/2,Math.min(2.5,ball.y*.5)+.8,(me.z+ball.z)/2):new T.Vector3(me.x+to.x/l*5,me.y+1,me.z+to.z/l*5)
-        camera.lookAt(look)
-        S.state.yaw=Math.atan2(to.x,-to.z)
+        const me=target.pos
+        if(ballCam){camTo.x=ball.x-me.x;camTo.z=ball.z-me.z}
+        else{const f=facing(target);camTo.x=f.x;camTo.z=f.z}
+        const l=Math.hypot(camTo.x,camTo.z)||1,back=camera.aspect<.83?12:9.5
+        camWant.set(me.x-camTo.x/l*back,me.y+4.4,me.z-camTo.z/l*back)
+        camera.position.lerp(camWant,1-Math.exp(-7*dt))
+        if(ballCam)camLook.set((me.x+ball.x)/2,Math.min(2.5,ball.y*.5)+.8,(me.z+ball.z)/2)
+        else camLook.set(me.x+camTo.x/l*5,me.y+1,me.z+camTo.z/l*5)
+        camera.lookAt(camLook)
+        S.state.yaw=Math.atan2(camTo.x,-camTo.z)
         return true
       },
       pack:()=>[[ball.x,ball.y,ball.z,ball.vx,ball.vy,ball.vz].map(n=>Math.round(n*100)/100),score,Math.round(clock*10)/10,golden,Math.round(freeze*10)/10],

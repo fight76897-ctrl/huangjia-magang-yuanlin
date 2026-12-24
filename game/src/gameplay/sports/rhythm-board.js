@@ -20,7 +20,7 @@ export function rhythmBoard({chart,chime=()=>{},onResult,onKey,parent=document.b
   parent.append(root)
   const find=s=>root.querySelector(s),judgeBox=find('.rb-judge'),word=judgeBox.firstChild,sub=judgeBox.lastChild
   const keys=find('.rb-keys'),bar=find('.rb-bar'),ball=find('.rb-ball'),pad=find('.rb-pad')
-  let now=-4*chart.beat,shown=-1,heard=-5,active=true,clear=0
+  let now=-4*chart.beat,shown=-1,shownProgress=-1,lastPulse='',heard=-5,active=true,clear=0
 
   function say(text,tone,note=''){
     word.textContent=text;sub.textContent=note;judgeBox.dataset.tone=tone
@@ -52,9 +52,9 @@ export function rhythmBoard({chart,chime=()=>{},onResult,onKey,parent=document.b
   }
 
   function draw(){
-    const i=play.index,round=chart.rounds[i]
+    const i=play.index,round=chart.rounds[i],progress=play.progress
     if(i!==shown){
-      shown=i
+      shown=i;shownProgress=-1
       keys.replaceChildren(...(round?.arrows??[]).map(a=>{
         const key=document.createElement('span');key.textContent=GLYPH[a.d]
         key.className=a.rev?'rev':'';key.title=a.rev?'反向：按 '+GLYPH[wanted(a)]:''
@@ -62,10 +62,14 @@ export function rhythmBoard({chart,chime=()=>{},onResult,onKey,parent=document.b
       }))
       root.dataset.reverse=round?.arrows.some(a=>a.rev)?'1':''
     }
-    for(const [k,key] of [...keys.children].entries()){
-      key.classList.toggle('done',k<play.progress);key.classList.toggle('next',k===play.progress)
+    if(progress!==shownProgress){
+      shownProgress=progress
+      const kids=keys.children
+      for(let k=0;k<kids.length;k++){
+        kids[k].classList.toggle('done',k<progress);kids[k].classList.toggle('next',k===progress)
+      }
+      keys.classList.toggle('ready',!!round&&progress===round.arrows.length)
     }
-    keys.classList.toggle('ready',!!round&&play.progress===round.arrows.length)
   }
 
   // Count in, then four beats a bar with a simple bass line under it.
@@ -90,7 +94,8 @@ export function rhythmBoard({chart,chime=()=>{},onResult,onKey,parent=document.b
     const p=round?Math.max(0,Math.min(1,(now-round.bar)/(round.beat*4))):0
     ball.style.left=p*100+'%'
     const beats=beatAt(chart,now)
-    bar.style.setProperty('--pulse',Math.max(0,1-4*Math.abs(beats-Math.round(beats))).toFixed(2))
+    const pulse=Math.max(0,1-4*Math.abs(beats-Math.round(beats))).toFixed(2)
+    if(pulse!==lastPulse){lastPulse=pulse;bar.style.setProperty('--pulse',pulse)}
   }
 
   for(const [dir,label] of [['left','←'],['down','↓'],['up','↑'],['right','→'],['beat','节拍']]){

@@ -143,11 +143,11 @@ export function createRoomManager({iceServers=DEFAULT_ICE,signalFactory=openMqtt
     mqtt?.send(envelope)
   }
 
-  function sendToPeer(id,entry,msg){
+  function sendToPeer(id,entry,msg,raw){
     if(entry.dc?.readyState==='open'){
       // Drop non-critical movement frames under backpressure to prevent lag buildup.
       if(msg.t==='s'&&entry.dc.bufferedAmount>32768)return
-      try{entry.dc.send(JSON.stringify(msg))}catch{}
+      try{entry.dc.send(raw??JSON.stringify(msg))}catch{}
       return
     }
     if(entry.relay&&roomCode!=='P2P'){
@@ -156,7 +156,12 @@ export function createRoomManager({iceServers=DEFAULT_ICE,signalFactory=openMqtt
   }
 
   function broadcast(msg,exceptId=''){
-    for(const [id,p] of peers)if(id!==exceptId&&isConnected(p))sendToPeer(id,p,msg)
+    let raw
+    for(const [id,p] of peers){
+      if(id===exceptId||!isConnected(p))continue
+      if(raw===undefined&&p.dc?.readyState==='open')raw=JSON.stringify(msg)
+      sendToPeer(id,p,msg,raw)
+    }
   }
 
   function pushRoster(){
@@ -175,6 +180,7 @@ export function createRoomManager({iceServers=DEFAULT_ICE,signalFactory=openMqtt
     if(!p)return
     clearFallback(p)
     peers.delete(id)
+    seen.delete(id);seen.delete(id+':chat')
     try{p.dc?.close()}catch{}
     try{p.pc?.close()}catch{}
     if(notifyLeave&&role==='host'){

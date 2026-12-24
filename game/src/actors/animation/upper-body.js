@@ -15,6 +15,15 @@ export function punchPhase(age){
 const up=new T.Vector3(0,1,0),ahead=new T.Vector3(),right=new T.Vector3()
 const a=new T.Vector3(),from=new T.Vector3(),dir=new T.Vector3(),other=new T.Vector3()
 const turn=new T.Quaternion(),parent=new T.Quaternion(),still=new T.Quaternion()
+const boneCache=new WeakMap()
+
+function getBone(model,name){
+  let map=boneCache.get(model)
+  if(!map){map=new Map();boneCache.set(model,map)}
+  let bone=map.get(name)
+  if(bone===undefined){bone=model.getObjectByName(name)||null;map.set(name,bone)}
+  return bone
+}
 
 function apply(bone,weight){
   turn.slerp(still,1-weight)
@@ -25,7 +34,8 @@ function apply(bone,weight){
 // Swing a bone so that it points from its joint along "dir".
 function point(bone,child,direction,weight){
   if(!bone||!child)return
-  bone.updateWorldMatrix(true,true)
+  bone.updateWorldMatrix(true,false)
+  child.updateWorldMatrix(child.parent!==bone,false)
   from.setFromMatrixPosition(child.matrixWorld).sub(a.setFromMatrixPosition(bone.matrixWorld)).normalize()
   turn.setFromUnitVectors(from,direction)
   apply(bone,weight)
@@ -38,7 +48,7 @@ function face(root){
 
 // Point one bone of a posed model along a direction given in world space.
 export function aimBone(model,name,child,x,y,z,w=1){
-  const bone=model.getObjectByName(name),end=model.getObjectByName(child)
+  const bone=getBone(model,name),end=getBone(model,child)
   if(bone&&end&&w>0)point(bone,end,other.set(x,y,z).normalize(),w)
 }
 // Upper arm and forearm as the body sees them: [forward, outward, up].
@@ -52,7 +62,7 @@ export function aimArm(model,root,side,upper,lower,w=1){
 }
 // Bow forward by "pitch" and lean to the body's right by "roll".
 export function tilt(model,root,name,pitch,roll=0,w=1){
-  const bone=model.getObjectByName(name)
+  const bone=getBone(model,name)
   if(!bone||w<=0)return
   face(root);bone.updateWorldMatrix(true,false)
   turn.setFromAxisAngle(right,-pitch);apply(bone,w)
@@ -63,7 +73,7 @@ export function tilt(model,root,name,pitch,roll=0,w=1){
 export function punchPose(model,root,side,w,k){
   if(!model||w<=0)return
   face(root)
-  const chest=model.getObjectByName('Chest')
+  const chest=getBone(model,'Chest')
   if(chest){
     chest.updateWorldMatrix(true,false)
     turn.setFromAxisAngle(up,(side==='R'?1:-1)*.38*k)
@@ -71,7 +81,7 @@ export function punchPose(model,root,side,w,k){
   }
   for(const s of ['R','L']){
     const out=s==='R'?1:-1,reach=s===side?k:0
-    const arm=model.getObjectByName(s+'Arm'),fore=model.getObjectByName(s+'Forearm'),palm=model.getObjectByName(s+'Palm')
+    const arm=getBone(model,s+'Arm'),fore=getBone(model,s+'Forearm'),palm=getBone(model,s+'Palm')
     mix(dir,.35,.3*out,-.85).lerp(mix(other,1,-.1*out,-.06),reach).normalize()
     point(arm,fore,dir,w)
     mix(dir,.5,-.28*out,.85).lerp(mix(other,1,-.18*out,.04),reach).normalize()
@@ -85,7 +95,7 @@ export function gunPose(model,root,pitch=0,w=1){
   face(root)
   const lift=Math.sin(pitch)
   const set=(s,upper,lower)=>{
-    const arm=model.getObjectByName(s+'Arm'),fore=model.getObjectByName(s+'Forearm'),palm=model.getObjectByName(s+'Palm')
+    const arm=getBone(model,s+'Arm'),fore=getBone(model,s+'Forearm'),palm=getBone(model,s+'Palm')
     point(arm,fore,mix(dir,...upper).normalize(),w)
     point(fore,palm,mix(dir,...lower).normalize(),w)
   }

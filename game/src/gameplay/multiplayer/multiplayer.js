@@ -166,7 +166,7 @@ export function createMultiplayer({scene,world,hero,state,look,ui,bridge,getLift
   }
   // Somebody on the back of this scooter: the driver's backpack has to come off.
   const pillion=id=>id===room.selfId?carpool.passengers.length>0
-    :current?.ride?.driver===id||remotes.list().some(o=>o.info.pa?.[0]===id)
+    :current?.ride?.driver===id||remotes.hasPassenger(id)
   const vehicleOf=id=>id===room.selfId?bridge.ownVehicle():remotes.vehicleOf(id)
   const holderOf=id=>id===room.selfId?hero.root:remotes.get(id)?.root
 

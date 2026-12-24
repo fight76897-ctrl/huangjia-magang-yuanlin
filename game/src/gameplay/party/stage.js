@@ -100,7 +100,8 @@ export function createStage(kit,game,config,net,done){
   // clicked without dragging, uses the second action).
   const canvas=document.querySelector('#scene')
   const ray=new T.Raycaster(),ndc=new T.Vector2(),level=new T.Plane(new T.Vector3(0,1,0),0),point=new T.Vector3()
-  let pointer=null,mouseUser=false,clicking=false,right=null
+  let pointer=null,mouseUser=false,clicking=false,right=null,canvasRect=null
+  on(window,'resize',()=>{canvasRect=null})
   on(window,'pointermove',e=>{if(e.pointerType==='mouse')pointer={x:e.clientX,y:e.clientY}})
   if(!game.mouse){
     on(canvas,'pointerdown',e=>{
@@ -121,7 +122,8 @@ export function createStage(kit,game,config,net,done){
   // Where the pointer is on the level the player stands on.
   S.cursor=()=>{
     if(!pointer)return null
-    const r=canvas.getBoundingClientRect()
+    const r=canvasRect??=canvas.getBoundingClientRect()
+    if(!r.width||!r.height)return null
     ndc.set((pointer.x-r.left)/r.width*2-1,1-(pointer.y-r.top)/r.height*2)
     camera.updateMatrixWorld();ray.setFromCamera(ndc,camera)
     level.constant=-(S.self.pos.y+1)

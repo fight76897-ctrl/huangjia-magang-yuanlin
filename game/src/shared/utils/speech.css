@@ -1,4 +1,4 @@
-.speech {
+.speech-bubble {
   position: fixed;
   left: 50%;
   top: 30%;
@@ -18,7 +18,7 @@
   pointer-events: none;
   visibility: hidden;
 }
-.speech::after {
+.speech-bubble::after {
   content: '';
   position: absolute;
   left: 50%;
@@ -28,7 +28,7 @@
   border-bottom: 0;
   border-top-color: #fffdf2;
 }
-.speech.show {
+.speech-bubble.show {
   visibility: visible;
   animation: speech-pop .24s ease-out;
 }
@@ -38,5 +38,5 @@
   to {scale: 1}
 }
 @media (max-height: 500px) {
-  .speech {font-size: 14px; padding: 5px 11px}
+  .speech-bubble {font-size: 14px; padding: 5px 11px}
 }

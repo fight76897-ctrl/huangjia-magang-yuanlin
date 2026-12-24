@@ -106,7 +106,7 @@ export function phoneApps(kit){
     const driving=kit.garage.active?.id==='car'
     const body=m=>{
       const own=!m.price||gear.data.bodies[m.id],using=gear.data.body===m.id
-      const use=()=>{if(kit.carBody(m.id)){ui.notice(m.name+'换好了。按 5 或走到车边就能开。');ui.chime(880,.14,.1)}else ui.notice('先下车再换车型。');ctx.again()}
+      const use=()=>{if(kit.carBody(m.id)){ui.notice(m.name+'换好了。长按 B 选车，或走到车边按 F 就能开。');ui.chime(880,.14,.1)}else ui.notice('先下车再换车型。');ctx.again()}
       return el('div',{class:'ph-card'},el('div',{class:'ph-line'},badgeIcon('CarFront',...m.seats<4?['#e0605a','#a82f3a']:['#35a996','#1d6b60']),el('div',{},el('h3',{text:m.name}),el('p',{text:m.text}))),
         el('p',{},el('span',{class:'ph-tag',text:`坐 ${m.seats} 人`}),m.speed>1?el('span',{class:'ph-tag gold',text:`极速 +${Math.round((m.speed-1)*100)}%`}):null),
         using?go('使用中',null,{quiet:true,wide:true,disabled:true})

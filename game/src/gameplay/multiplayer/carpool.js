@@ -119,13 +119,12 @@ export function createCarpool({state,hero,room,remotes,bridge,notice}){
   function nearby(pos){
     if(!room.role||state.ride)return null
     let best=null
-    for(const a of remotes.list()){
+    for(const a of remotes.values()){
       const vehicle=remotes.vehicleOf(a.id)
       if(!vehicle||!a.root.visible&&vehicle.kind!=='tank')continue
       const p=vehicle.root.position,d=Math.hypot(p.x-pos.x,p.z-pos.z),reach=vehicle.kind==='tank'?3.6:isCar(vehicle.kind)?2.9:1.9
       if(d>reach||Math.abs(p.y-pos.y)>1.4||best&&d>=best.distance)continue
-      const used=remotes.list().filter(o=>o.info.pa?.[0]===a.id).length
-      if(used>=seatCount(vehicle.kind))continue
+      if(remotes.passengerCount(a.id)>=seatCount(vehicle.kind))continue
       best={id:a.id,distance:d,label:`上${a.name}的${seatPlans[vehicle.kind].name}`}
     }
     return best

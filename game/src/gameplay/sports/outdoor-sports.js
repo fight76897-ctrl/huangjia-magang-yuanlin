@@ -117,7 +117,7 @@ function sprintCourse(scene,hero,camera,versus){
   const friends=versus?versus.rivals().slice(0,4):[],tags=[]
   const runners=versus?friends.map((rival,i)=>{
     const {person,tag}=contender(group,rival);tags.push(tag)
-    return {person,offset:[-1,1,-2,2][i],at:()=>versus.rivals().find(r=>r.id===rival.id)??{distance:0,speed:0}}
+    return {person,offset:[-1,1,-2,2][i],at:(time,list)=>list?.find(r=>r.id===rival.id)??{distance:0,speed:0}}
   }):[computer(student(group,0xfa8151,0x673647,false,2),-1,rivals[0]),computer(student(group,0x53bcd4,0x22475b,false,1),1,rivals[1])]
   const geometry=new T.BoxGeometry(3.66,.008,.115),paint=new T.MeshBasicMaterial({color:0xfff7df})
   for(const z of [-30,30]){
@@ -133,8 +133,9 @@ function sprintCourse(scene,hero,camera,versus){
     draw(t,distance,time,speed,done){
       const v=30-distance
       place(hero,0,distance);hero.animate(t,distance*2.36,distance>=60||done?0:speed,false,0)
+      const list=versus?versus.rivals():null
       for(const {person,offset,at} of runners){
-        const state=at(time),d=Math.max(0,Math.min(60,state.distance))
+        const state=at(time,list),d=Math.max(0,Math.min(60,state.distance))
         place(person,offset,d);person.animate(t,d*2.36,d>=60?0:state.speed,false,0)
       }
       const narrow=clamp(1.35-camera.aspect,0,1),[cx,cz]=trackPoint(lane+1.46-narrow*1.4,v+5.15+3.4*narrow)

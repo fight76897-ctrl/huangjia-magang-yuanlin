@@ -51,12 +51,12 @@ export default {
         // No sneaking up to a chair while the music plays.
         if(phase==='music'||phase==='wait')pushOut(a.pos,C.x,C.z,Math.max(1.5,count*.37)+1.1)
       },
-      simulate(a){
+      simulate(a,intent,dt){
         a.fixed=a.data.chair!=null
         if(!a.fixed)return false
         const s=spot(a.data.chair)
         a.pos.set(s.x,0,s.z);a.yaw=s.yaw;a.speed=0;a.move.set(0,0,0);a.push.set(0,0,0);a.vy=0;a.ground=true;a.jumpH=0;a.down=0
-        if(a.stun>0)a.stun-=1/60
+        if(a.stun>0)a.stun-=dt
         return true
       },
       animate(a){

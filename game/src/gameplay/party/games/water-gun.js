@@ -60,7 +60,7 @@ export default {
     const pool=Array.from({length:MAX},()=>({life:0,p:new T.Vector3(),v:new T.Vector3()})),dummy=new T.Object3D()
     let next=0
     function emit(x,y,z,vx,vy,vz,life){const d=pool[next=(next+1)%MAX];d.p.set(x,y,z);d.v.set(vx,vy,vz);d.life=life}
-    const balloons=[]
+    const balloons=[],balloonGeometry=new T.SphereGeometry(.22,16,12),balloonMaterial=art.mat(0xf4587a)
     const guns=new Map()
     // The ring under the pointer, pale red where the water cannot reach.
     const reticle=art.add(new T.RingGeometry(.28,.44,28).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:0x9fe8ff,transparent:true,opacity:.95,depthTest:false}),0,0,0)
@@ -170,9 +170,9 @@ export default {
           intent.face=best?yawOf(best.pos.x-a.pos.x,best.pos.z-a.pos.z):yaw
         }
       },
-      simulate(a){
+      simulate(a,intent,dt){
         if(!(a.data.out>0))return false
-        a.speed=0;a.move.set(0,0,0);a.down=Math.max(0,a.down-1/60);return true
+        a.speed=0;a.move.set(0,0,0);a.down=Math.max(0,a.down-dt);return true
       },
       bot(a,dt){
         const intent={x:0,z:0,jump:false},d=a.data
@@ -253,7 +253,7 @@ export default {
           else S.feed(`${by.name} 淋透了 ${a.name}`)
         }else if(ev.e==='spawn'){a.data.out=0;a.data.wet=0;a.data.tank=100;a.down=0}
         else if(ev.e==='balloon'){
-          const mesh=art.ball(.22,0xf4587a,ev.x,1.4,ev.z)
+          const mesh=new T.Mesh(balloonGeometry,balloonMaterial);mesh.position.set(ev.x,1.4,ev.z);mesh.receiveShadow=true;S.group.add(mesh)
           balloons.push({...ev,mesh,at:S.now+ev.t,from:S.now,done:false});S.chime(520,.12,.08,820)
         }
       },
@@ -323,7 +323,7 @@ export default {
       dispose(){
         canvas.removeEventListener('pointerdown',down);window.removeEventListener('pointerup',release);window.removeEventListener('blur',release)
         for(const gun of guns.values())gun.removeFromParent()
-        dropGeometry.dispose();dropMaterial.dispose();drops.dispose();reticle.material.dispose()
+        balloonGeometry.dispose();dropGeometry.dispose();dropMaterial.dispose();drops.dispose();reticle.material.dispose()
       }
     }
     return G

@@ -381,6 +381,17 @@ export function createRemotePlayers({scene,world,effects={}}){
     for(const id of ids){hidden.add(id);const a=actors.get(id);if(a)hide(a)}
   }
 
+  function passengerCount(id){
+    let n=0
+    for(const o of actors.values())if(o.info.pa?.[0]===id)n++
+    return n
+  }
+  function hasPassenger(id){
+    for(const o of actors.values())if(o.info.pa?.[0]===id)return true
+    return false
+  }
+
   return {group,applySnapshot,showChat,setName,remove,clear,update,seatAll,punch,fall,vehicleOf,setHidden,
+    passengerCount,hasPassenger,values:()=>actors.values(),
     get(id){return actors.get(id)},list:()=>[...actors.values()],get count(){return actors.size}}
 }

@@ -69,34 +69,37 @@ export function createInteractions({state,hero,scene,mp,people,rules,api}){
   hold.lastElementChild.onpointerdown=e=>{e.preventDefault();tap()}
 
   // ------------------------------------------------------------------ targets
-  function around(root,reach,facing){
+  function around(root,reach,facing,out){
     const p=root.position,dx=p.x-pos.x,dz=p.z-pos.z,d=Math.hypot(dx,dz)
-    if(d>reach||d<.05||Math.abs(p.y-pos.y)>.9)return null
+    if(d>reach||d<.05||Math.abs(p.y-pos.y)>.9)return false
     const ry=hero.root.rotation.y,dot=(-Math.sin(ry)*dx-Math.cos(ry)*dz)/d
-    return dot<facing?null:{d,dot,dx:dx/d,dz:dz/d,score:d-dot*.5}
+    if(dot<facing)return false
+    out.d=d;out.dot=dot;out.dx=dx/d;out.dz=dz/d;out.score=d-dot*.5
+    return true
   }
   const standing=a=>a.ready&&a.root.visible&&a.mode==='walk'&&!a.info.pa&&!a.info.sw&&!a.info.bt&&!a.info.tk&&!a.fall&&a.info.em?.[0]!=='carry'
+  const hitProbe={d:0,dot:0,dx:0,dz:0,score:0}
   function nearFriend(reach,facing){
     if(!mp.active)return null
-    let best=null
-    for(const a of mp.remotes.list()){
-      const hit=standing(a)&&around(a.root,reach,facing)
-      if(hit&&(!best||hit.score<best.score))best={...hit,friend:a}
+    let best=null,bestScore=Infinity,bestD=0,bestDot=0,bestDx=0,bestDz=0
+    for(const a of mp.remotes.values()){
+      if(!standing(a)||!around(a.root,reach,facing,hitProbe)||hitProbe.score>=bestScore)continue
+      best=a;bestScore=hitProbe.score;bestD=hitProbe.d;bestDot=hitProbe.dot;bestDx=hitProbe.dx;bestDz=hitProbe.dz
     }
-    return best
+    return best?{d:bestD,dot:bestDot,dx:bestDx,dz:bestDz,score:bestScore,friend:best}:null
   }
   function nearPerson(reach,facing){
     const world=state.inside?.scene||scene
-    let best=null
+    let best=null,bestScore=Infinity,bestD=0,bestDot=0,bestDx=0,bestDz=0
     for(const group of people())for(const p of group){
-      const hit=around(p.root,reach,facing)
-      if(!hit||best&&hit.score>=best.score||!p.knockDown||!p.root.visible||p.down||p.seated)continue
+      if(!p.knockDown||!p.root.visible||p.down||p.seated)continue
+      if(!around(p.root,reach,facing,hitProbe)||hitProbe.score>=bestScore)continue
       // Crowd stand-ins belong to the campus; everyone else to the scene they are in.
       let top=p.root;while(top.parent)top=top.parent
       if(top!==world&&(state.inside||top!==p.root))continue
-      best={...hit,npc:p}
+      best=p;bestScore=hitProbe.score;bestD=hitProbe.d;bestDot=hitProbe.dot;bestDx=hitProbe.dx;bestDz=hitProbe.dz
     }
-    return best
+    return best?{d:bestD,dot:bestDot,dx:bestDx,dz:bestDz,score:bestScore,npc:best}:null
   }
   function target(reach,facing){
     const friend=nearFriend(reach,facing),person=nearPerson(reach,facing)

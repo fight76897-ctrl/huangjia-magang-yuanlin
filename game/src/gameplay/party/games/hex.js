@@ -25,6 +25,7 @@ export default {
   buttons:{punch:'出拳',jump:'跳'},
   create(S){
     const art=S.art,state=floors.map(()=>cells.map(()=>({state:0,at:0}))),fresh=[]
+    let remaining=floors.length*cells.length
     const geometry=new T.CylinderGeometry(r*.95,r*.9,.32,6)
     const dummy=new T.Object3D(),white=new T.Color(0xffffff),tint=new T.Color()
     const layers=floors.map((y,l)=>{
@@ -108,7 +109,7 @@ export default {
             const t=state[l][i]
             if(t.state===0||t.done)return
             const age=S.now-t.at
-            if(t.state===1&&age>=FALL){t.state=2}
+            if(t.state===1&&age>=FALL){t.state=2;remaining--}
             if(!t.lit){t.lit=true;mesh.setColorAt(i,white);shaded=true}
             const drop=Math.max(0,age-FALL)
             const shake=t.state===1?Math.sin(age*60)*.03:0
@@ -130,7 +131,7 @@ export default {
       pack:()=>undefined,
       hud:()=>{
         const l=floors.findIndex(y=>S.self.pos.y>=y-.5)
-        return {time:S.time,info:S.self.alive?`第 ${l<0?3:l+1} 层 · 还有 ${state.reduce((n,f)=>n+f.filter(t=>t.state<2).length,0)} 块砖`:'看看谁能撑到最后',
+        return {time:S.time,info:S.self.alive?`第 ${l<0?3:l+1} 层 · 还有 ${remaining} 块砖`:'看看谁能撑到最后',
           tag:a=>a.alive?'':'出局'}
       },
       dispose(){geometry.dispose();layers.forEach(m=>{m.material.dispose();m.dispose()})}
