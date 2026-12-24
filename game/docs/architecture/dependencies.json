@@ -325,6 +325,8 @@
     "src/gameplay/missions/race.js",
     "src/gameplay/multiplayer/multiplayer.js",
     "src/gameplay/multiplayer/seats.js",
+    "src/gameplay/multiplayer/voice.js",
+    "src/gameplay/multiplayer/webrtc-room.js",
     "src/gameplay/party/party.js",
     "src/gameplay/photography/photography.js",
     "src/gameplay/photography/poses.css",
@@ -544,6 +546,10 @@
   ],
   "src/gameplay/multiplayer/seats.js": [
     "src/vehicles/car/car-models.js"
+  ],
+  "src/gameplay/multiplayer/voice.css": [],
+  "src/gameplay/multiplayer/voice.js": [
+    "src/gameplay/multiplayer/voice.css"
   ],
   "src/gameplay/multiplayer/webrtc-room.js": [
     "src/gameplay/multiplayer/mqtt-ws.js"

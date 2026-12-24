@@ -8,7 +8,7 @@ import {openMqttSignal} from './mqtt-ws.js'
 
 export const MAX_PLAYERS=8
 const ROOM_CHARS='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-const DEFAULT_ICE=[
+export const DEFAULT_ICE=[
   {urls:'stun:stun.cloudflare.com:3478'},
   {urls:'stun:stun.stunprotocol.org:3478'},
   {urls:'stun:stun.l.google.com:19302'}

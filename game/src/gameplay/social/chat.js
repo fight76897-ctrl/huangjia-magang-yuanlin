@@ -242,7 +242,7 @@ export function createChat({mp,ui}){
     ]
   }
   function roomPage(){
-    const room=mp.room,friends=mp.friends()
+    const room=mp.room,friends=mp.friends(),voice=mp.session.voice
     const toggle=el('input',{type:'checkbox',role:'switch',checked:preview,onchange:()=>{preview=toggle.checked;try{localStorage.setItem(PREVIEW_KEY,preview?'on':'off')}catch{}}})
     return [
       el('div',{class:'ph-hero',style:'--a:#2f8f7f;--b:#1a5f57'},el('h3',{text:room.roomCode==='P2P'?'口令直连':'房号 '+room.roomCode}),el('p',{text:room.status}),
@@ -252,6 +252,8 @@ export function createChat({mp,ui}){
       conversation('all','公共频道'),
       el('div',{class:'ph-h',text:`好友 · ${friends.length}`}),
       friends.length?friends.map(f=>conversation(f.id,f.name,f.host?'房主':'')):el('div',{class:'ph-card'},el('p',{text:'房间里还没有别人，把房号发给朋友。'})),
+      voice?el('div',{class:'ph-card ph-row'},el('span',{text:'语音：离得越近声音越大（电脑按 Y）'}),
+        el('button',{class:'ph-go'+(voice.live?' quiet':''),onclick:async()=>{await voice.toggle();shown.ctx.again()}},voice.live?'闭麦':'开麦')):null,
       el('label',{class:'ph-card ph-row'},el('span',{text:'让朋友实时看到我正在打的字'}),toggle),
       go('派对游戏：邀请好友一起玩',()=>{shown.ctx.close();mp.session.party?.()})
     ]

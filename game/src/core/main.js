@@ -82,6 +82,8 @@ import {kitchenGarden} from '../gameplay/interaction/kitchen-garden.js'
 import {missions} from '../gameplay/missions/missions.js'
 import {races} from '../gameplay/missions/race.js'
 import {createMultiplayer} from '../gameplay/multiplayer/multiplayer.js'
+import {createVoice} from '../gameplay/multiplayer/voice.js'
+import {DEFAULT_ICE} from '../gameplay/multiplayer/webrtc-room.js'
 import {createParty} from '../gameplay/party/party.js'
 import {rideKind,isCar} from '../gameplay/multiplayer/seats.js'
 
@@ -808,6 +810,9 @@ async function boot(){
     look:()=>({...look(),female:!!memory.get('female')}),name:()=>mp.room.name})
   mp.session.party=()=>{ui.close();party.open()}
   chat=createChat({mp,ui})
+  // Voice between friends, louder the closer they stand. Y opens and closes the microphone.
+  const voice=createVoice({mp,hero,camera,notice:ui.notice,iceServers:DEFAULT_ICE,together:()=>party.together})
+  mp.session.voice=voice
   // Left click and R use what is in the hand; so far that is always the fists.
   weapons=createWeapons({fists:()=>social.click()})
   // Carried in a friend's arms: the legs are not this player's for the moment.
@@ -885,6 +890,9 @@ async function boot(){
   document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()})
   const shortcuts={KeyH:'overview',KeyM:'map',KeyJ:'journal',KeyP:'snap',Escape:'pause',Space:'jump',KeyT:'time',KeyE:'interact',KeyG:'directory',KeyO:'weather',KeyV:'view',KeyI:'bag'}
   addEventListener('keydown',e=>{
+    if(e.code==='KeyY'&&mp.active&&!social.asking&&!e.repeat&&!e.isComposing&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.target.closest?.('input,textarea,select')){
+      voice.toggle();return
+    }
     if(detention){
       if(e.code==='Escape'&&!e.repeat)detention.skip()
       return

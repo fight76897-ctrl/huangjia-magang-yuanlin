@@ -306,5 +306,7 @@ export function createParty({mp,notice,chime,launch,compete,drive,finish,look,na
   })
   mp?.on('join',()=>{if(dialog.open&&!waiting)list()})
 
-  return {open,challenge,solo:id=>solo(games.find(g=>g.id===id)),has:sport=>contests.some(g=>g.sport===sport),get current(){return current},dialog}
+  return {open,challenge,solo:id=>solo(games.find(g=>g.id===id)),has:sport=>contests.some(g=>g.sport===sport),get current(){return current},
+    // Friends playing the same game right now, races aside: those are out on the roads.
+    get together(){return current&&!current.game.race?current.people.filter(id=>!current.left.has(id)):[]},dialog}
 }
