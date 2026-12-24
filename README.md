@@ -6,9 +6,9 @@
 
 用 Chrome 或 Edge 打开 `MGCollege.html` 即可离线游玩。进度保存在当前浏览器中。
 
-<a href="media/MGCollege-v1.02-Night-Run.mp4?raw=true"><img src="media/screenshots/MGCollege-v1.02-Night-Run.webp" width="520" alt="点击观看《夜宵行动》电影宣传片"></a>
+<a href="media/MGCollege-v1.10-Trailer.mp4?raw=true"><img src="media/screenshots/MGCollege-v1.10-Trailer.webp" width="520" alt="点击观看 v1.10 宣传片"></a>
 
-[观看《夜宵行动》 · 45 秒](media/MGCollege-v1.02-Night-Run.mp4?raw=true) · [校园玩法](game/docs/gameplay/README.md) · [更新记录](game/docs/CHANGELOG.md)
+[观看 v1.10 宣传片 · 60 秒](media/MGCollege-v1.10-Trailer.mp4?raw=true) · [观看《夜宵行动》 · 45 秒](media/MGCollege-v1.02-Night-Run.mp4?raw=true) · [校园玩法](game/docs/gameplay/README.md) · [更新记录](game/docs/CHANGELOG.md)
 
 <details id="community">
 <summary>交流与开发</summary>
