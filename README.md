@@ -1,16 +1,12 @@
 <div align="center">
 
-<a href="https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/MGCollege-v1.10-Trailer.mp4"><img src="media/screenshots/MGCollege-v1.10-Trailer.webp" alt="点击下载观看皇家马岗园林 MGCollege v1.10 宣传片" width="100%"></a>
-
 # 皇家马岗园林 · MGCollege v1.11
 
-**[下载观看 v1.10 宣传片 · 60 秒](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/MGCollege-v1.10-Trailer.mp4)**
+**在南方医科大学顺德校区自由漫游，或约上朋友开一局。**
 
-骑车穿过南方医科大学顺德校区，在景湖跳水，去如意坊赴一场夜宵局，还能开房拉朋友一起逛校园。
+从北门骑到景湖，沿着石阶下水，游到虹桥边。等朋友到齐，就在湖面上玩一局六角地板，再去南方大道漂移过弯。
 
-[动作预告《夜宵行动》](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/MGCollege-v1.02-Night-Run.mp4) · [剧情预告《第六张凳子》](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/MGCollege-v1.02.mp4) · [顺德校区实机航拍](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/Shunde-Explorer-Scenic.mp4) · [景湖全景](media/screenshots/banner.webp)
-
-**MGCollege · Ma Gang College · 在真实还原的校园里，过一天自己的大学生活**
+**单人离线可玩 · 最多 8 人联机 · 键鼠与触屏操作**
 
 <a href="https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/raw/refs/heads/main/MGCollege.html"><img alt="下载单文件游戏" src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-%E5%8D%95%E6%96%87%E4%BB%B6%E6%B8%B8%E6%88%8F-2ea44f?style=for-the-badge&logo=html5&logoColor=white"></a>
 <a href="https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/raw/refs/heads/main/MGCollege.zip"><img alt="下载 ZIP" src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-ZIP%20%E5%8E%8B%E7%BC%A9%E5%8C%85-0969da?style=for-the-badge&logo=files&logoColor=white"></a>
@@ -23,20 +19,39 @@
 <img alt="Vite" src="https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white">
 <img alt="离线可玩" src="https://img.shields.io/badge/%E7%A6%BB%E7%BA%BF-%E5%8D%95%E6%96%87%E4%BB%B6%E5%8F%AF%E7%8E%A9-3fb950">
 
-[操作指南](game/docs/guides/PLAY.txt) · [玩法与地点](game/docs/gameplay/README.md) · [更新记录](game/docs/CHANGELOG.md) · [参与开发](.github/CONTRIBUTING.md)
+首次游玩推荐下载 ZIP，解压后打开 `MGCollege.html`。如果单文件链接显示源码，请右键选择「链接另存为」。
+
+[派对游戏与赛车](#party) · [联机开房](#online) · [新版操作](#controls) · [实机视频](#videos) · [更新记录](game/docs/CHANGELOG.md#v111) · [参与开发](.github/CONTRIBUTING.md)
 
 </div>
 
-**v1.11 亮点**　按 `U` 打开手机「马岗 One」，在「聊天」里建房、私信或约朋友赛车。汽车和电动车都能漂移攒氮气。联机时按 `Y` 开麦，走近朋友就能听得更清楚。单人也能和电脑玩家一起玩派对游戏。
+<table>
+<tr>
+<td width="50%"><img src="media/screenshots/MGCollege-v1.11-hex.webp" alt="八名选手在景湖上方的六角地板上跳跃，踩过的黄色地砖正在掉落"></td>
+<td width="50%"><img src="media/screenshots/MGCollege-v1.11-race.webp" alt="两辆汽车在南方大道上追逐，右侧显示两名玩家的实时名次"></td>
+</tr>
+<tr>
+<td align="center"><b>六角地板</b><br>踩过的砖会掉。四层地板，谁能最后一个落水？</td>
+<td align="center"><b>南方大道赛车</b><br>两圈定胜负。入弯漂移攒氮气，出弯按 <kbd>N</kbd> 超车。</td>
+</tr>
+</table>
 
-**三场饭局，六张照片。** 按 `J` 打开「校园日记」，在「饭局」里查看邀请和赴约地点；「医学题库」保留原版五科 30 题。
+<a id="party"></a>
 
-[三场饭局与人物行程](game/docs/gameplay/README.md#v102-饭局) · [题库与毕老师随堂考](game/docs/architecture/medical-cards.md) · [v1.11 更新记录](game/docs/CHANGELOG.md#v111)
+## v1.11 派对游戏与好友赛车
 
-<br>
+打开右上角快捷菜单，或按 `↑` / `U` 拿出手机，点 **「派对游戏」**。一个人可以直接开始，和朋友玩就先进入同一个房间，再选项目发出邀请。
 
-> 傍晚去秋实堂找许欣怡排舞，或者骑车到景湖边，从石阶跃入水中，游向虹桥。
-> 路上遇到的人和事，会随时间、天气和你的选择变化。
+| 想玩什么 | 菜单里的 23 个项目 |
+| --- | --- |
+| 派对闯关 · 9 款 | 一二三木头人、传炸弹、变身躲猫猫、车球大战、六角地板、旋转横杆、抢椅子、落水大乱斗、水枪大战 |
+| 牌桌 · 4 款 | UNO、斗地主、猜拳、五子棋 |
+| 运动对决 · 7 项 | 哑铃弯举、引体向上、罚球、60 米短跑、龙舟鼓点、景湖游泳、炫舞斗舞 |
+| 好友赛车 · 3 条赛道 | 南方大道和马岗大环线可选汽车或小电驴。宿舍区单车赛要绕三圈，过弯前记得刹车。 |
+
+**第一次玩可以试试水枪大战。** 选个人混战、1 对 1 或 2 对 2，借箱子挡水，绕到对手侧面扔水球。水用完了，记得去水龙头补给。
+
+**老玩家先记这几个键。** `F` 上下车，长按 `B` 选车，数字键 `1` 到 `4` 改为武器栏。靠近好友按 `G` 邀请互动，按 `Y` 开关语音。[查看完整键位](#controls)
 
 ## ✨ 游戏特色
 
@@ -81,19 +96,24 @@
 > 两个入口是同一份单文件游戏，ZIP 另附操作说明、版本校验值和授权声明。
 > 游戏进度保存在当前浏览器中，切换设备、浏览器或文件路径前请先确认存档。
 
+<a id="online"></a>
+
 ## 🌐 联机房间
 
-打开右上角快捷菜单 → **「联机房间」**（最多 8 人，单人离线游玩不受影响）：
+1. 按 `U` 打开「马岗 One」，进入 **「聊天」** 创建房间，把 **6 位房号** 发给朋友。对方在同一页面输入房号加入。也可以从右上角的「联机房间」进入。
+2. 按 `回车` 给全房间发消息，或在手机里点好友的名字发私信。聊天首页可以关闭打字预览。按 `Y` 开麦或闭麦，校园里离得越近听得越清楚，同一局派对闯关里跑远了也能听见。
+3. 点「派对游戏」邀请好友，对方点「加入」就能同场玩。闯关和牌桌的空位由电脑补上。好友赛车只排真人名次，单人跑可以和电脑车手比赛。
 
-- **房号联机（默认）**：房主点「创建房间」获得 6 位房号，朋友输入房号加入。优先尝试 WebRTC 点对点直连；若校园网／代理限制直连，将自动切换至公共 WSS 中继，同机多标签离线也能互通。
-- **口令直连（零外部服务）**：切换至「口令直连」，用微信／QQ 互贴一次 `MGC1:...` 邀请与应答口令即可建立纯 WebRTC 直连。
-- 当前同步：玩家位置、朝向、动作状态、完整穿搭、交通工具与乘客、聊天与头顶气泡，以及可选的房主时间／天气同步（仅同一室内房间互见）。
+<details>
+<summary>连接方式、语音权限和同步范围</summary>
 
-**好友赛车**：同一面板里选赛道邀请朋友，同一起跑线发车，可以漂移、用氮气、互相碰撞。
+房号联机优先尝试 WebRTC 直连。直连受限时，游戏数据可以通过公共 WSS 中继传输。同一台设备的多个标签页也能离线互通。选择「口令直连」后，双方互发邀请和应答口令即可连接。
 
-**派对游戏**：房间里点「派对游戏」邀请朋友，空位由电脑补上，没有朋友也能单人玩。九款开放世界小游戏（一二三木头人、传炸弹、变身躲猫猫、车球大战、六角地板、旋转横杆、抢椅子、落水大乱斗、水枪大战）和四款牌桌（UNO、斗地主、猜拳、五子棋）。电脑上鼠标指哪打哪，Shift 冲撞，撞空会踉跄。
+语音需要麦克风权限和点对点直连。如果房间能加入却听不到对方，请检查浏览器权限和网络是否允许直连。自由漫游时，相距 36 米及以上听不到彼此。
 
-**运动对决**：同一个面板里，哑铃弯举、引体向上、罚球、60 米短跑、龙舟鼓点、景湖游泳和炫舞斗舞都能邀朋友同场比成绩，有实时排行榜；没有朋友时挑战电脑。
+联机同步位置、动作、穿搭、载具、乘客和聊天气泡。进入室内后，只有同一房间的玩家能互相看见。房主可以选择同步时间和天气。
+
+</details>
 
 ## 📸 校园生活
 
@@ -135,11 +155,13 @@
 | 🌇 傍晚 | 景湖西阶 | 找阿泽划龙舟，或者直接跳水自由游泳 |
 | 🌙 夜晚 | 如意坊 | 找红阿姨吃碗 12 元的面；宿舍大门午夜关到早上六点 |
 
-想了解更多人物的地点与作息，见[玩法说明](game/docs/gameplay/README.md)。
+按 `J` 翻开「校园日记」，查看[三场饭局的邀请和赴约地点](game/docs/gameplay/README.md#v102-饭局)，收集六张合影。也可以打开[医学题库](game/docs/architecture/medical-cards.md)，重练毕老师抽问时答错的题。更多人物的地点与作息见[玩法说明](game/docs/gameplay/README.md)。
+
+<a id="controls"></a>
 
 ## ⌨️ 游戏说明与操作
 
-按键参照 GTA：左手放在 `WASD` 上，常用键都在手边。
+**漂移看场景。** 在校园里开车，按住 `空格` 再按 `A` 或 `D` 过弯。玩车球大战时，用鼠标右键或 `F` 漂移。
 
 | 步行 | 键盘与鼠标 |
 | --- | --- |
@@ -147,7 +169,7 @@
 | 视角 | 拖动鼠标转动，滚轮调整距离，`V` 切换视角 |
 | 出拳与武器 | 鼠标左键或 `R` 出拳；`1`–`4` 切换武器（目前只有拳头，空位留给之后的武器） |
 | 互动 | `E` 进门、交谈、坐下、交餐；`G` 和身边的朋友握手、拥抱、公主抱、亲亲（对方 `E` 同意，`N` 拒绝）；`Q` 动作转盘 |
-| 手机「马岗 One」 | `↑` 或 `U`（消息、外卖、赛事、活动、商城、钱包、操作手册） |
+| 手机「马岗 One」 | `↑` 或 `U` 打开聊天、派对游戏、外卖、赛事、活动、商城、钱包和操作手册 |
 | 背包与日记 | `I` 背包；`J` 日记，饭局、医学题库、自由活动小游戏都在里面 |
 
 | 载具 | 键盘与鼠标 |
@@ -169,9 +191,21 @@
 | 联机房间 | 右上角快捷菜单 →「联机房间」（房号联机与口令直连），或手机「聊天」里建房、加入 |
 | 聊天 | 手机「聊天」：公共频道、私信、实时看到对方打字；房间里按 `回车` 直接发言 |
 | 语音 | 房间里点左下角「开麦」或按 `Y`，离得越近声音越大 |
-| 派对游戏 | 快捷菜单或手机 →「派对游戏」；`WASD` 移动，`空格` 跳，左键或 `R` 出拳，右键或 `F` 抓扔、变身（水枪大战用 `G` 扔水球），`Shift` 冲撞，`Q` / `E` 转视角，`Esc` 退出 |
+| 派对闯关 | `WASD` 移动，`空格` 跳，左键或 `R` 朝鼠标方向出手。右键拖动或 `Q` / `E` 转视角，`Esc` 退出 |
+| 落水大乱斗 | 右键或 `F` 抓起对手，再按一次朝鼠标方向扔。`Shift` 冲撞，扑空会踉跄 |
+| 变身躲猫猫 | 躲藏时用右键或 `F` 变身。搜寻时用左键或 `R` 试探可疑物品，打错会被震晕 |
+| 水枪大战 | 鼠标瞄准，按住左键喷水，右键或 `G` 扔水球，`Shift` 翻身闪避 |
+| 车球大战 | 左键或 `Shift` 加速，右键或 `F` 漂移，`空格` 起跳后再按一次翻滚，`V` 切换球镜头 |
 
 📱 手机可用摇杆和扇形菜单操作。右上角菜单可选性别、服装花色和学院。详见[完整操作指南](game/docs/guides/PLAY.txt)。
+
+<a id="videos"></a>
+
+## 实机视频与预告
+
+<a href="https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/MGCollege-v1.10-Trailer.mp4"><img src="media/screenshots/MGCollege-v1.10-Trailer.webp" alt="点击下载观看皇家马岗园林 MGCollege v1.10 宣传片" width="100%"></a>
+
+[v1.10 宣传片 · 60 秒](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/MGCollege-v1.10-Trailer.mp4) · [动作预告《夜宵行动》](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/MGCollege-v1.02-Night-Run.mp4) · [剧情预告《第六张凳子》](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/MGCollege-v1.02.mp4) · [顺德校区实机航拍](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/Shunde-Explorer-Scenic.mp4) · [景湖全景](media/screenshots/banner.webp)
 
 <a id="community"></a>
 
