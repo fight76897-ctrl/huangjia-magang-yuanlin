@@ -73,11 +73,48 @@ export function cuddle(people,t,hug,kiss){
   reach(l.root,-1,lerp(.15,D-.09,kiss),lerp(.585,.86,kiss),lerp(-.38,-.18,kiss),.75,lerp(-.5,.1,kiss),lerp(-.45,.15,kiss),near)
 }
 
+const jA=new T.Vector3(),jWrist=new T.Vector3(),jAxis=new T.Vector3(),jElbow=new T.Vector3()
+const jPole=new T.Vector3(),jQ=new T.Quaternion(),jInv=new T.Quaternion(),jDown=new T.Quaternion(1,0,0,0)
+const jOrient=new T.Quaternion(),jVertical=new T.Vector3(0,-1,0)
+function aimHandBone(bone,direction){
+  bone.parent.updateMatrixWorld(true)
+  bone.parent.getWorldQuaternion(jInv).invert()
+  bone.quaternion.copy(jInv).multiply(jQ.setFromUnitVectors(jVertical,direction.normalize()).multiply(jOrient))
+}
+// Clasp both palms face-to-face with gently curled fingers. Offset slightly
+// front-to-back along the walking axis so the palms meet instead of clipping
+// or sitting back-to-back.
+export function joinHands(member,center,yaw,sign){
+  const {root,arm,fore,palm}=member
+  if(!arm||!fore||!palm)return
+  if(root)root.updateMatrixWorld(true)
+  const rightX=cos(yaw),rightZ=-sin(yaw),fwdX=-sin(yaw),fwdZ=-cos(yaw)
+  const scale=root?.scale?.y??1
+  arm.getWorldPosition(jA)
+  jWrist.set(center.x+sign*(rightX*.003-fwdX*.013),center.y+.072,center.z+sign*(rightZ*.003-fwdZ*.013))
+  jAxis.subVectors(jWrist,jA)
+  const l=fore.position.length()*scale,r=palm.position.length()*scale,len=clamp(jAxis.length(),.05,l+r-.0001)
+  const along=(l*l+len*len-r*r)/(2*len)
+  jAxis.normalize();jPole.set(sign*rightX*.32-fwdX,0,sign*rightZ*.32-fwdZ)
+  jPole.addScaledVector(jAxis,-jPole.dot(jAxis)).normalize()
+  jElbow.copy(jA).addScaledVector(jAxis,along).addScaledVector(jPole,Math.sqrt(Math.max(0,l*l-along*along)))
+  jOrient.setFromAxisAngle(jVertical,-yaw).multiply(jDown)
+  aimHandBone(arm,jAxis.subVectors(jElbow,jA));aimHandBone(fore,jAxis.subVectors(jWrist,jElbow))
+  fore.updateMatrixWorld(true)
+  fore.getWorldQuaternion(jInv).invert()
+  palm.quaternion.copy(jInv).multiply(jOrient);palm.rotateY(sign*1.48);palm.rotateZ(sign*-.08)
+  for(const digit of palm.children){
+    if(!digit.isBone)continue
+    digit.rotation.z=-sign*(digit.name.endsWith('Digit4')?.32:.52)
+  }
+  palm.updateMatrixWorld(true)
+}
+
 // A couple on a bench somewhere near the player. They turn up at random, stay a
 // while, and leave with a remark when their bench gets a third person.
 export function benchCouple(parent,benches,world,{make,release,index=0,say}){
   const group=new T.Group();group.name='BenchCouple'+index;group.visible=false;parent.add(group)
-  const people=[],cap=new Capsule(new T.Vector3(),new T.Vector3(),.3),at=new T.Vector3(),last=new T.Vector3()
+  const people=[],cap=new Capsule(new T.Vector3(),new T.Vector3(),.3),at=new T.Vector3(),last=new T.Vector3(),clasp=new T.Vector3()
   const remark=picker(seatRemarks),nosy=picker(stareRemarks)
   let bench=null,floor=0,phase='gone',since=0,wait=3+index*2.5,mode='chat',next=0,hug=0,kiss=0,stay=0,turned=0,path=[],travel=0,yaw=0,stare=0,told=false
   const free=(x,z)=>{const y=ground(x,z);cap.start.set(x,y+.36,z);cap.end.set(x,y+1.4,z);return !world?.capsuleIntersect(cap)}
@@ -168,9 +205,13 @@ export function benchCouple(parent,benches,world,{make,release,index=0,say}){
     }
     if(phase!=='leaving')cuddle(people,t,smoothstep(hug,0,1),smoothstep(kiss,0,1))
     else{
-      // Hand in hand again.
-      const swing=.05*sin(t*5)
-      reach(people[0].root,1,.34,.86,-.06+swing,0,-1,-.1,1);reach(people[1].root,-1,-.34,.86,-.06+swing,0,-1,-.1,1)
+      // Hand in hand again, using the same palm-to-palm clasp as walking couples.
+      const swing=.05*sin(t*5),floorY=ground(at.x,at.z)
+      clasp.set(at.x-sin(yaw)*(.06-swing),floorY+.852+.013*cos(5*t),at.z-cos(yaw)*(.06-swing))
+      for(const [i,p] of people.entries()){
+        if(p.arm&&p.fore&&p.palm)joinHands(p,clasp,yaw,i?1:-1)
+        else reach(p.root,i?-1:1,(i?-1:1)*.34,.86,-.06+swing,0,-1,-.1,1)
+      }
     }
     for(const p of people)p.root.userData.correctClothing?.()
   }

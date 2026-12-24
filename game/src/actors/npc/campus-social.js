@@ -11,7 +11,7 @@ import {accessories} from '../wardrobe/avatar-gear.js'
 import {beat,reach} from '../animation/social-poses.js'
 import {pavilionShift,studyFriends} from './study-friends.js'
 import {courtFriends} from './court-friends.js'
-import {benchCouple,castOf,cuddle,picker,seatRemarks,stranger} from './campus-couples.js'
+import {benchCouple,castOf,cuddle,joinHands,picker,seatRemarks,stranger} from './campus-couples.js'
 
 const {cos,sin,atan2,hypot,PI}=Math,{smoothstep,lerp,clamp}=T.MathUtils
 const distance=(p,q)=>hypot(p.x-q.x,p.z-q.z)
@@ -73,31 +73,7 @@ function pair(group,people,id){
   }
 }
 
-const a=new T.Vector3(),wrist=new T.Vector3(),axis=new T.Vector3(),elbow=new T.Vector3()
-const pole=new T.Vector3(),q=new T.Quaternion(),inv=new T.Quaternion(),vertical=new T.Vector3(0,-1,0)
-const orient=new T.Quaternion(),down=new T.Quaternion(1,0,0,0)
-function aimBone(bone,direction){
-  bone.parent.getWorldQuaternion(inv).invert()
-  bone.quaternion.copy(inv).multiply(q.setFromUnitVectors(vertical,direction.normalize()).multiply(orient))
-}
-
-// Meet at the palm pads. The wrist stays above the joined fingers, and each
-// elbow bends independently as the walking clip rotates the shoulder girdle.
-function joinHands({arm,fore,palm},center,yaw,sign){
-  const dx=cos(yaw)*sign,dz=-sin(yaw)*sign
-  arm.getWorldPosition(a)
-  wrist.copy(center);wrist.x+=dx*.039;wrist.z+=dz*.039;wrist.y+=.075
-  axis.subVectors(wrist,a)
-  const l=fore.position.length(),r=palm.position.length(),len=clamp(axis.length(),.05,l+r-.0001)
-  const along=(l*l+len*len-r*r)/(2*len)
-  axis.normalize();pole.set(sin(yaw)+dx*.32,0,cos(yaw)+dz*.32)
-  pole.addScaledVector(axis,-pole.dot(axis)).normalize()
-  elbow.copy(a).addScaledVector(axis,along).addScaledVector(pole,Math.sqrt(Math.max(0,l*l-along*along)))
-  orient.setFromAxisAngle(vertical,-yaw).multiply(down)
-  aimBone(arm,axis.subVectors(elbow,a));aimBone(fore,axis.subVectors(wrist,elbow))
-  fore.getWorldQuaternion(inv).invert()
-  palm.quaternion.copy(inv).multiply(orient);palm.rotateZ(.31*sign);palm.rotateY(-.2*sign)
-}
+const a=new T.Vector3()
 
 // Straight stretches of road, long enough for a stroll there and back.
 const strolls=roads.flatMap(r=>r.points.slice(1).map((q,i)=>[r.points[i],q])).filter(([p,q])=>{const l=hypot(q[0]-p[0],q[1]-p[1]);return l>30&&l<260})
@@ -212,8 +188,6 @@ function walkingCouple(parent,world,roam=0){
         expression(p.face,'Brow',.8*look);expression(p.face,'Squint',.57*look)
       }
       const release=smoothstep(Math.max(turn,together,dodge),0,.24)
-      // Slight pad compression when the two palms make contact.
-      p.palm.scale.x=lerp(p.female?.89:.85,1,release)
       if(release<1)joinHands(p,center,yaw,s)
       if(release>0)reach(p.root,-s,-s*.223,.88,-.135+.134*Math.sin(PI*turn),0,-1,-.15,release)
       if(together){
