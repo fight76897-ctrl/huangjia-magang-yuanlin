@@ -12,8 +12,8 @@
 
 **MGCollege · Ma Gang College · 在真实还原的校园里，过一天自己的大学生活**
 
-<a href="./MGCollege.html?raw=true"><img alt="下载单文件游戏" src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-%E5%8D%95%E6%96%87%E4%BB%B6%E6%B8%B8%E6%88%8F-2ea44f?style=for-the-badge&logo=html5&logoColor=white"></a>
-<a href="./MGCollege.zip?raw=true"><img alt="下载 ZIP" src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-ZIP%20%E5%8E%8B%E7%BC%A9%E5%8C%85-0969da?style=for-the-badge&logo=files&logoColor=white"></a>
+<a href="https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/MGCollege.html"><img alt="下载单文件游戏" src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-%E5%8D%95%E6%96%87%E4%BB%B6%E6%B8%B8%E6%88%8F-2ea44f?style=for-the-badge&logo=html5&logoColor=white"></a>
+<a href="https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/MGCollege.zip"><img alt="下载 ZIP" src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-ZIP%20%E5%8E%8B%E7%BC%A9%E5%8C%85-0969da?style=for-the-badge&logo=files&logoColor=white"></a>
 <a href="#community"><img alt="QQ 交流群 1140923735" src="https://img.shields.io/badge/QQ%E7%BE%A4-1140923735-12B7F5?style=for-the-badge&logo=tencentqq&logoColor=white"></a>
 <a href="game/docs/creator-support.md" title="支持创作者"><img alt="支持创作者" src="https://img.shields.io/badge/%E6%94%AF%E6%8C%81%E5%88%9B%E4%BD%9C%E8%80%85-b42356?style=for-the-badge&logo=githubsponsors&logoColor=white"></a>
 
@@ -73,7 +73,7 @@
 
 ## 🎮 开始漫游
 
-1. [下载单文件游戏](./MGCollege.html?raw=true)，或[下载 ZIP](./MGCollege.zip?raw=true) 后解压。
+1. [下载单文件游戏](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/MGCollege.html)，或[下载 ZIP](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/MGCollege.zip) 后解压（也可前往 [v1.10 发布页](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/tag/v1.10)）。
 2. 用支持 **WebGL 2** 的浏览器（Chrome、Edge 等）打开 `MGCollege.html`。
 3. 单人无需安装、无需联网，双击即玩。
 
