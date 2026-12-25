@@ -303,7 +303,9 @@ export function wishTree(k){
   const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
   k.local(hill.x,hill.z,1,1,1,()=>{
     grassSlope(k,random)
+    k.scenery?.('wish')
     const anchors=tree(k,random)
     garlands(k,anchors,random)
+    k.scenery?.(null)
   },0,'WishTree')
 }

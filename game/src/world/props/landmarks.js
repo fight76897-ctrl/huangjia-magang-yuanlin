@@ -84,6 +84,7 @@ function circularRoof(k,mat,x,z,y,r,inner,rise,spokes){
 // the brick walk. Both roofs share an octagonal grid with the post ring.
 function mudanPavilion(k){
   const {box,beam,cyl,wall}=k,pi=Math.PI,n=8,step=2*pi/n
+  wall(0,0,6.3,6.3,.36,3.72)
   const tile=glazedTile(0x486846,true),ridge=0x344f38,beamRed=0x863c32
   const at=(i,d,h)=>[Math.sin(i*step)*d,h,Math.cos(i*step)*d]
   const mat=new T.MeshStandardMaterial({color:0xd6cec2,roughness:.87})
@@ -155,8 +156,10 @@ function mudanPavilion(k){
 }
 
 export function pavilions(k,tiles){
+  k.building?.('pavilion:mudan')
   k.local(...pavilion,1,1,1,mudanPavilion.bind(null,k),1.287,'Mudan_Pavilion')
   for(const [name,[x,z],r] of [['芙蓉亭',locationOf('芙蓉亭'),3.8],['荷亭',locationOf('荷亭'),3.4],['桂馨亭',guixin,3.7]]){
+    k.building?.('pavilion:'+name)
     const angle=name==='桂馨亭'?Math.PI:0
     const at=(j,y,d)=>[x+Math.sin(angle+j*Math.PI/3)*d,y,z+Math.cos(angle+j*Math.PI/3)*d]
     k.mesh(new T.CylinderGeometry(r+.2,r+.31,.16,48),new T.MeshLambertMaterial({color:granite}),x,-.061,z).name=name
@@ -167,6 +170,7 @@ export function pavilions(k,tiles){
       if(i%3)for(const h of [.54,1.08])k.beam(dark,at(i+.5,h,r*.8),at(i-.5,h,r*.8),.13,true)
     }
     circularRoof(k,tiles,x,z,4.11,r+.65,.21,2.52,6)
+    k.wall(x,z,r*1.7,r*1.7,.3,4.04)
     k.mesh(new T.CylinderGeometry(r+.14,r,.16,48),new T.MeshLambertMaterial({color:dark}),x,4.15,z)
     k.orb(brass,x,6.88,z,.27,.46,.27)
     const south=name==='桂馨亭'
@@ -178,6 +182,7 @@ export function pavilions(k,tiles){
       for(const d of [-.87,.87])k.box(0x827a70,x+s*inset,.215,z+d,.37,.43,.21)
     }
   }
+  k.building?.(null)
 }
 
 function rotundaSteps(k){

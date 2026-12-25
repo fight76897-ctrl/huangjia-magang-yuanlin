@@ -20,19 +20,20 @@ export function perimeter(k){
     const bays=Math.ceil(length/5.4)
     k.local(a[0],a[1],1,1,1,()=>{
       // Short runs let the renderer cull stretches behind the camera.
-      for(let i=0;i<bays;i+=8){
-        const w=Math.min(bays-i,8)*length/bays,x=i*length/bays+w*.5
+      for(let i=0;i<bays;i++){
+        k.scenery?.('wall')
+        const w=length/bays,x=i*w+w*.5
         k.box(0x817f77,x,.17,0,w,.56,.41)
         k.box(0xd9d4be,x,1.24,0,w,1.64,.26)
         k.box(0x995044,x,1.88,0,w,.1,.29)
         k.box(0x434f4f,x,2.1,0,w,.14,.43)
         k.wall(x,0,w,.41,2.26)
-      }
-      for(let i=0;i<=bays;i++){
-        const x=i*length/bays
-        k.box(0xa65442,x,1.11,0,.49,2.34,.49)
-        k.box(0xe0d6bc,x,2.23,0,.55,.12,.55)
-        k.box(0x40504e,x,2.34,0,.64,.13,.64)
+        for(const px of i===bays-1?[i*w,length]:[i*w]){
+          k.box(0xa65442,px,1.11,0,.49,2.34,.49)
+          k.box(0xe0d6bc,px,2.23,0,.55,.12,.55)
+          k.box(0x40504e,px,2.34,0,.64,.13,.64)
+        }
+        k.scenery?.(null)
       }
     },yaw,'Campus_Perimeter')
   }

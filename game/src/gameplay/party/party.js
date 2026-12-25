@@ -348,7 +348,8 @@ export function createParty({mp,account,onInvite,notice,chime,launch,compete,dri
       onInvite?.(joined.box)
       send({t:'reply',sid:d.sid,ok:true,look:look(),stake:amount,ticket:agreement?.ticket},from)
     }
-    const note=amount?terms(amount):offered.seats?`${offered.seats} 人局 · ${game.brief}`:game.brief
+    const venue=game.venue?.(offered)
+    const note=(venue?venue+' · ':'')+(amount?terms(amount):offered.seats?`${offered.seats} 人局 · ${game.brief}`:game.brief)
     offer={sid:d.sid,from,box:toast(`${mp.name(from)} 邀请你玩「${game.name}」`,note,[[amount?`同意 ${amount} 游戏币并加入`:'加入',accept],['不了',refuse,true]]),timer:setTimeout(refuse,(WAIT-2)*1000)}
     if(amount)offer.box.classList.add('with-stake')
     onInvite?.(offer.box)

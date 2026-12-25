@@ -28,6 +28,9 @@ body{background:#659bad;overflow:hidden}
 main,#scene,.veil,#load{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
 #scene{cursor:grab}
 #scene:active{cursor:grabbing}
+#scene.mouse-aim,#scene.mouse-aim:active{cursor:none}
+.salute-sight{position:fixed;left:50%;top:50%;translate:-50% -50%;width:24px;height:24px;border-radius:50%;border:2px solid white;box-shadow:0 0 3px #103333;pointer-events:none;display:grid;place-items:center}
+.salute-sight:after{content:'';width:4px;height:4px;border-radius:50%;background:#fff;box-shadow:0 0 3px #103333}
 .veil{pointer-events:none;background:linear-gradient(180deg,#021e395e,transparent 19%,transparent 75%,#071a2438),radial-gradient(ellipse at center,transparent 58%,#051a2819)}
 #load{display:flex;overflow:auto;touch-action:pan-y;background:#143a39;color:#fff9eb;z-index:8;text-align:center;font:18px/1.9 STKaiti,KaiTi,'Songti SC',SimSun,serif}
 .welcome{margin:auto;width:100%;padding:max(22px,env(safe-area-inset-top)) 20px max(18px,env(safe-area-inset-bottom))}

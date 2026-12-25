@@ -263,7 +263,7 @@ export function buildBlocks(k,roof,tiles,sites,chunfeng,slate,dormSigns,towerFro
   const walls=new Map(),caps=new Map(),admin=academicGlazing(false),library=academicGlazing(true)
   slate.name='SlateTile'
   for(const b of footprints){
-    k.building?.(b.site>=0?b.site:null)
+    k.building?.(isTeachingLink(b)?'gallery:'+b.id:b.site>=0?b.site:'annex:'+b.id)
     if(chunfengSites.includes(b.site))continue
     if(isTeachingLink(b)){teachingGallery(k,b,polygonShape(b),sites);continue}
     const h=b.site===0?15.6:b.site===1?16.8:b.site===36?28.7:b.site===35?zijing.upper.h+5.18:b.height||b.levels*(b.link?3.78:b.site===7?5.7:b.type==='dormitory'?3.32:3.72)

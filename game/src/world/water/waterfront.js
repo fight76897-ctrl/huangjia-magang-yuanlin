@@ -95,6 +95,7 @@ function bridgeWalk(k){
   }
   // A short slab on the bridge side and a longer one along the outer bend.
   for(const [u,v,len] of [[1320,615,2.16],[1321,652,3.51]]){
+    k.scenery?.('bench')
     const [x,z]=fromAerial(u,v),yaw=1.17,rot=[0,yaw,0]
     for(const d of [-1,1]){
       const t=d*(len/2-.43),px=x+t*Math.cos(yaw),pz=z-t*Math.sin(yaw)
@@ -106,6 +107,7 @@ function bridgeWalk(k){
     k.box(0xe5dfd1,x,.478,z,len-.035,.016,.655,rot,false)
     k.bench(x,.486,z,len,-yaw)
     k.wall(x,z,len,.69,.49,0,yaw)
+    k.scenery?.(null)
   }
   bankPlanting(k,paved)
   k.mesh(new T.PlaneGeometry(8.4,14.4).rotateX(-Math.PI/2).rotateY(-.48),mat,far[0]+3.3,-.009,far[1]-6.2,false).name='Hongqiao_TowerLanding'

@@ -5,6 +5,7 @@ import {part} from '../../actors/avatar/avatar-mesh.js'
 import {ground,walkable} from '../../world/map/layout.js'
 import {accessible} from '../../world/map/routes.js'
 import {fieldViews} from '../../world/map/places.js'
+import {mouseLook} from '../interaction/mouse-look.js'
 
 export const capsules=[
   {id:'bridge',at:'deyueLake',clue:'塔影最完整的那座小桥。蹲在桥面正中间，抬头就是塔尖。',text:'“2019 届的我们在这里站了一排。请替我们看一眼，塔影还在不在。”'},
@@ -112,12 +113,24 @@ export function campusEvents(kit){
     kit.phone.close()
     const colors=[0xf05a4a,0xf6b73c,0x4fb6e8,0x7cc96b,0xc686e8],list=[],aim=new T.Vector3(),from=new T.Vector3(),to=new T.Vector3()
     const center=state.pos.clone();let time=75,hits=0,combo=0,comboAt=-9
+    const canvas=document.querySelector('#scene'),mark=document.createElement('div')
+    mark.className='salute-sight';document.querySelector('#game').append(mark)
+    const look=mouseLook(canvas,(dx,dy)=>api.turn(dx*.00235,dy*.00235),{
+      enabled:()=>state.tank&&!state.paused&&!state.aerial&&!state.wheelOpen&&!state.activity
+    })
     for(let i=0;i<20;i++){
       const a=i*2.399,r=20+((i*37)%26),x=center.x+Math.cos(a)*r,z=center.z+Math.sin(a)*r
       const mesh=part(scene,'mission:balloon'+i%5,({egg,line})=>{egg(colors[i%5],0,0,0,.72,.9,.72);egg(0xffffff,-.26,.34,.44,.1,.16,.06);egg(colors[i%5],0,-.92,0,.1,.08,.1);line(0xf4efe2,[0,-.95,0],[.05,-2.2,0],.012)})
       mesh.name='SaluteBalloon';list.push({mesh,x,z,y:ground(center.x,center.z)+4+((i*53)%90)/10,phase:i})
     }
     const mission={id:'balloons',icon:'PartyPopper',title:'礼炮打气球',color:0xf6b73c,goal:null,get goalLabel(){return `剩 ${list.length} 个气球`},get clock(){return time},
+      mouseAim:look,
+      view(pitch){
+        const angle=T.MathUtils.clamp(.21-pitch,-.32,1.02)
+        camera.rotation.set(angle,-state.yaw,0,'YXZ')
+        camera.position.set(0,2.19,-.83).applyAxisAngle(T.Object3D.DEFAULT_UP,-state.yaw).add(state.pos)
+        camera.updateMatrixWorld()
+      },
       get bar(){return {label:`命中 ${hits}`,value:hits/20,color:'#f0b341'}},
       update(t,dt){
         time-=dt
@@ -127,9 +140,7 @@ export function campusEvents(kit){
       },
       prompt:()=>null,
       salute(t){
-        const muzzle=scene.getObjectByName('Muzzle')
-        if(!muzzle)return
-        muzzle.getWorldPosition(from);muzzle.getWorldDirection(aim).negate()
+        camera.getWorldPosition(from);camera.getWorldDirection(aim)
         let got=0
         for(let i=list.length-1;i>=0;i--){
           to.copy(list[i].mesh.position).sub(from)
@@ -143,6 +154,7 @@ export function campusEvents(kit){
       },
       cancel:()=>done(true)}
     function done(quiet){
+      look.dispose();mark.remove()
       for(const b of list)b.mesh.removeFromParent()
       kit.clear(mission)
       const money=hits*8+(hits>=20?80:0)
@@ -150,7 +162,7 @@ export function campusEvents(kit){
       memory.set('balloons:best',Math.max(hits,memory.get('balloons:best')||0))
       if(!quiet)kit.call(`${hits} / 20`,`奖金 ¥${money}`,2.4)
     }
-    kit.begin(mission);kit.call('气球升空',kit.touch()?'拖动画面瞄准，点礼花按钮开炮':'拖动画面瞄准，按 X 或点左键开炮')
+    kit.begin(mission);kit.call('气球升空',kit.touch()?'拖动画面瞄准，点礼花按钮开炮':'移动鼠标瞄准，按 X 或点左键开炮')
   }
 
   // --------------------------------------------------------------- calm drive

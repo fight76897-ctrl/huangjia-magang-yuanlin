@@ -241,13 +241,14 @@ export function fleetVisuals(scene,root){
     }
     return [key,models.get(key)]
   }
-  let dirty=true
+  let dirty=true,hidden=null
   function update(pos){
     if(!dirty&&eye.distanceToSquared(pos)<9)return
     dirty=false;eye.copy(pos)
     shadows.count=0
     for(const batch of batches.values())for(const m of batch)m.count=0
     for(const v of parked.values()){
+      if(hidden?.has(v.id))continue
       if(!sources.has(v.mode))continue
       const far=v.mode!=='board'&&Math.hypot(v.x-pos.x,v.z-pos.z)>(v.mode==='car'?22:32)
       const [key,parts]=template(v,far)
@@ -290,5 +291,6 @@ export function fleetVisuals(scene,root){
     for(const m of materials)m.dispose()
     for(const [m,{original}] of skins)if(m.geometry!==original){m.geometry.dispose();m.geometry=original}
   }
-  return {mount,update,dispose,park(v){parked.set(v.id,v);dirty=true},remove(v){parked.delete(v.id);dirty=true}}
+  function mask(ids,pos){hidden=ids;dirty=true;update(pos)}
+  return {mount,update,dispose,mask,park(v){parked.set(v.id,v);dirty=true},remove(v){parked.delete(v.id);dirty=true}}
 }

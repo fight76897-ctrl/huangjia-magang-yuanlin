@@ -1,14 +1,18 @@
-import {Box3,Ray,Vector3} from 'three'
+import {Box3,Euler,Ray,Vector3} from 'three'
 import {Capsule} from 'three/addons/math/Capsule.js'
-import {lanes,canStep,ground,entrance,tower,wet} from '../../../world/map/layout.js'
+import {lanes,canStep,ground,entrance,tower,wet,stadium} from '../../../world/map/layout.js'
+import {shootingMap} from './campus-maps.js'
 import {accessible} from '../../../world/map/routes.js'
 
 export const duration=180,respawnTime=3,protection=2
+export const eyeHeight=1.55
 export const weapons=[
   {name:'步枪',capacity:30,delay:.12,reload:1.55,damage:25,zoom:54,color:0x4cc8b0},
   {name:'狙击枪',capacity:5,delay:1.45,reload:2.4,damage:100,zoom:23,color:0xffae40}
 ]
 const capsule=new Capsule(new Vector3(),new Vector3(),.34),ray=new Ray(),point=new Vector3(),box=new Box3()
+const aimRotation=new Euler()
+export function orient(rotation,yaw,pitch){return rotation.set(-pitch,yaw,0,'YXZ')}
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const library=entrance(1)
 function obstacle(world,x,z){
@@ -31,18 +35,45 @@ export function moveOnCampus(world,p,ox,oz){
   }
 }
 // Use surveyed pedestrian routes for spawn candidates only. There is no arena fence.
-export function spawnPool(world){
+export function spawnPool(world,id){
   const points=[]
+  const map=id?shootingMap(id):null
+  function add(x,z,gap){
+    const p={x,z}
+    if(map){
+      if(!map.ends.some(([u,v])=>Math.hypot(u-x,v-z)<32))return
+    }else if(Math.min(distance(p,library),Math.hypot(x-tower[0],z-tower[1]))>100)return
+    if(distance(p,stadium)<130||Math.hypot(x-tower[0],z-tower[1])<16||wet(x,z)||!accessible(x,z)||obstacle(world,x,z)||points.some(b=>distance(p,b)<gap))return
+    if(map&&world?.rayIntersect){
+      const [u,v]=map.ends.reduce((a,b)=>Math.hypot(x-a[0],z-a[1])>Math.hypot(x-b[0],z-b[1])?a:b)
+      ray.origin.set(x,ground(x,z)+eyeHeight,z);ray.direction.set(u-x,0,v-z).normalize()
+      const wall=world.rayIntersect(ray)
+      if(wall&&wall.distance<7)return
+    }
+    points.push({x,y:ground(x,z),z})
+  }
   for(const lane of lanes)for(let i=1;i<lane.points.length;i++){
     const [x,z]=lane.points[i-1],[u,v]=lane.points[i],steps=Math.ceil(Math.hypot(u-x,v-z)/11)
-    for(let k=0;k<steps;k++){
-      const p={x:x+(u-x)*k/steps,z:z+(v-z)*k/steps}
-      if(Math.min(distance(p,library),Math.hypot(p.x-tower[0],p.z-tower[1]))>100)continue
-      if(wet(p.x,p.z)||!accessible(p.x,p.z)||obstacle(world,p.x,p.z)||points.some(b=>distance(p,b)<6))continue
-      points.push({...p,y:ground(p.x,p.z)})
+    for(let k=0;k<steps;k++)add(x+(u-x)*k/steps,z+(v-z)*k/steps,6)
+  }
+  if(map)for(const [x,z] of map.ends){
+    // Plazas and bridge landings have fewer lane samples than the avenues.
+    for(let d=0;d<=28;d+=5.5)for(let j=0;j<(d?24:1);j++){
+      const angle=j*Math.PI/12
+      add(x+d*Math.cos(angle),z+d*Math.sin(angle),4.5)
     }
   }
   return points
+}
+export function teamSpawn(pool,map,side,others,rng,previous){
+  const [x,z]=map.ends[side], [u,v]=map.ends[1-side]
+  const own=pool.filter(p=>Math.hypot(p.x-x,p.z-z)<Math.hypot(p.x-u,p.z-v))
+  const clear=own.filter(p=>!previous||distance(p,previous)>12)
+  const source=clear.length?clear:own.length?own:pool
+  const safe=source.filter(p=>others.every(a=>distance(p,a.pos)>(a.data?.team===side?5:12)))
+  const choices=(safe.length?safe:source).sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z))
+  const p=choices[Math.floor(rng()*Math.min(previous?16:6,choices.length))]
+  return {...p,yaw:Math.atan2(p.x-u,p.z-v)}
 }
 export function spawnPoint(pool,others,rng,previous){
   const candidates=pool.filter(p=>(!previous||distance(p,previous)>12)&&others.every(a=>distance(p,a.pos)>12))
@@ -54,7 +85,7 @@ export function spawnPoint(pool,others,rng,previous){
   return {...p,yaw:Math.atan2(p.x-target.x,p.z-target.z)}
 }
 export function sight(world,a,b){
-  ray.origin.set(a.x,a.y+1.55,a.z);ray.direction.set(b.x-a.x,b.y-a.y-.45,b.z-a.z)
+  ray.origin.set(a.x,a.y+eyeHeight,a.z);ray.direction.set(b.x-a.x,b.y-a.y+1.1-eyeHeight,b.z-a.z)
   const length=ray.direction.length();ray.direction.normalize()
   const hit=world?.rayIntersect(ray)
   return !hit||hit.distance>=length-.15
@@ -62,9 +93,9 @@ export function sight(world,a,b){
 // Only match participants can be tagged. The same campus geometry used by the
 // walking controller stops traces at walls, railings and other solid scenery.
 export function trace(world,a,actors,yaw,pitch){
-  const p=a.pos,c=Math.cos(pitch)
-  ray.origin.set(p.x,p.y+1.55,p.z)
-  ray.direction.set(-Math.sin(yaw)*c,-Math.sin(pitch),-Math.cos(yaw)*c)
+  const p=a.pos
+  ray.origin.set(p.x,p.y+eyeHeight,p.z)
+  ray.direction.set(0,0,-1).applyEuler(orient(aimRotation,yaw,pitch))
   const wall=world?.rayIntersect(ray)
   let range=Math.min(360,wall?wall.distance:Infinity),victim=null
   for(const b of actors){

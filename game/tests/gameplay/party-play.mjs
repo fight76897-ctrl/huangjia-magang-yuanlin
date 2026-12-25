@@ -83,7 +83,13 @@ async function gestures(p,frames,snap){
     const second=boost?[{...await center('.cp-actions button.main'),id:2}]:[]
     await touch('touchStart',finger,...second)
     try{
-      await touch('touchMove',{...finger,y:finger.y-43},...second);await frames(24)
+      await touch('touchMove',{...finger,y:finger.y-43},...second)
+      // A fixed frame count gives a much shorter gesture on high refresh displays.
+      await p.evaluate(()=>new Promise(resolve=>{
+        const start=performance.now()
+        function tick(){if(performance.now()-start>=350)resolve();else requestAnimationFrame(tick)}
+        requestAnimationFrame(tick)
+      }))
       const knob=await center(selector+' > :first-child')
       assert(origin.y-knob.y>16,`${selector} thumb did not move`)
       if(boost)assert.deepEqual(await p.evaluate(()=>partyTouch.downs.slice(-2)),['cp-stick','加速'])
@@ -214,6 +220,8 @@ try{
         const card=`.pl-card[data-game="${id}"]`,count=mobile&&(id==='brawl'||sports[id])?8:counts[id]??(i%7+2)
         const seats=card+' select[name=seats]'
         if(id==='shootout'){
+          assert.deepEqual(await p.locator(card+' select[name=map] option').allTextContents(),['图书馆广场','凌云塔','景湖西岸','虹桥两岸'])
+          await p.selectOption(card+' select[name=map]',mobile?'hong':'library')
           await p.selectOption(card+' select[name=mode]','4v4')
           assert.equal(await p.inputValue(seats),'8')
           await p.selectOption(seats,'5');assert.equal(await p.inputValue(card+' select[name=mode]'),'ffa')
@@ -287,6 +295,7 @@ try{
               }
               await snap(id)
             }else if(id==='shootout'){
+              assert((await p.innerText('#partyHud header')).includes(mobile?'虹桥两岸':'图书馆广场'))
               await snap(id)
               assert.match(await p.textContent('.rf-bar em'),/步枪/)
               if(mobile)await press('.rf-tools button:first-child')

@@ -7,6 +7,7 @@ export {foliage} from '../vegetation/foliage-trees.js'
 const pi=Math.PI
 
 function bench(k,x,z,yaw){
+  k.scenery?.('bench')
   const c=Math.cos(yaw),s=Math.sin(yaw),rot=[0,yaw,0]
   function bar(color,u,y,v,w,h,d){k.box(color,x+c*u+s*v,y,z-s*u+c*v,w,h,d,rot)}
   for(let i=0;i<5;i++)bar(0xa45e36,0,.51,i*.113-.24,2.19,.069,.097)
@@ -17,20 +18,24 @@ function bench(k,x,z,yaw){
     bar(0x354a48,u,.43,0,.09,.07,.57)
   }
   k.wall(x,z,2.19*Math.abs(c)+.52*Math.abs(s),2.19*Math.abs(s)+.52*Math.abs(c),1.02)
+  k.scenery?.(null)
 }
 
 function fingerpost(k,x,z,names,yaw=0){
+  k.scenery?.('sign')
   k.register?.('sign',x,z,.29,.29)
   k.cyl(0x30423e,x,1.88,z,.079,3.76);k.cyl(0x9b8a69,x,.33,z,.162,.66)
   k.orb(0xc49b57,x,3.85,z,.144,.17,.144);k.wall(x,z,.28,.28,3.85)
   for(let i=0;i<names.length;i++){
     const h=3.41-i*.52,c=Math.cos(yaw),s=Math.sin(yaw)
     k.box(0x433631,x,h,z,2.67,.48,.12,[0,yaw,0])
+    k.wall(x,z,2.67,.12,.48,h-.24,yaw)
     for(const side of [-1,1]){
       const name=side===1?names[i]:names[i].replace(/[←→↑↓]/g,a=>({'←':'→','→':'←','↑':'↓','↓':'↑'})[a])
       k.sign(name,x+side*s*.091,h,z+side*c*.091,2.61,.448,yaw+(side<0?pi:0))
     }
   }
+  k.scenery?.(null)
 }
 
 const hedgeGreens=[0x486e3b,0x567e38,0x447644,0x37643c]
@@ -48,14 +53,17 @@ export function shrub(k,beds,x,y,z,flowers,raised=false){
 }
 
 function hedge(k,beds,x,z,w,d,h,flowers){
+  const prop=k.scenery?.('hedge')
   k.box(0x335635,x,h*.34,z,w*.76,h*.71,d*.96)
   k.wall(x,z,w,d,h)
   const n=Math.ceil(Math.max(w,d)*1.7)
   for(let i=0;i<n;i++){
     const t=(i+.5)/n-.5,dx=w>d?t*w:0,dz=w>d?0:t*d
     shrub(k,beds,x+dx,h*.86,z+dz,flowers)
+    beds.at(-1).prop=prop
     beds.at(-1).hedge={height:h,width:Math.min(w,d),axis:w>d?Math.PI/2:0}
   }
+  k.scenery?.(null)
 }
 
 export function gardens(k,tree,beds=[]){

@@ -206,6 +206,7 @@ function apricotBuildings(k,height){
   }
 
   const gx=-10.35,gy=height(gx,0)
+  k.building?.('gallery:medicine')
   box(0xc7bca7,gx,gy-.056,0,3.68,.11,12.08)
   for(const s of [-1,1]){
     const x=gx+1.56*s
@@ -218,12 +219,16 @@ function apricotBuildings(k,height){
     }
   }
   roof(gx,gy+3,0,12.92,4.32,true,'MedicineGallery')
+  wall(gx,0,4.25,12.8,.36,gy+2.85)
   sign('中医药文化长廊',gx+1.72,gy+2.64,0,3.28,.52,pi/2)
   galleryScrolls(k,height,gx-1.56)
+  k.building?.(null)
 
   for(const s of [-1,1]){
     const x=s*5.95,z=-12.45,y=height(x,z),museum=s===1
+    k.building?.(museum?'annex:specimens':'annex:classroom')
     roof(x,y+3.21,z,6.8,5.04,false,museum?'SpecimenHall':'TeachingRoom')
+    wall(x,z,6.8,5.04,.25,y+3.1)
     box(0xcfc6b5,x,y-.05,z,5.9,.11,4.38)
     box(ivory,x,y+1.54,z-2,5.68,3.2,.2);wall(x,z-2,5.68,.2,3.16,y)
     for(const d of [-1,1]){
@@ -255,14 +260,16 @@ function apricotBuildings(k,height){
         }
       }
     }
+    k.building?.(null)
   }
 }
 
 // Illustrative teaching beds, not a census of the garden's current species.
-function herbBeds(k,height,tuft){
+function herbBeds(k,height,tuft,begin){
   const beds=[[-5.1,9.35,'草本区',0x689443,0xffdf72],[5.1,9.35,'木本区',0x337152,0xf69b63],
     [-5.1,13.5,'藤本区',0x498848,0xd7bbef],[5.1,13.5,'芳香区',0x8aaa58,0xfff1d7]]
   for(const [x,z,title,leaf,bloom] of beds){
+    const end=begin('bed')
     const y=height(x,z),vine=title==='藤本区',shrub=title==='木本区'
     k.box(0xb59d82,x,y+.13,z,4.64,.36,1.76)
     k.box(ivory,x,y+.315,z,4.76,.12,1.89)
@@ -288,6 +295,7 @@ function herbBeds(k,height,tuft){
     }
     k.box(wood,x,y+.56,z+.87,1.36,.55,.104)
     k.sign(title,x,y+.57,z+.93,1.28,.42,0,true)
+    end()
   }
 }
 
@@ -378,12 +386,16 @@ function foliage(k,id,material,random){
       spray(batch,tip,a,size,top?size*.87:h*(.8+f*.22),tilt,tile,tone,light*(bloom?1.15:.83+.15*i),bow)
     }
   }
-  return {tuft,finish:()=>batch.draw(k,material,'Guide_'+id+'_Planting')}
+  function begin(kind){
+    const prop=k.scenery?.(kind),start=batch.indices.length
+    return ()=>{batch.markProp(prop,start);k.scenery?.(null)}
+  }
+  return {tuft,begin,finish:()=>batch.draw(k,material,'Guide_'+id+'_Planting')}
 }
 
 function plantGarden(k,material,branchGeo,[id,name,cx,cz,r,base]){
   const height=(x,z)=>ground(cx+x,cz+z),random=plantRandom(cx,cz)
-  const {box,wall,beam,blob}=k,{tuft,finish}=foliage(k,id,material,random)
+  const {box,wall,beam,blob}=k,{tuft,begin,finish}=foliage(k,id,material,random)
   surface(k,id,r,base,height,random,cx,cz)
 
   // Open tapered limbs share one six-sided shape, including in the baked GLB.
@@ -396,6 +408,7 @@ function plantGarden(k,material,branchGeo,[id,name,cx,cz,r,base]){
   }
 
   function tree(x,z,h,leaf,bloom,fruit){
+    const end=begin('sapling')
     const y=height(x,z),a=random()*tau,pine=id==='15',tall=id==='39'
     const fork=[x+.18*Math.cos(a),y+h*(tall?.48:.37),z+.18*Math.sin(a)]
     const bark=new T.Color(pine?0x63564c:0x775541).lerp(new T.Color(0x9c8a73),.27+.24*Math.cos(a))
@@ -427,26 +440,32 @@ function plantGarden(k,material,branchGeo,[id,name,cx,cz,r,base]){
         blob(fruit,u+c*w*.49-s*d,b-w*(.4+random()*.24),v+s*w*.49+c*d,.12,.135,.12,null,false)
       }
     }
+    end()
   }
 
   function rocks(x,z,h,tone=ash){
     for(const [dx,dz,s] of [[0,0,1],[-.5,.18,.54],[.32,.32,.36]]){
+      const end=begin('rock')
       const u=x+dx*h,v=z+dz*h,y=height(u,v),a=h*s
       blob(tone,u,y+.31*a,v,a*.48,a*.72,a*.39,[.23,random()*pi,-.24])
       wall(u,v,a*.65,a*.54,a*.78,y)
       tuft(u+.25*a,y+.16*a,v+.3*a,.43*a,.24*a,0x84aa48,1)
+      end()
     }
   }
 
   function seat(x,z,len,yaw=0,trim=ivory){
+    k.scenery?.('bench')
     const y=height(x,z),rot=[0,yaw,0]
     box(ash,x,y+.17,z,len,.45,.56,rot)
     box(trim,x,y+.43,z,len+.08,.12,.68,rot)
     k.bench(x,y+.49,z,len,-yaw,true)
     wall(x,z,len,.66,.5,y,yaw)
+    k.scenery?.(null)
   }
 
   function marker(x,z,light=false){
+    k.scenery?.('sign')
     const yaw=-Math.sign(x)*.44,c=Math.cos(yaw),s=Math.sin(yaw),rot=[0,yaw,0]
     const w=1.12+name.length*.36,y=height(x,z)+1.24
     for(const d of [-w*.37,w*.37]){
@@ -457,9 +476,11 @@ function plantGarden(k,material,branchGeo,[id,name,cx,cz,r,base]){
     box(bronze,x,y+.43,z,w+.26,.075,.25,rot)
     k.sign(name,x+s*.092,y,z+c*.092,w,.705,yaw,light)
     wall(x,z,w+.14,.2,1.85,y-1.38,yaw)
+    k.scenery?.(null)
   }
 
   function flowerBed(x,z,len,tone,rose=false){
+    const end=begin('bed')
     const y=height(x,z)
     box(rose?ash:brick,x,y+.14,z,1.53,.39,len)
     box(ivory,x,y+.36,z,1.66,.115,len+.1)
@@ -476,6 +497,7 @@ function plantGarden(k,material,branchGeo,[id,name,cx,cz,r,base]){
         blob(bud,px,py+.047,pz,.061,.054,.061,[.3,a,0],false)
       }
     }
+    end()
   }
 
   const sides=[-1,1]
@@ -516,8 +538,10 @@ function plantGarden(k,material,branchGeo,[id,name,cx,cz,r,base]){
       flowerBed(10*s,0,10,0xffaa39);seat(8.36*s,0,5.1,pi/2)
       for(let j=0;j<3;j++){
         const x=s*(3.8+j*1.26),y=height(x,-11),h=1.15+j*.61
+        k.scenery?.('pillar')
         box(brick,x,y+h/2,-11,1.11,h,.6);box(ivory,x,y+h,-11,1.18,.13,.69)
         wall(x,-11,1.11,.6,h,y)
+        k.scenery?.(null)
       }
     }
   }else if(id==='07'){
@@ -541,13 +565,14 @@ function plantGarden(k,material,branchGeo,[id,name,cx,cz,r,base]){
       const x=Math.abs(lateral)<2.4?(winter?2.9:-2.9):lateral
       tree(x,z,(winter?6.4:5.4)+random()*2,winter?0x34705e:[0xc54724,0xe37b2a,0x9e3a28][i%3])
     }
-    rockery(k,id,height,tuft)
+    const end=begin('rock');rockery(k,id,height,tuft);end()
   }else if(id==='37'){
     marker(3.35,-4.3,true)
     for(const s of sides){
       flowerBed(5.8*s,-3.9,4,s>0?0xff839d:0xd01d42,true)
       flowerBed(5.8*s,4.1,5,s>0?0xc91c42:0xff906d,true)
       // Paired climbing-rose arches span the side beds only.
+      const end=begin('arch')
       for(const z of [-5.1,-2.7]){
         const x=s*5.8,y=height(x,z),point=a=>[x+1.24*Math.cos(a),y+1.48+1.24*Math.sin(a),z]
         for(const d of sides){
@@ -560,6 +585,7 @@ function plantGarden(k,material,branchGeo,[id,name,cx,cz,r,base]){
           if(j%2===0&&z< -4)beam(wood,[u,b,z],[u,b,-2.7],.075,true)
         }
       }
+      end()
     }
   }else if(id==='38'){
     marker(3.45,-5.5)
@@ -582,9 +608,11 @@ function plantGarden(k,material,branchGeo,[id,name,cx,cz,r,base]){
       if(gold){
         tuft(x,y+.36,z,1.66,.56,0x92ad39,1);tuft(x,y+.54,z,1.33,.43,0xffd442,3)
       }else{
+        k.scenery?.('plaque')
         box(ash,x-s*1.15,y+.21,z+.58,.72,.55,.34)
         box(bronze,x-s*1.15,y+.49,z+.58,.76,.08,.39)
         wall(x-s*1.15,z+.58,.72,.36,.53,y)
+        k.scenery?.(null)
       }
     }
     if(!gold)for(const s of sides){
@@ -603,9 +631,9 @@ function plantGarden(k,material,branchGeo,[id,name,cx,cz,r,base]){
   }else if(id==='35'){
     // Guide-evidence.md, 35: compressed around the map pin with a free north entrance.
     taijiSquare(k,height)
-    historyWall(k,height)
+    k.building?.('garden:history');historyWall(k,height);k.building?.(null)
     apricotBuildings(k,height)
-    herbBeds(k,height,tuft)
+    herbBeds(k,height,tuft,begin)
     marker(3.78,17.19,true)
     for(const s of sides){
       for(const [x,z] of [[12.4,9.4],[15.4,3.8],[15.35,-4.4],[12.35,-10.26]])tree(s*x,z,5.6+random(),0x82a649,0xffdbc5)
@@ -626,9 +654,11 @@ function plantGarden(k,material,branchGeo,[id,name,cx,cz,r,base]){
     for(const s of sides){
       for(let j=-2;j<=2;j++)tree(s*(8.2-j*j*.81),4.1*j,5.75+random(),0x84a849,j%2?0xff82ad:0xffb4c6)
       const x=s*4.96,y=height(x,0)
+      k.scenery?.('rail')
       for(let j=-6;j<=6;j++)box(brick,x,y+.31,j*.41,.14,.83+.13*Math.cos(j),.235)
       for(const h of [.18,.57])box(wood,x+s*.09,y+h,0,.12,.09,5.15)
       wall(x,0,.25,5.15,.82,y)
+      k.scenery?.(null)
       for(let j=-3;j<=3;j++){
         tuft(x+s*.59,y+.34,j*.78,.85,.58,0x508449)
         tuft(x+s*.59,y+.59,j*.78,.58,.49,0xff93ad,3)

@@ -38,6 +38,7 @@ export function libraryPlaza(k,photo){
     panel(edges[1],edges[2],-495.9,positive?-448:-414,positive?.94:1.15)
     // Red garden lanterns and the larger light facing the water on the west.
     for(const d of [-1,1]){
+      k.scenery?.('lamp')
       const a=x-s.sign*5.84,b=s.z+d*(s.width/2+1.34)
       k.cyl(0x993e35,a,1.674,b,.073,3.45);k.cyl(0xa55c50,a,.323,b,.128,.69)
       k.cyl(0x903a33,a,3.378,b,.179,.145)
@@ -48,12 +49,15 @@ export function libraryPlaza(k,photo){
         const t=i*Math.PI/3
         k.beam(0x6a4031,[a+.139*Math.cos(t),3.44,b+.139*Math.sin(t)],[a+.232*Math.cos(t),3.86,b+.232*Math.sin(t)],.021)
       }
+      k.scenery?.(null)
     }
     for(let j=0;j<2;j++){
+      k.scenery?.('bed')
       const z=s.z+s.width/2+3.1+j*7.1
       k.box(0x7f7668,x-s.sign*1.78,.016,z,3.15,.162,6.92)
       k.box(0x516731,x-s.sign*1.78,.103,z,2.85,.046,6.71)
       for(let i=-5;i<=5;i++)k.blob(i%2?0x648c34:0x567a29,x-s.sign*2.85,.384,z+i*.596,.42,.38,.53,[.07,i,.12])
+      k.scenery?.(null)
     }
   }
   const g=new T.BufferGeometry()
@@ -61,10 +65,12 @@ export function libraryPlaza(k,photo){
   g.setIndex(ix);g.computeVertexNormals()
   k.mesh(g,concrete(photo),0,0,0,false).name='Library_Jinghu_Plaza'
   const x=37.65,z=-477.5
+  k.scenery?.('floodlight')
   k.cyl(0x998e82,x,3.61,z,.085,7.28);k.cyl(0x82796e,x,.51,z,.162,1.03)
   k.box(0x5c605f,x,7.26,z,.17,.137,1.88);k.wall(x,z,.31,.31,7.3)
   for(const d of [-1,0,1]){
     k.box(0x514f4a,x,7.42,z+.68*d,.29,.41,.475,[0,d*.28,.3])
     k.box(0xf7f0d0,x+.144,7.438,z+.639*d,.029,.34,.401,[0,d*.28,.3])
   }
+  k.scenery?.(null)
 }

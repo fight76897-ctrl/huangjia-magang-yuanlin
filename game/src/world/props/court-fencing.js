@@ -112,9 +112,10 @@ export function courtFencing(k){
   const wire=chainLink(),green=0x176b50,dark=0x114c40,cap=0x439073
   for(const {kind,estimated,height:h,runs} of enclosures){
     const name=`Athletics_Fence_${kind}_${estimated?'east':'west'}`
-    const points=[],uv=[],indices=[],posts=new Set()
+    const points=[],uv=[],indices=[],posts=new Set(),panels=[]
     k.local(0,0,1,1,1,()=>{
       for(const {x,z,w,d,vertical,len,first,last} of runs){
+        panels.push(k.scenery?.('court'))
         k.wall(x,z,w,d,h+.08,-.08)
         const a=vertical?0:1,b=vertical?1:0
         const row=(color,y,r)=>k.box(color,x,y,z,vertical?r:len,r,vertical?len:r,null,false)
@@ -140,12 +141,14 @@ export function courtFencing(k){
           uv.push(u*len/.115,v*(h-.09)/.158)
         }
         indices.push(i,i+1,i+2,i+2,i+1,i+3)
+        k.scenery?.(null)
       }
       const grid=new T.BufferGeometry()
       grid.setAttribute('position',new T.Float32BufferAttribute(points,3))
       grid.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
       grid.setIndex(indices);grid.computeVertexNormals()
-      k.mesh(grid,wire,0,0,0,false).name=name
+      const mesh=k.mesh(grid,wire,0,0,0,false);mesh.name=name
+      if(mesh.userData)mesh.userData.panels=panels
     },0,name)
   }
 }

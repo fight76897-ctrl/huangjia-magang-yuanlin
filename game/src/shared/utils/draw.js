@@ -46,9 +46,10 @@ export function kit(scene) {
   const bulk=new Map(), dummy=new T.Object3D(), tmp=new T.Color()
   const matte=new T.MeshLambertMaterial(), solid=new T.Group()
   const benches=[]
-  let frame=null,zone='',structure=null
+  let frame=null,zone='',structure=null,prop=null,serial=0
   function building(id){structure=id}
-  function tag(m){if(structure!=null)m.userData.structure=structure;return m}
+  function scenery(kind){prop=!kind?null:kind.startsWith('prop:')?kind:`prop:${kind}:${serial++}`;return prop}
+  function tag(m){if(prop!=null)m.userData.prop=prop;else if(structure!=null)m.userData.structure=structure;return m}
   function local(x,z,w,h,d,create,yaw=0,label='',base=0){
     frame=new T.Matrix4().makeRotationY(-yaw).scale(vec(w,h,d)).setPosition(x,base,z)
     zone=label
@@ -63,7 +64,7 @@ export function kit(scene) {
     else dummy.rotation.set(...(rot||[0,0,0]))
     dummy.updateMatrix()
     if(frame)dummy.matrix.premultiply(frame)
-    bulk.get(key).items.push([dummy.matrix.clone(), c])
+    bulk.get(key).items.push([dummy.matrix.clone(), c, prop])
   }
   const box=(...p)=>instance(cube,...p)
   const cyl=(c,x,y,z,r,h,rot)=>instance(tube,c,x,y,z,r,h,r,rot)
@@ -76,6 +77,7 @@ export function kit(scene) {
   }
   function wall(x,z,w,d,h=7,y=0,yaw=0){
     const m=tag(new T.Mesh(cube,matte))
+    if(prop)m.userData.structure=prop
     m.scale.set(w,h,d);m.rotation.y=yaw; m.position.set(x,y+h/2,z); solid.add(m)
     if(frame)m.applyMatrix4(frame)
   }
@@ -115,7 +117,10 @@ export function kit(scene) {
       if(structure!=null)group.userData.structure=structure
       if(zone)group.userData.zone=zone
       group.castShadow=shadow; group.receiveShadow=true
-      items.forEach(([m,c],i)=>{ group.setMatrixAt(i,m); group.setColorAt(i,tmp.set(c)) })
+      items.forEach(([m,c,id],i)=>{
+        group.setMatrixAt(i,m);group.setColorAt(i,tmp.set(c))
+        if(id)(group.userData.propIds??=[])[i]=id
+      })
       scene.add(group)
     }
     bulk.clear()
@@ -127,5 +132,5 @@ export function kit(scene) {
   }
   const placements=[]
   function register(kind,x,z,w,d,yaw=0){placements.push({kind,x,z,w,d,yaw})}
-  return {box,cyl,orb,blob,beam,wall,mesh,sign,instance,finish,local,obstacle,bench,benches,register,placements,building}
+  return {box,cyl,orb,blob,beam,wall,mesh,sign,instance,finish,local,obstacle,bench,benches,register,placements,building,scenery}
 }

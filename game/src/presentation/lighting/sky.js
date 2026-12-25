@@ -332,11 +332,17 @@ export function atmosphere(scene,small){
         m.getMatrixAt(i,pose)
         const e=pose.elements
         if(Math.abs(e[0]-2.34)<.001&&Math.abs(e[5]-.07)<.001){
-          if(!front.has(e[12])||e[14]>front.get(e[12]).z)front.set(e[12],vec(e[12],e[13],e[14]))
+          if(!front.has(e[12])||e[14]>front.get(e[12]).z)front.set(e[12],{x:e[12],y:e[13],z:e[14],id:m.userData.structure})
         }
       }
     }
-    for(const p of front.values())bulb(p.x,p.z+.045,p.y,true)
+    for(const p of front.values()){bulb(p.x,p.z+.045,p.y,true);lamps.at(-1).fixture=p.id}
+    for(const mesh of scene.children)mesh.userData.propIds?.forEach((id,index)=>{
+      if(!id?.startsWith('prop:lamp:'))return
+      mesh.getMatrixAt(index,pose)
+      const e=pose.elements,point=lamps.find(v=>!v.strip&&!v.fixture&&Math.abs(v.x-e[12])<.01&&Math.abs(v.z-e[14])<.01)
+      if(point)point.fixture=id
+    })
     lampBulbs.count=lamps.length;lampBulbs.instanceMatrix.needsUpdate=true;lampBulbs.boundingSphere=null
   }
   for(const s of [-1,1]){
@@ -395,8 +401,20 @@ export function atmosphere(scene,small){
     for(const mat of materials.windows)mat.emissiveIntensity=(night*.78+dusk*.13)
     uniforms.night.value=night;uniforms.cover.value=cover
     lampBulbs.visible=night>.05;lampBulbs.material.color.set(0xffdc91).multiplyScalar(.23+.77*night)
+    if(state.brokenFixtures||lampBulbs.count!==lamps.length){
+      let index=0
+      for(const point of lamps){
+        if(state.brokenFixtures?.has(point.fixture))continue
+        const strip=point.strip
+        bulbMatrix.makeScale(strip?3.54:1,strip?.106:1,strip?.107:1).setPosition(point.x+(strip?1.12:0),point.y,point.z-(strip?.2:0))
+        lampBulbs.setMatrixAt(index++,bulbMatrix)
+      }
+      if(index!==lampBulbs.count){lampBulbs.count=index;lampBulbs.instanceMatrix.needsUpdate=true;lampBulbs.boundingSphere=null}
+      if(state.brokenFixtures?.has(activeLamp?.fixture)){activeLamp=null;brightness=0}
+    }
     let nearest=null,best=Infinity
     if(!aerial&&night>.01&&p.y<5)for(const point of lamps){
+      if(state.brokenFixtures?.has(point.fixture))continue
       if(point.strip&&p.z<point.z-1)continue
       const d=(p.x-point.x)**2+(p.z-point.z)**2
       if(d<best){best=d;nearest=point}

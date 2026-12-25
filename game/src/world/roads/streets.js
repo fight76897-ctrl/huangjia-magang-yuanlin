@@ -16,6 +16,7 @@ const services=[
 const spans={bin:[1.22,.64,1.16],parcel:[3.31,.82,2.27],pickup:[2.75,.88,2.13],hydrant:[.57,.49,.91]}
 
 function fixture(k,kind,w,d,h){
+  k.scenery?.(kind)
   const {box,cyl}=k
   box(0xb4b1a6,0,-.028,0,w+.18,.19,d+.19)
   k.wall(0,0,w,d,h)
@@ -65,6 +66,7 @@ function fixture(k,kind,w,d,h){
     box(green,0,1.936,0,2.75,.193,.87)
     if(typeof document!=='undefined')k.sign('外卖取餐架',0,1.94,.44,1.021,.171)
   }
+  k.scenery?.(null)
 }
 
 function frame(road,i){

@@ -207,9 +207,10 @@ export function teachingGallery(k,b,shape,sites){
   }
   const gallery=galleries.find(g=>g.id===b.id)
   const deck=body(deckHeight-.32,.32,slab,'Raised walkway')
-  deck.userData={zone,osmId:b.id,levels:b.levels,source:archive[spring?'spring':'autumn'][1],scope:'Mapped perimeter, estimated columns and railing'}
+  Object.assign(deck.userData,{zone,osmId:b.id,levels:b.levels,source:archive[spring?'spring':'autumn'][1],scope:'Mapped perimeter, estimated columns and railing'})
   k.obstacle(deck.geometry.clone().translate(0,deckHeight-.32,0))
-  body(7.41,.25,slab,'Soffit');body(7.66,.23,coping,'Coping');body(-.068,.065,slab,'Passage paving')
+  const roof=body(7.41,.25,slab,'Soffit');body(7.66,.23,coping,'Coping');body(-.068,.065,slab,'Passage paving')
+  k.obstacle(roof.geometry.clone().translate(0,7.41,0))
   for(const door of gallery.exits)k.local(...door.point,1,1,1,()=>{
     const y=deckHeight
     k.box(bronze,0,y+1.36,.37,2.82,2.72,.32)
@@ -233,6 +234,7 @@ export function teachingGallery(k,b,shape,sites){
       const angle=Math.atan2(a[1]-c[1],c[0]-a[0]),rot=[0,angle,0],n=Math.max(1,Math.round(length/4.52))
       const [x,z]=mixPoint(a,c,.5)
       k.wall(x,z,length+.06,.36,1.15,deckHeight,angle)
+      k.wall(x,z,length+.06,.79,.83,7,angle)
       for(const [y,dy,d,color] of [[3.7,.24,.65,brick],[3.84,.09,.79,cream],[4.15,.18,.39,cream],
         [5.02,.17,.26,spring?brick:bronze],[5.145,.08,.34,spring?cream:bronze],
         [7.16,.33,.58,brick],[7.36,.09,.76,bronze],[7.5,.19,.95,cream],[7.72,.29,1.17,slate]]){
@@ -249,6 +251,7 @@ export function teachingGallery(k,b,shape,sites){
             k.box(cream,px,3.39,pz,.79,.25,.79,rot)
           }
           k.box(brick,px,5.78,pz,.38,3.42,.42,rot)
+          k.wall(px,pz,.38,.42,3.42,4.07,angle)
           k.box(cream,px,6.87,pz,.68,.19,.65,rot)
           k.box(bronze,px,7.02,pz,.92,.16,.84,rot)
         }

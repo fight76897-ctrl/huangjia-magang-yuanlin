@@ -402,13 +402,24 @@
     "src/shared/utils/random.js",
     "src/world/map/layout.js"
   ],
+  "src/gameplay/demolition/console.js": [],
   "src/gameplay/demolition/effects.js": [
+    "src/gameplay/demolition/surfaces.js",
     "src/shared/utils/draw.js",
+    "src/world/map/layout.js"
+  ],
+  "src/gameplay/demolition/handheld.js": [
+    "src/actors/animation/upper-body.js",
+    "src/actors/avatar/avatar-mesh.js"
+  ],
+  "src/gameplay/demolition/jet.js": [
+    "src/actors/avatar/avatar-mesh.js",
     "src/world/map/layout.js"
   ],
   "src/gameplay/demolition/projectiles.js": [
     "src/world/map/layout.js"
   ],
+  "src/gameplay/demolition/scenery.js": [],
   "src/gameplay/demolition/sections.js": [
     "src/shared/utils/draw.js",
     "src/world/buildings/blocks.js",
@@ -416,10 +427,16 @@
   ],
   "src/gameplay/demolition/session.css": [],
   "src/gameplay/demolition/session.js": [
+    "src/actors/animation/avatar-gait.js",
+    "src/gameplay/demolition/console.js",
     "src/gameplay/demolition/effects.js",
+    "src/gameplay/demolition/handheld.js",
+    "src/gameplay/demolition/jet.js",
     "src/gameplay/demolition/projectiles.js",
+    "src/gameplay/demolition/scenery.js",
     "src/gameplay/demolition/session.css",
     "src/gameplay/demolition/structures.js",
+    "src/gameplay/interaction/mouse-look.js",
     "src/gameplay/sports/court/court-pad.js",
     "src/physics/collision/vehicle-hull.js",
     "src/vehicles/car/campus-tank.js",
@@ -429,6 +446,11 @@
     "src/gameplay/demolition/sections.js",
     "src/world/map/layout.js",
     "src/world/vegetation/foliage-trees.js"
+  ],
+  "src/gameplay/demolition/surfaces.js": [
+    "src/gameplay/demolition/aggregate.png",
+    "src/gameplay/demolition/blast-cloud.png",
+    "src/gameplay/demolition/broken-brick.png"
   ],
   "src/gameplay/dormitory/dorm.js": [
     "src/actors/avatar/avatar-mesh.js"
@@ -449,6 +471,7 @@
     "src/actors/avatar/avatar-mesh.js",
     "src/world/map/layout.js"
   ],
+  "src/gameplay/interaction/mouse-look.js": [],
   "src/gameplay/interaction/night-entry.js": [
     "src/world/interiors/residence-night.glb",
     "src/world/map/layout.js"
@@ -478,6 +501,7 @@
   ],
   "src/gameplay/missions/events.js": [
     "src/actors/avatar/avatar-mesh.js",
+    "src/gameplay/interaction/mouse-look.js",
     "src/world/map/layout.js",
     "src/world/map/places.js",
     "src/world/map/routes.js"
@@ -548,10 +572,14 @@
   "src/gameplay/missions/water-fight.js": [
     "src/actors/avatar/avatar-mesh.js",
     "src/actors/player/people.js",
+    "src/gameplay/interaction/mouse-look.js",
     "src/gameplay/missions/mission-scene.js",
     "src/gameplay/missions/water-rules.js",
+    "src/gameplay/party/games/campus-maps.js",
+    "src/gameplay/party/games/rifle-rules.js",
     "src/narrative/events/taunts.js",
-    "src/world/map/layout.js"
+    "src/world/map/layout.js",
+    "src/world/map/routes.js"
   ],
   "src/gameplay/missions/water-rules.js": [],
   "src/gameplay/multiplayer/carpool.js": [
@@ -618,6 +646,9 @@
   "src/gameplay/party/games/brawl.js": [
     "src/gameplay/party/games/raft.js",
     "src/gameplay/party/stage.js",
+    "src/world/map/layout.js"
+  ],
+  "src/gameplay/party/games/campus-maps.js": [
     "src/world/map/layout.js"
   ],
   "src/gameplay/party/games/capture-flag.js": [
@@ -688,18 +719,21 @@
     "src/world/map/layout.js"
   ],
   "src/gameplay/party/games/rifle-rules.js": [
+    "src/gameplay/party/games/campus-maps.js",
     "src/world/map/layout.js",
     "src/world/map/routes.js"
   ],
   "src/gameplay/party/games/shootout-view.js": [
     "src/actors/animation/upper-body.js",
     "src/actors/avatar/avatar-mesh.js",
+    "src/gameplay/interaction/mouse-look.js",
     "src/gameplay/party/games/rifle-rules.js",
     "src/gameplay/party/games/shootout.css"
   ],
   "src/gameplay/party/games/shootout.css": [],
   "src/gameplay/party/games/shootout.js": [
     "src/gameplay/party/arena.js",
+    "src/gameplay/party/games/campus-maps.js",
     "src/gameplay/party/games/rifle-rules.js",
     "src/gameplay/party/games/shootout-view.js",
     "src/gameplay/party/stage.js",
@@ -942,6 +976,7 @@
     "src/gameplay/study/medical-bank.js",
     "src/gameplay/study/medical-cards.css"
   ],
+  "src/gameplay/study/phone-questions.js": [],
   "src/gameplay/study/study.js": [],
   "src/gameplay/weapons/weapons.css": [],
   "src/gameplay/weapons/weapons.js": [
@@ -1044,13 +1079,23 @@
     "src/world/map/layout.js"
   ],
   "src/presentation/phone/manual.js": [],
+  "src/presentation/phone/medical-app.css": [],
+  "src/presentation/phone/medical-app.js": [
+    "src/gameplay/study/medical-bank.js",
+    "src/gameplay/study/medical-cards.js",
+    "src/gameplay/study/phone-questions.js",
+    "src/presentation/phone/medical-app.css",
+    "src/presentation/phone/phone.js"
+  ],
   "src/presentation/phone/phone-apps.js": [
     "src/gameplay/missions/events.js",
     "src/gameplay/missions/orders.js",
     "src/gameplay/missions/orienteering.js",
     "src/gameplay/missions/props.js",
     "src/gameplay/missions/race.js",
+    "src/gameplay/party/games/campus-maps.js",
     "src/presentation/phone/manual.js",
+    "src/presentation/phone/medical-app.js",
     "src/presentation/phone/phone.js",
     "src/vehicles/car/car-models.js"
   ],

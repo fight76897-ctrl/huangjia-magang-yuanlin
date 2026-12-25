@@ -11,6 +11,7 @@ function shore(a,b){
 }
 
 function seat(k,bank,u,v){
+  k.scenery?.('bench')
   const rot=[0,bank.yaw,0]
   const [x,z]=bank.at(u,v)
   for(const side of [-1,1]){
@@ -23,6 +24,7 @@ function seat(k,bank,u,v){
   k.box(0xe1e2d8,x,.449,z,1.5,.024,.46,rot)
   k.bench(x,.461,z,1.5,-bank.yaw)
   k.wall(x,z,1.53,.48,.461,0,bank.yaw)
+  k.scenery?.(null)
 }
 
 // Shared cross-sections keep the paving continuous through the bend and the
@@ -71,6 +73,7 @@ function frond(leaves,p,a,width,drop,tone){
 }
 
 function willow(k,leaves,x,z,h){
+  const id=k.scenery?.('willow'),start=leaves.indices.length
   const random=plantRandom(x,z),phase=random()*Math.PI*2
   const knee=[x+.09,h*.18,z-.08],fork=[x-.14,h*.4,z+.07]
   k.beam(0x70634f,[x,-.12,z],knee,h*.026)
@@ -93,6 +96,7 @@ function willow(k,leaves,x,z,h){
       frond(leaves,p,dir,h*(.021+random()*.031),p.y-h*(.05+random()*.42),tone)
     }
   }
+  leaves.markProp(id,start);k.scenery?.(null)
 }
 
 function shrub(k,leaves,x,z,r,bright){

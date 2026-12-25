@@ -79,6 +79,7 @@ export function wetlandPark(k){
         const u=x-4.75*s*Math.sin(a),v=z+4.75*s*Math.cos(a)
         if(wet(u,v)||ground(u,v)>.05||lanes.some(l=>nearPath(l,u,v,1.25))||trees.some(p=>Math.hypot(u-p[0],v-p[1])<5.8))continue
         trees.push([u,v]);const h=2.64+random()*1.58
+        k.scenery?.('sapling')
         cyl(0x71523e,u,h/2-.04,v,.077,h);cyl(0xece4cd,u,.53,v,.081,1.08)
         for(let j=0;j<3;j++){
           const f=tau*j/3+a,dx=Math.sin(f),dz=Math.cos(f)
@@ -90,13 +91,16 @@ export function wetlandPark(k){
           }
         }
         cyl(0x4a564f,u,h*.485,v,.125,.115)
+        k.scenery?.(null)
       }
     }
     for(const [x,z,angle] of [[104,-647,0],[-215,-633,.37],[118,-705,Math.PI]]){
+      k.scenery?.('parkSign')
       const c=Math.cos(angle),s=Math.sin(angle),rot=[0,angle,0]
       for(const side of [-1,1])box(0x62402e,x+side*c*1.47,.82,z-side*s*1.47,.11,1.67,.12,rot)
       box(0x41604c,x,1.25,z,3.32,.93,.15,rot);box(0x62402e,x,1.76,z,3.54,.13,.42,rot)
       k.sign('湿地公园',x+.09*s,1.26,z+.09*c,2.9,.71,angle)
+      k.scenery?.(null)
     }
   },0,'Wetland_Park')
 }

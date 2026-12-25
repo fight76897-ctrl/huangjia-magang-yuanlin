@@ -39,7 +39,7 @@ function grove(trees){
   }
 }
 
-function collisionTrace(map,nearby){
+function collisionTrace(map,nearby,scenery){
   const triangles=[],bounds=new T.Box3(),trunk=new T.Box3(),crown=new T.Sphere()
   const local=new T.Ray(),probe=new T.Vector3(),end=new T.Vector3(),point=new T.Vector3()
   const result={point,id:null,length:0,land:false,hit:false}
@@ -117,14 +117,15 @@ function collisionTrace(map,nearby){
     }
     line.at(result.length,point)
     if(result.land)point.y=result.id==null&&wet(point.x,point.z)?waterLevel:map.surface(point.x,point.z)
+    scenery?.contact(line,result)
     return result
   }
 }
 
 // These are arcade motion curves in scene units. The sight supplies a direction
 // and the length of the initial arc; only a swept contact can cause an impact.
-export function projectiles(group,map,trees,detonate,contact){
-  const nearby=grove(trees),sweep=collisionTrace(map,nearby)
+export function projectiles(group,map,trees,detonate,contact,scenery){
+  const nearby=grove(trees),sweep=collisionTrace(map,nearby,scenery)
   function trace(line,foliage){
     const hit=sweep(line,foliage)
     return {...hit,point:hit.point.clone()}
@@ -142,21 +143,29 @@ export function projectiles(group,map,trees,detonate,contact){
     group.add(body,trail);body.visible=trail.visible=false
     return {body,trail,origin:new T.Vector3(),line:new T.Vector3(),axis:new T.Vector3(),end:new T.Vector3()}
   })
-  const segment=new T.Ray(),next=new T.Vector3(),muzzlePoint=new T.Vector3()
-  function launch(ray,muzzle,weapon,energy=0){
+  const segment=new T.Ray(),next=new T.Vector3(),muzzlePoint=new T.Vector3(),target=new T.Vector3()
+  function launch(ray,muzzle,weapon,energy=0,pivot){
     const split=weapon.kind==='split',count=split?3:1
     let free=0
     for(const s of shots)if(!s.body.visible&&++free===count)break
     if(free<count)return false
-    const guide=sweep(ray,true)
+    const guide=sweep(ray,true),person=contact?.(ray,guide.length)
+    if(person!=null&&person<=guide.length)ray.at(person,target)
+    else target.copy(guide.point)
     muzzle.getWorldPosition(muzzlePoint)
-    if(guide.length<3.2)muzzlePoint.copy(ray.origin)
+    if(pivot){
+      segment.origin.copy(pivot);segment.direction.subVectors(muzzlePoint,pivot)
+      const reach=segment.direction.length();segment.direction.normalize()
+      const block=sweep(segment,true,reach)
+      if(block.hit){target.copy(block.point);muzzlePoint.copy(pivot)}
+      else if(next.subVectors(target,muzzlePoint).dot(ray.direction)<.05)muzzlePoint.copy(pivot)
+    }else if(guide.length<3.2)muzzlePoint.copy(ray.origin)
     let n=0
     for(const s of shots){
       if(s.body.visible)continue
       s.weapon=weapon;s.age=s.travel=s.leg=s.bounces=0;s.energy=energy
       s.power=weapon.charge?1+Math.round(energy*(weapon.power-1)):weapon.power
-      s.origin.copy(muzzlePoint);s.axis.subVectors(guide.point,muzzlePoint)
+      s.origin.copy(muzzlePoint);s.axis.subVectors(target,muzzlePoint)
       s.focus=s.axis.length();s.limit=Math.max(0,RANGE-ray.origin.distanceTo(muzzlePoint))
       if(s.focus<.001)s.axis.copy(ray.direction)
       else s.axis.normalize()

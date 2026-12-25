@@ -38,6 +38,13 @@ export class PlantBatch {
   indices=[]
   color=new T.Color()
 
+  markProp(id,start){
+    if(!id||this.indices.length===start)return
+    const last=this.props?.at(-1)
+    if(last?.id===id&&last.end===start)last.end=this.indices.length
+    else (this.props??=[]).push({id,start,end:this.indices.length})
+  }
+
   vertex(x,y,z,nx,ny,nz,u,v,tone,light){
     this.positions.push(x,y,z);this.normals.push(nx,ny,nz);this.uv.push(u,v)
     const c=this.color.set(tone).multiplyScalar(255*light)
@@ -54,6 +61,7 @@ export class PlantBatch {
     g.setIndex(this.indices)
     const mesh=k.mesh(g,mat,0,0,0)
     mesh.name=name
+    if(this.props&&mesh.userData)mesh.userData.propRanges=this.props
     for(const [tree,start,end] of this.ranges??[]){
       if(!treeParts.has(tree))treeParts.set(tree,[])
       treeParts.get(tree).push({position:g.attributes.position,start,end})
@@ -264,7 +272,10 @@ export function foliage(k,trees,beds=[]){
         batch.ranges??=[];batch.ranges.push([tree,batch.start,batch.positions.length])
       }
     }
-    for(const bed of items.beds)dressBed(fineLeaves,bed)
+    for(const bed of items.beds){
+      const start=fineLeaves.indices.length
+      dressBed(fineLeaves,bed);fineLeaves.markProp(bed.prop,start)
+    }
     wood.draw(k,bark,'Canopy_Boughs_'+key)
     leaves.draw(k,leaf,'Canopy_'+key)
     fineWood.draw(k,bark,'Canopy_RootsAndTwigs_'+key,true)

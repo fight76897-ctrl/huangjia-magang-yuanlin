@@ -759,7 +759,7 @@ async function boot(){
       const running=partyLaunch(kit=>{
         const sound=soundForRound(ui.audio,state)
         const cast=bystanders({scene,world,state,small})
-        return mountArsenal(demolition({...kit,sound,bystanders:cast},{trees,pursuit,small,actors}),sound)
+        return mountArsenal(demolition({...kit,sound,bystanders:cast},{trees,pursuit,small,actors,garage,phone:quests.phone}),sound)
       })
       if(running){running.simulation=true;resize()}
     },takeSeat(site,room,id){
@@ -913,7 +913,7 @@ async function boot(){
   addEventListener('pointerdown',special.reset,true)
   addEventListener('keydown',e=>{
     if(e.repeat)return
-    if(!state.phoneOpen||e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.target.closest?.('input,textarea,select,[contenteditable]'))return special.reset()
+    if(session?.simulation||!state.phoneOpen||e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.target.closest?.('input,textarea,select,[contenteditable]'))return special.reset()
     if(special.press(e.code,e.timeStamp)){e.preventDefault();e.stopImmediatePropagation()}
   },true)
   openStop(firstStop)
@@ -999,11 +999,17 @@ async function boot(){
   addEventListener('keyup',e=>keys.delete(e.code))
   canvas.onpointerdown=e=>{
     if(drag||state.paused||state.aerial||state.wheelOpen||session?.stage)return
+    if(e.pointerType==='mouse'&&quests.current?.mouseAim){
+      if(e.button===0){quests.current.mouseAim.lock();fire()}
+      return
+    }
+    if(quests.current?.fps&&e.pointerType==='mouse')return
     // Party games aim and hit with the left button; the right one turns the view.
     if(session?.aims&&e.pointerType==='mouse'&&e.button===0)return
     document.activeElement?.blur();capture(e);drag={x:e.clientX,y:e.clientY,id:e.pointerId}
   }
   canvas.onpointermove=e=>{
+    if(quests.current?.fps&&e.pointerType==='mouse')return
     if(drag?.id!==e.pointerId)return
     const sensitivity=e.pointerType==='touch'?.0072:.0051
     if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>1)drag.moved=true
@@ -1206,7 +1212,7 @@ async function boot(){
       else ride.update(state.mode,t,moving,cycleDistance,steering,state.night,braking,settings)
     }
     garage.animate(t,heading,{throttle,distance:cycleDistance,speed:moving,braking,aim:state.yaw-heading,
-      elevation:clamp(.32-pitch*.7,.08,.48),lights:state.headlights??state.night>.3})
+      elevation:quests.current?.id==='balloons'?clamp(.21-pitch,-.32,1.02):clamp(.32-pitch*.7,.08,.48),lights:state.headlights??state.night>.3})
     return moving
   }
   // Resolve collisions on the authoritative position. Render only the last pair of samples.
@@ -1225,6 +1231,7 @@ async function boot(){
   }
   function follow(dt){
     const driving=state.mode==='car'
+    if(state.tank&&quests.current?.id==='balloons'){quests.current.view(pitch);return}
     head.visible=!(driving&&state.first)
     if(state.rest){
       const bed=state.rest.point.kind==='bed',side=bed?-Math.sign(pos.x):0
@@ -1611,7 +1618,7 @@ async function boot(){
       mp.update(t,dt,state);mp.after(t,dt,state)
       if(session.scene){renderer.render(session.scene,camera);return}
       if(!state.inside){
-        sky(t,pos,dusk,state,heading);crowd.update(t,state,null,dt);cats.update(t,state);session.afterCats?.(dt);swans.update(t,state);herd.update(t,state)
+        sky(t,session.skyPosition??pos,dusk,state,heading);crowd.update(t,state,null,dt);cats.update(t,state);session.afterCats?.(dt);swans.update(t,state);herd.update(t,state)
         socialLife.update(t,dt,state)
       }
       renderer.render(state.inside?.scene||scene,camera);return

@@ -1,14 +1,16 @@
 // What the apps on the player's phone show. The rules live in gameplay/missions.
-import {MessageCircle,MessagesSquare,Soup,Trophy,CalendarDays,ShoppingBag,Wallet,BookMarked,Map as MapIcon,NotebookPen,Camera,Backpack,CloudSun,PackageOpen,Droplets,Gift,CloudRain,Radar,
+import {MessageCircle,MessagesSquare,Soup,Trophy,CalendarDays,ShoppingBag,Wallet,BookMarked,BookOpenCheck,Map as MapIcon,NotebookPen,Camera,Backpack,CloudSun,PackageOpen,Droplets,Gift,CloudRain,Radar,
   Gamepad2,PartyPopper,ShieldCheck,MousePointerClick,Megaphone,Package,Rabbit,Gauge,Rainbow,Zap,Droplet,Sparkles,HatGlasses,Bike,Scooter,CarFront,Bell,Shirt,Play,Compass,Lightbulb,Footprints,Flashlight,Bird,Bone,Coffee,WandSparkles,Sofa} from 'lucide'
 import {el,glyph} from './phone.js'
 import {manual} from './manual.js'
+import {medicalApp} from './medical-app.js'
 import {props,groups,wraps,wrapPrice} from '../../gameplay/missions/props.js'
 import {carModels} from '../../vehicles/car/car-models.js'
 import {ranks,kinds} from '../../gameplay/missions/orders.js'
 import {races,clockText,vehicleName} from '../../gameplay/missions/race.js'
 import {courses as trails} from '../../gameplay/missions/orienteering.js'
 import {eventList} from '../../gameplay/missions/events.js'
+import {campusMaps} from '../../gameplay/party/games/campus-maps.js'
 
 const icons={MessageCircle,Soup,Trophy,PackageOpen,Droplets,Gift,CloudRain,Radar,PartyPopper,ShieldCheck,MousePointerClick,Megaphone,Package,Rabbit,Gauge,Rainbow,Zap,Droplet,Sparkles,HatGlasses,Bell,Compass,Lightbulb,Footprints,Flashlight,Bird,Bone,Coffee,WandSparkles,Sofa,BookMarked,CarFront}
 export const iconOf=name=>icons[name]??Bell
@@ -60,12 +62,20 @@ export function phoneApps(kit){
   }
   function racesApp(ctx){
     const m=state.memory
+    const map=el('select',{name:'waterMap','aria-label':'水战地图'},
+      campusMaps.map(({id,name})=>el('option',{value:id,text:name})))
+    const seats=el('select',{name:'waterSeats','aria-label':'水战人数'},
+      [1,2,3,4].map(n=>el('option',{value:n*2,selected:n===4,text:`${n}v${n}`})))
     ctx.page('赛事',[running(ctx),
       el('div',{class:'ph-hero',style:'--a:#257e76;--b:#23445e'},el('h3',{text:'射击大作战'}),
-        el('p',{text:'景湖自由对战 · 第一人称 · 2 到 8 人'}),
+        el('p',{text:'步枪与狙击枪 · 第一人称 · 2 到 8 人'}),
         m.get('shootout:plays')?el('p',{text:`已完成 ${m.get('shootout:plays')} 场 · 单场最高 ${m.get('shootout:best')||0} 次击倒`}):null,
         go('选择人数和模式',()=>kit.raceFriends('shootout'),{quiet:true,wide:true,disabled:!!mission()})),
-      go('经典水战 · 田径场练习',()=>fight.begin(),{quiet:true,wide:true,disabled:!!mission()}),
+      el('section',{class:'ph-card ph-water'},
+        el('div',{class:'ph-line'},badgeIcon('Droplets','#299dc9','#15649a'),
+          el('div',{},el('h3',{text:'经典水战'}),el('p',{text:'水枪大战 · 蓝橙两队 · 电脑补位'}))),
+        el('div',{class:'ph-water-options'},el('label',{},'地图',map),el('label',{},'对战人数',seats)),
+        el('button',{id:'water-start',class:'ph-go wide',disabled:!!mission(),onclick:()=>fight.begin(map.value,Number(seats.value))},glyph(Play),'开始水战')),
       el('div',{class:'ph-h',text:'环校赛'}),
       el('div',{class:'ph-card'},el('h3',{text:'好友赛车'}),el('p',{text:'在联机房间里邀请朋友，同一起跑线发车，看谁先冲线。'}),
         go('邀请好友赛车',()=>kit.raceFriends?.('race-avenue'),{quiet:true,wide:true})),
@@ -198,6 +208,7 @@ export function phoneApps(kit){
     {id:'races',name:'赛事',icon:Trophy,colors:['#f2b53a','#c4771c'],dock:true,render:racesApp},
     {...launch('map','地图',MapIcon,['#59a7c9','#2b6c93'],()=>ui.shortcut('map')),dock:true},
     {id:'chat',name:'聊天',icon:MessagesSquare,colors:['#3fa7d6','#2065a8'],badge:()=>kit.chat?.unread||0,render:ctx=>kit.chat.render(ctx)},
+    {id:'medical',name:'医学题库',icon:BookOpenCheck,colors:['#25a99a','#09615d'],render:medicalApp(state.memory)},
     {id:'events',name:'活动',icon:CalendarDays,colors:['#ee6a63','#b83a47'],badge:()=>eventList.filter(e=>e.id!=='surge'&&e.id!=='calm'&&e.id!=='balloons'&&events.status(e.id).on).length,render:eventsApp},
     {id:'shop',name:'商城',icon:ShoppingBag,colors:['#a07be0','#6340b0'],render:shop},
     {id:'wallet',name:'钱包',icon:Wallet,colors:['#3f9d8f','#1e5f5a'],render:purse},

@@ -90,6 +90,7 @@ function equipment(k){
     return g
   }
   function hoop(s,end){
+    k.scenery?.('hoop')
     const post=s*(end+.54),board=s*(end-1.2),rim=s*(end-1.575)
     box(green,0,.15,post,.79,.3,.75);wall(0,post,.74,.76,1.82)
     box(0x226b65,0,1.04,post,.34,1.8,.37);box(steel,0,2.36,post,.17,1.45,.18)
@@ -97,6 +98,8 @@ function equipment(k){
     box(steel,0,3.06,(post+board)/2,.17,.15,Math.abs(post-board))
     for(const side of [-1,1])beam(steel,[0,2.66,post],[side*.65,3.62,board],.04)
     box(white,0,3.475,board,1.8,1.05,.072)
+    wall(0,board,1.8,.1,1.05,2.95)
+    wall(0,(post+board)/2,.17,Math.abs(post-board),.15,2.985)
     for(const [w,h,y,c] of [[1.78,1.03,3.475,green],[.59,.45,3.27,orange]])for(const side of [-1,1]){
       box(c,side*(w/2-.023),y,board-s*.041,.046,h,.012)
       box(c,0,y+side*(h/2-.023),board-s*.041,w,.046,.012)
@@ -104,8 +107,10 @@ function equipment(k){
     box(orange,0,3.03,board-.1*s,.18,.055,.21)
     mesh(ring,iron,0,3.05,rim).name='Athletics_Hoop'
     mesh(basket,net,0,2.842,rim,false).name='Athletics_BasketNet'
+    k.scenery?.(null)
   }
   function goal(s,end){
+    k.scenery?.('goal')
     const z=end*s
     for(const side of [-1,1]){
       const x=side*3.66
@@ -118,8 +123,11 @@ function equipment(k){
     cyl(white,0,2.44,z,.06,7.44,[0,0,pi/2]);wall(0,z+s*1.65,7.32,.06,2.44)
     mesh(panel(7.32,2.44),net,0,1.22,z+s*1.65,false)
     mesh(panel(7.32,1.65),net,0,2.44,z+s*.825,false).rotateX(pi/2)
+    wall(0,z+s*.825,7.32,1.65,.1,2.39)
+    k.scenery?.(null)
   }
   function courtNet(kind,w){
+    k.scenery?.('net')
     const tennis=kind==='tennis',volley=kind==='volleyball'
     const [top,h,dip]=tennis?[1.07,1.035,.156]:volley?[2.35,1,0]:[1.55,.76,.026]
     const length=w+(tennis?1.8:volley?1.4:0)
@@ -136,6 +144,7 @@ function equipment(k){
     for(let i=0;i<n;i++)beam(white,at(2*i/n-1),at(2*(i+1)/n-1),.049,true)
     if(tennis)box(white,0,.457,0,.05,.914,.04)
     wall(0,0,length,.052,top)
+    k.scenery?.(null)
   }
   return {hoop,goal,courtNet}
 }
@@ -203,7 +212,9 @@ function standTrim(k,{x,z,yaw,depth,length,section,blocks,step},index){
 export function sportsFields(k){
   courtAprons(k)
   courtFencing(k)
-  stands.forEach((stand,i)=>standTrim(k,stand,i))
+  stands.forEach((stand,i)=>{
+    k.building?.('annex:stand'+(i+1));standTrim(k,stand,i);k.building?.(null)
+  })
   const mats=new Map(),gear=equipment(k)
   for(const court of fields){
     const {id,ring:[a,b,c],kind}=court

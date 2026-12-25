@@ -49,15 +49,18 @@ export function waterStairs(k,s){
     k.mesh(g,granite(),0,0,0,false).name=side+'_Jinghu_Granite'
     k.box(0xcac6ba,-s.sign*.19,-.044,0,.38,.091,s.width)
     for(const z of s.posts){
+      k.scenery?.('bollard')
       const x=s.postX-s.x
       k.cyl(0x939188,x,.073,z,.187,.158)
       k.cyl(0xbab8ae,x,.246,z,.153,.269)
       k.cyl(0x898b7f,x,.383,z,.139,.044)
       k.cyl(0xcfcfc7,x,.433,z,.151,.066)
       k.wall(x,z,.306,.306,.47)
+      k.scenery?.(null)
     }
     for(const end of [-1,1]){
       const z=end*(s.width*.5+.41),x=-s.sign*.38
+      k.scenery?.('lifering')
       k.box(0xbeb9ad,x,.57,z,.37,1.18,.37);k.box(0xe2dfd4,x,1.19,z,.44,.12,.44)
       k.wall(x,z,.38,.38,1.26)
       const ring=new T.TorusGeometry(.294,.064,8,40).rotateY(Math.PI/2)
@@ -65,11 +68,14 @@ export function waterStairs(k,s){
       for(const a of [0,Math.PI/2,Math.PI,Math.PI*1.5]){
         k.box(0xfff7df,x-s.sign*.251,.68+.293*Math.cos(a),z+.293*Math.sin(a),.131,.132,.104,[a,0,0])
       }
+      k.scenery?.(null)
     }
     for(let j=-6;j<=6;j++){
       const z=j*(s.levels.at(-1).half-.22)/6,x=s.sign*(s.length+.54)
+      k.scenery?.('bollard')
       k.cyl(0x484f48,x,waterLevel+.05,z,.079,.63)
       k.cyl(0xe1dbd1,x,waterLevel+.367,z,.085,.13)
+      k.scenery?.(null)
     }
   },0,side+'_LakeSteps')
 }
@@ -80,6 +86,7 @@ export function mooredCraft(k){
   const skin=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.56})
   for(const [index,boat] of berthedBoats.entries()){
     const {point:[x,z],length,color,dragon}=boat,sign=Math.sign(x),dark=color===0x343e43
+    if(!dragon)k.scenery?.('boat')
     k.local(x,z,1,1,1,()=>{
       const vertices=[],colors=[],indices=[]
       const span=t=>.066+.514*(1-Math.abs(t)**2.65),sheer=t=>.21*Math.abs(t)**4
@@ -117,5 +124,6 @@ export function mooredCraft(k){
         k.cyl(0x514f45,c[0],.039,c[2],.065,.61)
       }
     },0,'Jinghu_Berth_'+index,waterLevel)
+    k.scenery?.(null)
   }
 }

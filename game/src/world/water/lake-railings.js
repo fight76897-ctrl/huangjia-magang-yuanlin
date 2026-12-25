@@ -100,15 +100,16 @@ export function lakeRailings(k,stone=0xc4c0ad){
   const placed=new Set(landingPiers)
   for(const {a,b,x,z,length,yaw} of runs){
     const count=Math.max(Math.ceil(length/3.55),Math.round(length/2.95)),pitch=length/count
-    k.wall(x,z,length,halfDepth*2,1.075,0,yaw)
-    k.box(stone,x,.022,z,length-.24,.222,.456,[0,yaw,0],false)
-    for(const end of [a,b])if(!placed.has(end)){
-      pillar(k,end,yaw)
-      placed.add(end)
-    }
     for(let j=0;j<count;j++){
+      k.scenery?.('rail')
+      const mid=mixPoint(a,b,(j+.5)/count)
+      k.wall(...mid,pitch,halfDepth*2,1.075,0,yaw)
+      k.box(stone,mid[0],.022,mid[1],pitch-.02,.222,.456,[0,yaw,0],false)
       if(j)pillar(k,mixPoint(a,b,j/count),yaw)
-      panel(k,mixPoint(a,b,(j+.5)/count),pitch,yaw)
+      else if(!placed.has(a)){pillar(k,a,yaw);placed.add(a)}
+      if(j===count-1&&!placed.has(b)){pillar(k,b,yaw);placed.add(b)}
+      panel(k,mid,pitch,yaw)
+      k.scenery?.(null)
     }
   }
 }

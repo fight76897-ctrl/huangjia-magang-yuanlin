@@ -20,6 +20,7 @@ export function guardPosts(k){
     box(0xb7b6ac,0,-.06,.87,3.47,.13,4.83)
     for(let i=-3;i<=3;i++)box(0x888f8b,i*.49,.009,2.15,.012,.008,2.21)
     for(const side of [-1,1])box(0xf8ce67,side*1.45,.011,2.08,.068,.008,2.21)
+    k.building?.('annex:post'+x)
     box(0x8b9695,0,.085,0,2.72,.17,2.29)
     box(0xeee7ce,0,.58,0,2.45,.98,2.04)
     box(0x25445a,0,.83,0,2.48,.21,2.07)
@@ -36,6 +37,7 @@ export function guardPosts(k){
     box(0x688b93,.7,1.48,1.093,.65,.94,.023)
     box(0xd2dcd4,.43,.96,1.135,.045,.25,.081)
     sign(name,0,2.62,1.264,1.98,.36);wall(0,0,2.72,2.29,2.94)
+    k.building?.(null)
     },0,'GuardPost',ground(x,z))
   }
 }

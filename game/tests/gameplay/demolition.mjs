@@ -10,9 +10,9 @@ const out='local/test-output/party-b/demolition'
 mkdirSync(out,{recursive:true})
 const probe={name:'demolition-probe',enforce:'pre',transform(code,id){
   if(id.endsWith('/src/core/main.js'))return code.replace('openStop(firstStop)',`
-    window.demo={state,scene,camera,world,trees,pursuit,hero,get session(){return session},get s(){return session?.stage}}
+    window.demo={state,scene,camera,world,trees,pursuit,hero,garage,get session(){return session},get s(){return session?.stage}}
     openStop(firstStop)`)
-  if(id.endsWith('/demolition/session.js'))return code.replace('stage:{map,effects,tank',`stage:{map,effects,tank,ray,detonate,trace,aim,
+  if(id.endsWith('/demolition/session.js'))return code.replace('stage:{map,effects,tank',`stage:{map,effects,tank,ray,detonate,trace,aim,flight,
     point(x,y,z){yaw=Math.atan2(x-pos.x,pos.z-z);elevation=Math.atan2(y-pos.y-1.62,Math.hypot(x-pos.x,z-pos.z));aim()},
     catchNow(){alertAt=time},get reload(){return reload}`)
 }}
@@ -29,6 +29,15 @@ try{
     page.setDefaultTimeout(30000)
     page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
     page.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.error(m.text().slice(0,650))}})
+    await page.addInitScript(()=>{
+      if(location.hostname==='demolition.test')localStorage.setItem('smu:parking:2',JSON.stringify([['panzer',220,-84.8,0]]))
+      window.foley=[]
+      const start=AudioBufferSourceNode.prototype.start
+      AudioBufferSourceNode.prototype.start=function(...args){
+        if(this.buffer&&!this.loop&&args.length===3)foley.push(+this.buffer.duration.toFixed(3))
+        return start.apply(this,args)
+      }
+    })
     await page.route('**/*',r=>r.fulfill({contentType:'text/html',body:html}))
     const click=s=>mobile?page.tap(s):page.click(s)
     const frames=n=>page.evaluate(async n=>{while(n--)await new Promise(requestAnimationFrame)},n)
@@ -45,6 +54,7 @@ try{
       await page.goto('https://demolition.test/#north')
       await page.waitForFunction(()=>window.demo&&document.querySelector('#load').hidden,null,{timeout:100000})
       const before=await page.evaluate(()=>({pos:demo.state.pos.toArray(),wallet:localStorage.getItem('smu:commerce:v1'),fleet:localStorage.getItem('smu:parking:2')}))
+      assert(await page.evaluate(()=>demo.garage.parkedTank?.root.visible),'missing saved tank before round')
       const secret=async code=>{
         await click('#pause');await click('#secret');await page.fill('#secretCode',code);await click('#applyCode')
       }
@@ -77,6 +87,42 @@ try{
       assert.equal(stats.capacity,mobile?28:60)
       assert.equal(stats.limit,mobile?5:10)
       await shot('start')
+      const command=async code=>{
+        await click('#demolitionHud [aria-label="神秘代码"]')
+        await click(`#dm-console [data-code="${code}"]`)
+        assert.equal(await page.inputValue('#dm-console input'),code)
+        await click('#dm-console form button');await page.waitForSelector('#courtPad:visible');await frames(2)
+      }
+      const foot=()=>page.evaluate(()=>demo.hero.root.visible&&demo.s.hand.root.visible&&!demo.s.tank.root.visible&&!demo.s.jet.active)
+      assert(await foot());assert.equal(await page.locator('.dm-arsenal button:visible:disabled').count(),4)
+      await command('THUGSTOOLS');await command('PANZER')
+      assert(await page.evaluate(()=>!demo.garage.parkedTank.root.visible&&demo.s.map.collision.hiddenVehicles.has('panzer')&&
+        !demo.s.props.hidden.has('panzer')&&!demo.world.hiddenVehicles),'duplicate or collidable parked tank')
+      assert(await page.evaluate(()=>demo.s.tank.root.visible&&!demo.hero.root.visible&&!demo.s.hand.root.visible))
+      await page.keyboard.press('r');await page.keyboard.press('4');assert.equal(await page.textContent('.dm-charge b'),'坦克炮')
+      await shot('tank');await command('JUMPJET');await shot('jet')
+      const altitude=await page.evaluate(()=>demo.s.jet.position.y)
+      await page.keyboard.down('Space');await page.waitForFunction(y=>demo.s.jet.position.y>y+1,altitude);await page.keyboard.up('Space')
+      assert(await page.evaluate(()=>!demo.s.tank.root.visible&&!demo.hero.root.visible&&!demo.s.hand.root.visible&&!demo.s.effects.fires.length))
+      await page.keyboard.down('Shift');await page.waitForFunction(y=>demo.s.jet.position.y<y+.7,altitude);await page.keyboard.up('Shift')
+      assert(await page.evaluate(()=>!demo.s.flight.shots.some(s=>s.body.visible)))
+      for(const [key,dir,sign] of [['w','z',-1],['s','z',1],['a','x',-1],['d','x',1]]){
+        const at=await page.evaluate(dir=>demo.s.jet.position[dir],dir)
+        await page.keyboard.down(key)
+        await page.waitForFunction(([dir,at,sign])=>(demo.s.jet.position[dir]-at)*sign>1,[dir,at,sign])
+        await page.keyboard.up(key)
+      }
+      for(const [key,name,kind] of [['1','机鼻机炮','dart'],['2','机载火箭','rocket']]){
+        if(mobile)await click(`.dm-arsenal [aria-label="${name}"]`);else await page.keyboard.press(key)
+        assert.equal(await page.textContent('.dm-charge b'),name)
+        await page.waitForFunction(()=>demo.s.reload===0)
+        if(mobile)await click('#courtPad .cp-actions button.main');else await page.keyboard.press('x')
+        await page.waitForFunction(kind=>demo.s.flight.shots.some(s=>s.weapon?.kind===kind),kind)
+      }
+      await page.keyboard.press('r');assert.equal(await page.textContent('.dm-charge b'),'机鼻机炮')
+      await page.waitForFunction(()=>demo.s.effects.fires.length>0);await shot('helicopter-fire')
+      await click('#demolitionHud [aria-label="返回步行"]');await frames(2);assert(await foot())
+      await click('#demolitionHud [aria-label="重新开始"]');await command('THUGSTOOLS');await command('PANZER')
       await page.evaluate(()=>{
         const {s}=demo
         s.effects.fracture(s.ray.at(12,s.ray.origin.clone()),1.2)
@@ -107,7 +153,7 @@ try{
       assert.equal(await page.evaluate(()=>demo.s.map.damage.get(piece.id)?.hits),1)
       await frames(1);await shot('damage')
       assert(await page.evaluate(()=>demo.s.effects.fires.length>0&&demo.s.effects.chunks.count>0&&piece.src.every(([m,mat])=>m.material!==mat)))
-      await click('#courtPad .cp-actions button:not(.main)');await fire()
+      await click('#demolitionHud [aria-label="返回步行"]');await click('.dm-arsenal [aria-label="火箭弹"]');await fire()
       await page.waitForFunction(()=>demo.s.map.damage.get(piece.id)?.hits===3)
       // Keep both real input paths and the last shot. Advance the intermediate
       // hits synchronously so that the pursuit timer cannot obscure a bad limit.
@@ -128,12 +174,14 @@ try{
       })
       assert.equal(target.initial,3);assert.equal(target.remaining,target.limit-3)
       assert.equal(target.penultimate,target.limit-1)
-      await page.keyboard.press('1');await fire()
+      await page.keyboard.press('2');await fire()
       await page.waitForFunction(()=>demo.s.map.falling.size===1&&demo.s.map.falling.has(demo.s.map.damage.get(piece.id)))
       assert.equal(await page.evaluate(()=>demo.s.map.damage.get(piece.id).hits),target.limit)
       await frames(5);await shot('falling')
       await page.waitForFunction(()=>demo.s.map.fallen.has(piece.id))
       await shot('ruins')
+      await page.waitForFunction(()=>[1.3,3.36,1.382].every(seconds=>foley.includes(seconds)))
+      assert(await page.evaluate(()=>Object.values(demo.s.effects.maps).filter(t=>t?.isTexture).every(t=>t.image?.width>=512)))
       assert(await page.evaluate(()=>piece.src.every(([m])=>!m.visible)&&demo.world.rayIntersect(piece.line).triangle.structure===piece.id&&demo.s.map.collision.rayIntersect(piece.line)?.triangle?.structure!==piece.id))
       assert(await page.evaluate(()=>demo.s.effects.fires.every(f=>f.id!==piece.id||f.p.y<.3)),'floating fire')
       const limits=await page.evaluate(()=>{
@@ -185,7 +233,8 @@ try{
       assert(limits.tower.bursts>1&&limits.tower.dust>0,'missing multi-stage masonry dust')
       await click('#demolitionHud nav button:first-child');await frames(2)
       assert(await page.evaluate(()=>!demo.s.map.damage.size&&!demo.s.map.fallen.size&&!demo.s.effects.fires.length&&!demo.s.effects.activeBodies&&!demo.s.effects.chunks.count&&piece.src.every(([m,mat,matrix,visible])=>m.visible===visible&&m.material===mat&&m.matrix.equals(matrix))&&slice.original.every((x,i)=>x===slice.position.array[slice.start+i])))
-      await page.keyboard.press('3')
+      assert(await foot());assert.equal(await page.locator('.dm-arsenal button:visible:disabled').count(),4)
+      await page.keyboard.press('2')
       assert.equal(await page.textContent('.dm-charge b'),'速射炮')
       await page.evaluate(()=>{const {s,state:{pos:p}}=demo;s.point(p.x,0,p.z-10)})
       await fire();await page.waitForFunction(()=>demo.s.effects.pits.length===1)
@@ -196,6 +245,8 @@ try{
       }else await page.keyboard.down('w')
       await page.waitForFunction(z=>demo.state.pos.z<z-.4,before.pos[2]);await page.keyboard.up('w')
       if(mobile)await page.locator('.cp-stick').dispatchEvent('pointerup',{pointerId:2})
+      await page.evaluate(()=>demo.s.catchNow());await frames(3);await command('LEAVEMEALONE')
+      assert.equal(await page.innerText('#demolitionHud header small'),'模拟中')
       await page.evaluate(()=>demo.s.catchNow())
       await page.waitForFunction(()=>demo.s.phase==='over',null,{timeout:60000})
       assert.match(await page.innerText('.dm-end h2'),/保安/)
@@ -204,6 +255,7 @@ try{
       await click('#demolitionHud nav button:last-child');await frames(2)
       const after=await page.evaluate(()=>({pos:demo.state.pos.toArray(),wallet:localStorage.getItem('smu:commerce:v1'),fleet:localStorage.getItem('smu:parking:2')}))
       assert.deepEqual(after,before);assert.equal(await page.locator('#demolitionHud,#courtPad').count(),0)
+      assert(await page.evaluate(()=>demo.garage.parkedTank.root.visible&&!demo.world.hiddenVehicles),'parked tank not restored')
       assert(await page.evaluate(()=>!demo.session&&demo.hero.root.visible&&!demo.scene.getObjectByName('DemolitionRound')))
       assert.deepEqual(errors,[]);report.push({label,stats,target,limits,errors});console.log(label,'OK',target,limits)
     }catch(error){await page.screenshot({path:`${out}/${label}-failed.jpg`});throw error}

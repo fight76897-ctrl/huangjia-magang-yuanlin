@@ -192,7 +192,7 @@ function lotSurface(k){
   }
 }
 
-function planting(k){
+function planting(k,register){
   const stones=[0xb1afa5,0xc7c3b5,0xbdbdb7,0xb8b4aa]
   const leaves=[0x345b39,0x678537,0x456f40,0x7c973b,0x56854a]
   function curb(x,z,w,d){
@@ -203,6 +203,7 @@ function planting(k){
     }
   }
   for(const {x,z,w,d,flowers} of beds){
+    register('bed',x,z)
     const rand=plantRandom(x,z),wide=w>d,len=Math.max(w,d),span=Math.min(w,d)
     for(const s of [-1,1]){
       curb(x,z+s*(d-.15)/2,w,.15);curb(x+s*(w-.15)/2,z,.15,d-.31)
@@ -219,6 +220,7 @@ function planting(k){
       if(red)for(let t=0;t<3;t++)k.blob(t===1?0xf8ae96:0xe17a75,px+rand()*.32-.16,h+.42,pz+rand()*.32-.16,.088,.06,.077,[0,t,.4])
     }
   }
+  k.scenery?.(null)
   curb(227,-90.87,67.8,.2)
   for(const x of [190.18,263.82])curb(x,-84.8,.18,5.94)
   // Rounded kerb returns flare towards Zhujiang Avenue at each driveway.
@@ -383,9 +385,10 @@ for(const [x,z] of lights)solid(x,z,.24,.24,4.65)
 for(const [x,z] of bollards)solid(x,z,.22,.22,.83)
 for(const [x,z] of signs)solid(x,z,.16,.16,2.98)
 
-function equipment(k){
+function equipment(k,register){
   const {cyl,box}=k,steel=0x405358,silver=0xb6c1bf
   for(const [x,z] of lights){
+    register('parkingLamp',x,z)
     cyl(steel,x,.4,z,.142,.8);cyl(steel,x,2.5,z,.071,4.45)
     cyl(0xb09258,x,.82,z,.121,.075)
     for(const s of [-1,1]){
@@ -395,12 +398,14 @@ function equipment(k){
     }
   }
   for(const [x,z] of bollards){
+    register('bollard',x,z)
     cyl(steel,x,.412,z,.099,.824);cyl(silver,x,.815,z,.102,.047)
     for(const y of [.59,.705])cyl(0xf8be48,x,y,z,.101,.064)
   }
   // Square parking and exit panels face their respective directions of travel.
   // A circular no-entry sign is visible from the avenue at the outbound drive.
   for(const [x,z,yaw,entry] of signs){
+    register('parkingSign',x,z)
     cyl(silver,x,1.48,z,.057,2.96);cyl(steel,x,.4,z,.088,.8)
     const a=entry?yaw:pi+yaw,dx=Math.sin(a),dz=Math.cos(a)
     box(silver,x+dx*.098,2.44,z+dz*.098,1.14,1.48,.075,[0,a,0])
@@ -421,13 +426,18 @@ function equipment(k){
       box(0xffffff,x-dx*.166,2.52,z-dz*.166,.67,.164,.019,[0,yaw,0])
     }
   }
+  k.scenery?.(null)
 }
 
 export function buildParking(k){
+  const props=new Map(),register=(kind,x,z)=>props.set(`${x},${z}`,k.scenery?.(kind))
   k.local(0,0,1,1,1,()=>{
-    lotSurface(k);planting(k);equipment(k)
+    lotSurface(k);planting(k,register);equipment(k,register)
     if(!k.dynamicFleet)coachwork(k)
-    for(const {x,z,w,d,h,yaw,vehicle} of solids)if(!vehicle||!k.dynamicFleet)k.wall(x,z,w,d,h,0,-yaw)
+    for(const {x,z,w,d,h,yaw,vehicle} of solids)if(!vehicle||!k.dynamicFleet){
+      k.scenery?.(props.get(`${x},${z}`));k.wall(x,z,w,d,h,0,-yaw)
+    }
+    k.scenery?.(null)
   },0,'WestSquare_Parking')
   if(k.dynamicFleet)return
   for(const car of cars)k.local(car.x,car.z,1,1,1,()=>fittings(k,car),car.yaw,'WestSquare_Cars')

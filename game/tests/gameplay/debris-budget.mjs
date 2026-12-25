@@ -32,10 +32,16 @@ for(const small of [false,true]){
       assert(fx.activeBodies<=bodies[fx.tier]&&fx.fires.length<=fires[fx.tier])
     }
     advance(1,0)
+    const cap=mesh('Broken asphalt'),rim=mesh('Crater fragments')
+    assert.equal(cap.count,32);assert.equal(rim.count,rim.instanceMatrix.count)
+    cap.geometry.computeBoundingBox()
+    assert(cap.geometry.boundingBox.max.y>.1&&cap.geometry.boundingBox.min.y<=0)
   }
   function full(t){
     assert.equal(fx.tier,t);assert.equal(fx.activeBodies,bodies[t]);assert.equal(fx.chunks.count,bodies[t])
     assert.equal(fx.fires.length,fires[t]);assert.equal(fx.pits.length,32)
+    const chips=mesh('Facade chips')
+    assert(chips.count>0&&chips.count<=Math.ceil(chips.instanceMatrix.count*bodies[t]/bodies[0]))
     assert.deepEqual(layers(),[fires[t]*[7,5,3][t],fires[t]*[6,3,1][t],fires[t]*[8,4,2][t],clouds[t]*[6,4,2][t]])
     for(const m of group.children){
       assert(m.count<=m.instanceMatrix.count)
@@ -45,6 +51,19 @@ for(const small of [false,true]){
   assert.equal(fx.capacity,bodies[0]);assert.equal(fx.fireLimit,fires[0])
   fx.impact(point,{water:true,road:true});advance(1)
   assert.equal(fx.activeBodies+fx.fires.length+fx.pits.length,0)
+  const chips=mesh('Facade chips')
+  camera.position.z=150;advance(1);fx.spall(point,1,null,true);advance(1)
+  assert.equal(chips.count,0)
+  camera.position.z=0;advance(1);fx.spall(point,1,null,true);advance(1)
+  assert(chips.count>0&&fx.activeBodies===0&&fx.fires.length===0)
+  const tint=new T.Color()
+  let blue=0
+  for(let i=0;i<chips.count;i++){chips.getColorAt(i,tint);if(tint.b>tint.r)blue++}
+  assert(blue>chips.count/2&&blue<chips.count,'expected glass mixed with plaster')
+  advance(110);assert.equal(chips.count,0)
+  fx.spall(point,1,null,false,true);advance(1)
+  chips.getColorAt(0,tint);assert(tint.r>tint.b,'missing timber fragments')
+  clear()
   fx.fracture(point);advance(1)
   assert.deepEqual(layers(),[0,0,0,6]);assert.equal(fx.fires.length,0)
   assert(fx.activeBodies>0&&fx.activeBodies<=(small?3:6))

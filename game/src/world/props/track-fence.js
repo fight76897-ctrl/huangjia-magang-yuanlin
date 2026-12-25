@@ -27,19 +27,20 @@ function wireMesh(){
 }
 
 export function trackFence(k){
-  const positions=[],uv=[],indices=[],posts=new Map()
+  const positions=[],uv=[],indices=[],posts=new Map(),panels=[]
   // The bends and the stand returns can share an endpoint in either direction.
   // Only a post with a single attached panel marks the edge of an opening.
-  function attach([x,z],yaw){
+  function attach([x,z],yaw,id){
     const key=`${x.toFixed(4)}/${z.toFixed(4)}`
     if(posts.has(key))posts.get(key).end=false
-    else posts.set(key,{x,z,yaw,end:true})
+    else posts.set(key,{x,z,yaw,end:true,id})
   }
   k.local(stadium.x,stadium.z,1,1,1,()=>{
     for(const rail of trackRails)for(let j=1;j<rail.length;j++){
       const a=rail[j-1],b=rail[j],dx=b[0]-a[0],dz=b[1]-a[1]
       const len=Math.hypot(dx,dz),yaw=Math.atan2(-dz,dx),x=(a[0]+b[0])/2,z=(a[1]+b[1])/2
-      attach(a,yaw);attach(b,yaw)
+      const id=k.scenery?.('track');panels.push(id)
+      attach(a,yaw,id);attach(b,yaw,id)
       k.wall(x,z,len+.1,.14,height+.14,-.08,yaw)
       // Sink the ends of each rail into the post, including the angled joins.
       const bar=(color,y,h,d)=>k.box(color,x,y,z,len-.076,h,d,[0,yaw,0],false)
@@ -54,7 +55,8 @@ export function trackFence(k){
       }
       indices.push(i,i+1,i+2,i+2,i+1,i+3)
     }
-    for(const {x,z,yaw,end} of posts.values()){
+    for(const {x,z,yaw,end,id} of posts.values()){
+      k.scenery?.(id)
       const width=end?.134:.096
       const part=(color,y,w,h)=>k.box(color,x,y,z,w,h,w,[0,yaw,0],false)
       part(enamel,2,width,4.12)
@@ -66,10 +68,12 @@ export function trackFence(k){
         part(0xf6f4df,1.513,width+.006,.048)
       }
     }
+    k.scenery?.(null)
     const net=new T.BufferGeometry()
     net.setAttribute('position',new T.Float32BufferAttribute(positions,3))
     net.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
     net.setIndex(indices);net.computeVertexNormals()
-    k.mesh(net,wireMesh(),0,0,0,false).name=zone
+    const fence=k.mesh(net,wireMesh(),0,0,0,false);fence.name=zone
+    if(fence.userData)fence.userData.panels=panels
   },stadium.yaw,zone)
 }

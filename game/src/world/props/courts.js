@@ -270,21 +270,26 @@ export function towerCourt(k,roof,photo){
   },crossingYaw,'Zhujiang_ClinicCrossing')
   k.local(...clinicDoor,1,1,1,()=>{
     for(const side of [-1,1])for(const d of [9,14,19]){
+      k.scenery?.('bollard')
       const x=side*8.2
       cyl(0x797975,x,.33,d,.14,.66);cyl(0xe6e0d6,x,.55,d,.147,.085);wall(x,d,.3,.3,.69)
+      k.scenery?.(null)
     }
   },0,'Yishui_Clinic')
   k.local(...culture,1,1,1,plaza,pi+towerAzimuth,'Lingyun_Platform')
   k.local(...tower,1,1,1,fallenFlowers,0,'Lingyun_Platform')
+  k.building?.(22)
   k.local(...tower,1,1,1,()=>{
     apron();lowerHall();courtOrnaments(k,photo,centre)
   },pi+towerAzimuth,'Lingyun_Platform')
   k.local(...tower,1,1,1,()=>{
     plinth();balustrade();porch(1);porch(-1);porchReturns()
   },pi+towerAzimuth,'Lingyun_Upper',towerBase.podium)
+  k.building?.(null)
 }
 
 function grandstand(k,stand,number){
+  k.building?.('annex:stand'+number)
   const {depth,length,rows,step,blocks,section,yaw}=stand
   const half=length/2,front=-depth/2,back=depth/2
   k.local(stand.x,stand.z,1,1,1,()=>{
@@ -341,9 +346,11 @@ function grandstand(k,stand,number){
     }
     box(0x8b4733,0,8.49,0,depth-.76,.22,length+.47,[0,0,.037])
     box(0xc1c4be,0,8.66,0,depth-.65,.15,length+.56,[0,0,.037])
+    wall(0,0,depth-.65,length+.56,.46,8.32)
     box(0x724534,front+.37,8.16,0,.25,.44,length+.6)
     for(let i=0;i<length;i+=1.2)box(0xd1d4cb,0,8.76,i-half,depth-.6,.06,.052,[0,0,.037])
   },yaw,'Stand_'+number)
+  k.building?.(null)
 }
 
 function paveStands(k,stonework){
@@ -372,11 +379,13 @@ export function trackBoundary(k,stonework=paving(true)){
     for(const s of [-1,1]){
       for(const sign of [-1,1]){
         const u=s<0?-R-2.25:R-1.8,v=sign*(s<0?L-6.7:standApron.end+1.5)
+        k.scenery?.('floodlight')
         cyl(pipe,u,8.32,v,.15,16.64);wall(u,v,.44,.44,16.9)
         for(const y of [16.1,16.91])for(let i=-2;i<=2;i++){
           box(0x3e4744,u,y,v+i*.7,.21,.72,.65,[0,0,-s*.34])
           box(0xe4e4d7,u-s*.104,y-.04,v+i*.7,.044,.58,.56,[0,0,-s*.34])
         }
+        k.scenery?.(null)
       }
     }
   },stadium.yaw,'Athletics_Fence')
@@ -504,6 +513,7 @@ export function flagCourt(k){
   for(let i=0;i<p.count;i++)uv.setXY(i,(p.getX(i)-x)/7,(p.getZ(i)-z)/7)
   const apron=k.mesh(g,paving(true),0,.014,0,false);apron.name='Administration_Forecourt';apron.userData.zone='Administration_Flag'
   k.local(x,z,1,1,1,()=>{
+    k.scenery?.('mast')
     for(const s of [-1,1]){
       for(const d of [2.16,10.4,21.58,34.7])k.box(sill,s*d,.023,-22.5,.074,.014,48.42,null,false)
       for(let n=0;n<6;n++){
@@ -528,6 +538,7 @@ export function flagCourt(k){
     k.box(0x9f9b96,0,.84,0,1.14,.54,1.14);k.cyl(0xc0c2bc,0,1.2,0,.29,.24)
     const pole=new T.MeshStandardMaterial({color:0xbec6c7,metalness:.51,roughness:.27})
     k.mesh(new T.CylinderGeometry(.057,.123,16.92,24),pole,0,9.56,0).name='Flagstaff'
+    k.wall(0,0,.21,.21,16.6,1.55)
     k.orb(0xcda557,0,18.15,0,.136,.136,.136);k.cyl(0x9c9e97,-.146,9.63,0,.008,16.65)
     const map=paint(1200,800,(c,w,h)=>{
       c.fillStyle='#e01320';c.fillRect(0,0,w,h);c.fillStyle='#ffdf00'
@@ -545,6 +556,7 @@ export function flagCourt(k){
     const flag=k.mesh(g,new T.MeshStandardMaterial({map,side:T.DoubleSide,roughness:.89,emissiveMap:map,emissive:0xffffff,emissiveIntensity:.125}),.082,16.64,0)
     flag.name='Administration_FiveStars';flag.frustumCulled=false
     setWind(flag,0,0)
+    k.scenery?.(null)
   },Math.atan2(flagSquare[0][1]-flagSquare[1][1],flagSquare[0][0]-flagSquare[1][0]),'Administration_Flag')
 }
 

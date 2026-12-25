@@ -64,6 +64,7 @@ export function createPhone({state,box,apps,clear,chime,place,hand,extra}){
     button.classList.toggle('ringing',unread>0)
   }
   function home(){
+    if(state.specialRound)return dialog.close()
     current=null;device.dataset.app='home';tick()
     const greeting=moods.reduce((last,[h,label])=>state.hour>=h?label:last,'夜深了')
     const latest=box.rows.find(m=>!m.read)
@@ -85,6 +86,7 @@ export function createPhone({state,box,apps,clear,chime,place,hand,extra}){
     screen.firstChild.lastChild.scrollTop=0;tick()
   }
   function open(id,param){
+    if(state.specialRound&&id!=='medical')return
     const app=list().find(a=>a.id===id)
     show()
     if(!app)return home()
@@ -107,20 +109,28 @@ export function createPhone({state,box,apps,clear,chime,place,hand,extra}){
     if(opening){opening=false;state.hold=false}
     state.phoneOpen=false;current=null;hand?.stow()
   }
-  dialog.addEventListener('close',()=>{
+  function releasePhone(){
+    if(dialog.open||!state.phoneOpen||opening)return
     put()
     if(!document.querySelector('#overlay').open)state.paused=false
     clear();mountInvite();tick()
-  })
+  }
+  // The native close event runs later. A key pressed immediately after U
+  // must already go to the game, even if the next animation frame is slow.
+  function close(){
+    if(opening)return put()
+    if(dialog.open){dialog.close();releasePhone()}
+  }
+  dialog.addEventListener('close',releasePhone)
   dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close()})
   dialog.addEventListener('keydown',e=>{
     e.stopPropagation()
-    if(e.code==='KeyU'&&!(e.target instanceof HTMLInputElement)){e.preventDefault();dialog.close()}
+    if(e.code==='KeyU'&&!(e.target instanceof HTMLInputElement)){e.preventDefault();close()}
     else if(e.code==='Backspace'&&!(e.target instanceof HTMLInputElement))home()
   })
   function toggle(){
     if(opening)return put()
-    if(dialog.open)return dialog.close()
+    if(dialog.open)return close()
     show();home()
   }
   function banner(m,glyphOf){
@@ -136,5 +146,5 @@ export function createPhone({state,box,apps,clear,chime,place,hand,extra}){
     hideBanner=setTimeout(()=>{card.classList.add('gone');setTimeout(()=>card.remove(),320)},7000)
   }
   box.watch(tick);tick();button.prepend(icon(Smartphone));button.onclick=()=>{toggle();button.blur()}
-  return {open,toggle,banner,invite,tick,close:()=>{if(opening)put();else if(dialog.open)dialog.close()},get shown(){return dialog.open}}
+  return {open,toggle,banner,invite,tick,close,get shown(){return dialog.open}}
 }

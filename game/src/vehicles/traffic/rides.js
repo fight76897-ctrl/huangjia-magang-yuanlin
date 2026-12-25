@@ -350,6 +350,7 @@ export function parking(scene,root,world,studentVehicles=[]){
     if(world)setParkingContacts(null)
   }
   return {parked,fleet,shove,settle,get active(){return active},get tank(){return active===tank?tracked:null},change,repaint,restyle,animate,busy,nearest:contacts.nearest,save,dispose,drop,
+    get parkedTank(){return fleet.has(tank.id)?tracked:null},maskCars:visuals.mask,
     owns:id=>saved.has(id),handoffSide,
     fits:(x,z,yaw)=>contacts.freeAt(x,z,yaw,active??inventory.get('car')),
     // Older callers disperse after change. Atomic swaps already picked a clear spot.

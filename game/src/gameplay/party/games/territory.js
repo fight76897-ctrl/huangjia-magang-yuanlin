@@ -15,10 +15,11 @@ function indexAt(p){
 }
 const border=Array.from({length:N},(_,i)=>i).filter(i=>!col(i)||col(i)===W-1||!row(i)||row(i)===H-1)
 
-// Low nibble: permanent owner. High nibble: the vulnerable line crossing this tile.
-// Keeping both means a cut never erases the land underneath the line.
+// The host tracks all eight trails independently. The wire still uses a byte
+// per tile: land in the low nibble, a single trail or crossing marker above.
+const CROSS=9
 function board(actors){
-  const cells=new Uint8Array(N),base=new Uint8Array(N),area=new Uint16Array(actors.length+1)
+  const cells=new Uint8Array(N),trails=new Uint8Array(N),base=new Uint8Array(N),area=new Uint16Array(actors.length+1)
   const paths=actors.map(()=>[]),homes=[],paint=new Set(),pending=new Set()
   const before=new Uint8Array(N),after=new Uint8Array(N),queue=new Uint16Array(N)
   let revision=0,received=0,syncAt=0
@@ -35,8 +36,13 @@ function board(actors){
     homes.push(home);base[home]=owner
     for(let v=-2;v<=2;v++)for(let u=-2;u<=2;u++)change(cell(x+u,z+v),owner)
   }
+  function trail(i,mask){
+    trails[i]=mask
+    const mark=mask&(mask-1)?CROSS:32-Math.clz32(mask)
+    change(i,(cells[i]&15)|(mark<<4))
+  }
   function clearLine(k){
-    for(const i of paths[k])change(i,cells[i]&15)
+    for(const i of paths[k])trail(i,trails[i]&~(1<<k))
     paths[k].length=0
   }
   // Flood from the perimeter twice. Only pockets newly sealed by this path change hands.
@@ -44,7 +50,7 @@ function board(actors){
     let head=0,tail=0
     marked.fill(0)
     function visit(i){
-      if(marked[i]||(cells[i]&15)===owner||withLine&&cells[i]>>4===owner)return
+      if(marked[i]||(cells[i]&15)===owner||withLine&&(trails[i]&(1<<(owner-1))))return
       marked[i]=1;queue[tail++]=i
     }
     for(const i of border)visit(i)
@@ -59,25 +65,24 @@ function board(actors){
   function close(k){
     const owner=k+1,old=area[owner]
     exterior(owner,before,false);exterior(owner,after,true)
-    for(let i=0;i<N;i++)if(!base[i]&&(cells[i]>>4===owner||before[i]&&!after[i]))change(i,(cells[i]&240)|owner)
+    for(let i=0;i<N;i++)if(!base[i]&&((trails[i]&(1<<k))||before[i]&&!after[i]))change(i,(cells[i]&240)|owner)
     clearLine(k)
     return area[owner]-old
   }
-  function enter(k,i,cut){
-    const line=cells[i]>>4,owner=k+1
-    if(line&&line!==owner){clearLine(line-1);cut(line-1)}
-    if((cells[i]&15)===owner)return paths[k].length?close(k):0
-    if(line!==owner){paths[k].push(i);change(i,(cells[i]&15)|(owner<<4))}
+  function enter(k,i){
+    const bit=1<<k
+    if((cells[i]&15)===k+1)return paths[k].length?close(k):0
+    if(!(trails[i]&bit)){paths[k].push(i);trail(i,trails[i]|bit)}
     return 0
   }
   // Every crossed tile is visited, including on a diagonal or between remote snapshots.
-  function sweep(k,from,to,cut){
+  function sweep(k,from,to){
     let x=col(from),z=row(from),gain=0,ix=0,iz=0
     const dx=col(to)-x,dz=row(to)-z,nx=Math.abs(dx),nz=Math.abs(dz)
     while(ix<nx||iz<nz){
       if((2*ix+1)*nz<(2*iz+1)*nx){x+=Math.sign(dx);ix++}
       else{z+=Math.sign(dz);iz++}
-      gain+=enter(k,cell(x,z),cut)
+      gain+=enter(k,cell(x,z))
     }
     return gain
   }
@@ -121,6 +126,7 @@ function surface(S,map){
   const mark=new T.RingGeometry(.27,.52,4).rotateX(-Math.PI/2)
   const line=new T.InstancedMesh(mark,new T.MeshBasicMaterial({color:0xfffce6}),N)
   const dummy=new T.Object3D(),tint=new T.Color(),positions=Array.from({length:N},(_,i)=>location(i))
+  const crossing=new T.Color(0x372865),shared=new T.Color(0xffcb5d),plain=new T.Color(0xffffff)
   group.add(tile,line);line.count=0;line.frustumCulled=false;line.instanceMatrix.setUsage(T.DynamicDrawUsage)
   for(const [i,p] of positions.entries()){
     dummy.position.set(p.x,.045,p.z);dummy.rotation.y=-stadium.yaw;dummy.updateMatrix()
@@ -143,20 +149,24 @@ function surface(S,map){
       if(!map.paint.size)return
       for(const i of map.paint){
         const value=map.cells[i],owner=value&15,trace=value>>4
-        tint.copy(colors[trace||owner]).multiplyScalar(trace?.76:owner?1:((col(i)+row(i))%2?.92:1))
+        if(trace===CROSS)tint.copy(crossing)
+        else tint.copy(colors[trace||owner]).multiplyScalar(trace?.76:owner?1:((col(i)+row(i))%2?.92:1))
         tile.setColorAt(i,tint)
       }
       let count=0
       for(let i=0;i<N;i++)if(map.cells[i]>>4){
-        const p=positions[i];dummy.position.set(p.x,.075,p.z);dummy.updateMatrix();line.setMatrixAt(count++,dummy.matrix)
+        const p=positions[i],cross=map.cells[i]>>4===CROSS
+        dummy.rotation.y=-stadium.yaw+(cross?Math.PI/4:0)
+        dummy.position.set(p.x,.075,p.z);dummy.updateMatrix();line.setColorAt(count,cross?shared:plain);line.setMatrixAt(count++,dummy.matrix)
       }
+      if(count)line.instanceColor.needsUpdate=true
       line.count=count;line.instanceMatrix.needsUpdate=true;tile.instanceColor.needsUpdate=true;map.paint.clear()
     },
     dispose(){for(const mesh of [tile,line]){mesh.geometry.dispose();mesh.material.dispose();mesh.dispose()}}
   }
 }
 
-// Choose a rectangle with open turf, or intercept a nearby rival's unfinished edge.
+// Prefer open turf and large loops over chasing another player's line.
 function route(S,map,k,here){
   const x=col(here),z=row(here),own=k+1
   let best=-Infinity,plan
@@ -181,23 +191,19 @@ function route(S,map,k,here){
 
 export default {
   id:'territory',name:'画地为牢',ref:'原创 · 校园圈地',players:6,dash:'dodge',
-  brief:'跑出自己的颜色，绕一圈回来收地。踩断别人的虚线，守住自己的边界，90 秒后比面积。',
+  brief:'跑出自己的颜色，绕一圈回来收地。路线交叉也能接着画，90 秒后比面积。',
   buttons:{punch:'推开',jump:'跳'},
   create(S){
     const map=board(S.actors),view=surface(S,map),home=a=>location(map.homes[a.index])
     const spawn=a=>{const p=home(a);return {...p,y:0,yaw:yawOf(stadium.x-p.x,stadium.z-p.z)}}
     const ranking=()=>[...S.actors].sort((a,b)=>b.score-a.score||a.index-b.index)
     const updateScores=()=>{for(const a of S.actors)a.score=map.area[a.index+1]}
-    function reset(a){a.data.last=map.homes[a.index];a.data.plan=[];a.data.cool=S.time+.8}
+    function reset(a){a.data.last=map.homes[a.index];a.data.plan=[]}
     S.actors.forEach(reset);updateScores()
-    function cut(k,by){
-      const victim=S.actors[k]
-      reset(victim);S.respawn(victim,spawn(victim));S.emit({e:'cutLine',id:victim.id,by:by.id})
-    }
     const unpack=data=>{map.unpack(data);updateScores()}
     return {
       bounds:{x:stadium.x,z:stadium.z,halfX:X,halfZ:Z,yaw:stadium.yaw},camDist:13,pitch:.72,
-      rules:'离开自己的色块就会留下菱形虚线，回到自己的地盘即可占下围住的区域。\n踩断对方虚线，对方回起点。每人保留一个起点格。90 秒后占地最多的人胜。',
+      rules:'离开领地后沿途画线，回到自己的颜色就能占下围住的区域。\n路线交叉时双方都能接着画，金色方框标出交叉点。每人保留起点格。90 秒后占地最多的人胜。',
       spawn:(i,n,a)=>spawn(a),floor:()=>0,
       collide(a){
         const [u,v]=trackLocal(a.pos.x,a.pos.z)
@@ -208,15 +214,6 @@ export default {
         const d=a.data,k=a.index,here=indexAt(a.pos),line=map.paths[k]
         if(d.plan[0]===here)d.plan.shift()
         if(!d.plan.length)d.plan=line.length?[map.homes[k]]:route(S,map,k,here)
-        if(S.time>=d.cool&&line.length<12){
-          d.cool=S.time+.42
-          let near=S.actors.length<=4?7:4,intercept=-1
-          for(const [j,path] of map.paths.entries())if(j!==k)for(const i of path){
-            const distance=Math.abs(col(i)-col(here))+Math.abs(row(i)-row(here))
-            if(distance<near){near=distance;intercept=i}
-          }
-          if(intercept>=0&&intercept!==here&&intercept!==d.plan[0])d.plan.unshift(intercept)
-        }
         const p=location(d.plan[0]),dx=p.x-a.pos.x,dz=p.z-a.pos.z,len=Math.max(.2,Math.hypot(dx,dz))
         const intent={x:dx/len,z:dz/len}
         if(line.length>15&&len>5&&S.rng()<.04)intent.dash=yawOf(dx,dz)
@@ -226,7 +223,7 @@ export default {
         for(const a of S.actors){
           const d=a.data,i=indexAt(a.pos)
           if(i===d.last)continue
-          const gain=map.sweep(a.index,d.last,i,k=>cut(k,a))
+          const gain=map.sweep(a.index,d.last,i)
           d.last=i
           if(gain>=4)S.emit({e:'parcel',id:a.id,gain})
         }
@@ -240,10 +237,6 @@ export default {
       apply(ev,a){
         if(ev.e==='territoryFinal'&&!S.authority)unpack(ev.data)
         if(ev.e==='parcel'&&a.isSelf)S.shout(`占下 ${ev.gain} 格`,'','good')
-        if(ev.e==='cutLine'){
-          if(a.isSelf)S.shout('线路被截断','已返回起点','bad')
-          else if(ev.by===S.self.id)S.shout(`截断了 ${a.name} 的线路`,'','good')
-        }
       },
       pack:()=>map.pack(S.time),unpack,render:view.render,dispose:view.dispose,
       hud(){

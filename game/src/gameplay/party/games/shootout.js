@@ -3,38 +3,44 @@ import {routeBetween} from '../../../world/map/routes.js'
 import {ground} from '../../../world/map/layout.js'
 import {yawOf,flat} from '../stage.js'
 import {seeded} from '../arena.js'
-import {spawnPool,spawnPoint,moveOnCampus,trace,standings,sight,weapons,duration,respawnTime,protection} from './rifle-rules.js'
+import {spawnPool,spawnPoint,teamSpawn,moveOnCampus,trace,standings,sight,weapons,duration,respawnTime,protection} from './rifle-rules.js'
+import {campusMaps,shootingMap} from './campus-maps.js'
 import {shootoutView} from './shootout-view.js'
 
 const teamSize=mode=>['1v1','2v2','3v3','4v4'].includes(mode)?Number(mode[0]):0
 const up=a=>a.alive&&a.data.out<=0
 const colors=[0xf2762e,0x3f7fe0]
 export default {
-  id:'shootout',name:'射击大作战',ref:'景湖 · 第一人称积分赛',players:6,firstPerson:true,
-  brief:'从图书馆和凌云塔附近出发。自由移动，随机复活，三分钟比击倒数。',
-  buttons:{punch:'开火',jump:'跳',special:'换弹'},mouse:{punch:0},dash:false,
+  id:'shootout',name:'射击大作战',ref:'校园 · 第一人称积分赛',players:6,firstPerson:true,
+  brief:'两队从地图两侧出发，三分钟比击倒数。也可以选择个人混战。',
+  // The FPS view owns mouse chords. The court pad still handles touch and keys.
+  buttons:{punch:'开火',jump:'跳',special:'换弹'},mouse:{},dash:false,
   codes:{punch:['KeyJ'],special:['KeyR']},keyNames:{punch:'左键',special:'R'},
   keys:'WASD 移动 · 左键开火 · 右键瞄准 · 1 / 2 换枪 · R 换弹 · Shift 奔跑',
   touch:'摇杆移动 · 拖动瞄准 · 按住开火',
-  options:[{id:'mode',label:'模式',values:[['ffa','个人混战'],['1v1','1 对 1'],['2v2','2 对 2'],['3v3','3 对 3'],['4v4','4 对 4']]}],
+  options:[{id:'mode',label:'模式',values:[['3v3','3 对 3'],['4v4','4 对 4'],['2v2','2 对 2'],['1v1','1 对 1'],['ffa','个人混战']]},
+    {id:'map',label:'地图',values:campusMaps.slice(1).concat(campusMaps[0]).map(m=>[m.id,m.name])}],
+  venue:o=>shootingMap(o?.map).name,
   teamsFor:o=>teamSize(o?.mode)?2:0,
   create(S){
     const {self,actors,kit,state}=S,{world}=kit
-    const teams=teamSize(S.config.options?.mode)*2===actors.length,pool=spawnPool(world)
+    const options=S.config.options,teams=teamSize(options?.mode)*2===actors.length,map=shootingMap(options?.map)
+    const pool=spawnPool(world,options?.map)
     const rng=seeded(S.config.seed),starts=[]
+    const spawn=(a,others,previous)=>teams&&options?.map?teamSpawn(pool,map,a.data.team,others,rng,previous):spawnPoint(pool,others,rng,previous)
     let clock=duration,seq=0,next=0
     function reset(a){
-      Object.assign(a.data,{hp:100,ammo:weapons.map(w=>w.capacity),reload:0,cool:0,out:0,safe:protection,think:0,burst:0,pace:0,foe:null,path:null,routeAt:-1})
+      Object.assign(a.data,{hp:100,ammo:weapons.map(w=>w.capacity),reload:0,cool:0,out:0,safe:protection,think:0,burst:0,pace:0,foe:null,path:null,routeAt:-1,lift:0})
       a.down=a.stun=0;a.fixed=false;a.dash=null;a.aimUntil=-1
     }
     for(const a of actors){
       a.data.team=teams?a.team??a.index%2:a.index
       a.data.weapon=0;reset(a)
       if(teams)a.color=colors[a.data.team]
-      const pos=spawnPoint(pool,starts,rng)
-      starts.push({pos})
+      const pos=spawn(a,starts)
+      starts.push({pos,data:a.data})
     }
-    const view=shootoutView(S,choose)
+    const view=shootoutView(S,choose,fire)
     const enemy=(a,b)=>a.data.team!==b.data.team
     function choose(index){
       if(S.phase==='over'||!up(self)||self.data.weapon===index)return
@@ -57,12 +63,13 @@ export default {
     }
     function fire(){
       const d=self.data
-      if(S.phase!=='play'||!up(self)||S.now<next||d.reload>0||!d.ammo[d.weapon])return
+      if(state.paused||S.phase!=='play'||!up(self)||S.now<next||d.reload>0||!d.ammo[d.weapon])return
       next=S.now+weapons[d.weapon].delay
-      S.report({op:'fire',yaw:-state.yaw,pitch:kit.pitch()})
+      view.align()
+      S.report({op:'fire',yaw:self.yaw,pitch:kit.pitch()})
     }
     const G={
-      rules:'步枪连射，狙击枪单发。击倒得 1 分，3 秒后随机复活。复活保护持续 2 秒，开火后解除。\n'+(teams?'全队总击倒数高的一方赢。':'个人击倒数最高的玩家赢。'),
+      rules:map.name+' · 步枪连射，狙击枪单发。击倒得 1 分，3 秒后随机复活。复活保护持续 2 秒，开火后解除。\n'+(teams?'全队总击倒数高的一方赢。':'个人击倒数最高的玩家赢。'),
       floor:ground,aimBy:view.aimBy,camera:view.camera,
       spawn:i=>starts[i].pos,
       collide:(a,x,z)=>moveOnCampus(world,a.pos,x,z),friendly:()=>true,noPunch:()=>true,protected:a=>!up(a),
@@ -72,7 +79,8 @@ export default {
         a.move.setScalar(0);a.push.setScalar(0);a.speed=a.vy=0;a.down=Math.max(0,a.down-dt)
         return true
       },
-      input(a,intent){intent.face=-state.yaw;if(S.held('punch')&&!a.data.weapon)fire()},
+      input(a,intent){intent.face=-state.yaw},
+      local(){if((view.firing||S.held('punch'))&&!self.data.weapon)fire()},
       press(a,id){
         if(id==='punch'){fire();return true}
         if(id==='special'){if(S.phase==='play'&&up(a))S.report({op:'reload'});return true}
@@ -126,7 +134,7 @@ export default {
         for(const a of actors){
           const d=a.data
           if(d.out>0){
-            if((d.out-=dt)<=0)S.respawn(a,spawnPoint(pool,actors.filter(b=>b!==a&&up(b)),rng,a.pos))
+            if((d.out-=dt)<=0)S.respawn(a,spawn(a,actors.filter(b=>b!==a&&up(b)),a.pos))
             continue
           }
           d.cool=Math.max(0,d.cool-dt);d.safe=Math.max(0,d.safe-dt)
@@ -143,6 +151,7 @@ export default {
           a.data.hp=ev.hp
           if(!ev.hp){
             a.data.out=respawnTime;a.down=a.downTotal=1.25;a.fixed=true;a.dash=null
+            if(a.isSelf)view.release()
             S.feed(`${by.isSelf?'我':by.name} 击倒了 ${a.isSelf?'我':a.name}`)
           }
         }else if(ev.e==='switch'){
@@ -171,7 +180,7 @@ export default {
       hud(){
         const scores=[0,0]
         if(teams)for(const a of actors)scores[a.data.team]+=a.score
-        return {time:clock,info:teams?`橙 ${scores[0]} : ${scores[1]} 蓝 · 你在${self.data.team?'蓝':'橙'}队`:`个人赛 · 领先 ${Math.max(...actors.map(a=>a.score))} 次`,
+        return {time:clock,info:map.name+' · '+(teams?`橙 ${scores[0]} : ${scores[1]} 蓝 · 你在${self.data.team?'蓝':'橙'}队`:`个人赛 · 领先 ${Math.max(...actors.map(a=>a.score))} 次`),
           tag:a=>(teams?a.data.team?'蓝 ':'橙 ':'')+a.score+(up(a)?'':` · ${Math.ceil(a.data.out)}s`)}
       }
     }

@@ -1,8 +1,12 @@
 .rf-screen{position:absolute;inset:0;pointer-events:none}
-.rf-screen.scope:before{content:'';position:absolute;left:50%;top:50%;translate:-50% -50%;width:74vmin;aspect-ratio:1;border:4px solid #121b20;border-radius:50%;box-shadow:0 0 0 120vmax #071017e0}
+.rf-screen.scope:before{content:'';position:absolute;z-index:-1;left:50%;top:50%;translate:-50% -50%;width:74vmin;aspect-ratio:1;border:4px solid #121b20;border-radius:50%;box-shadow:0 0 0 120vmax #071017e0}
+#partyHud.pt-fps+#courtPad.party{z-index:10}
 .rf-tools{position:absolute;right:16px;top:68px;display:flex;flex-direction:column;gap:8px;pointer-events:auto}
 .rf-tools button{display:grid;place-items:center;width:42px;height:42px;color:white;border-radius:50%;border:1px solid #fff7;background:#0b2529e0}
 .rf-tools svg{width:20px;height:20px}
+.rf-tools button[aria-pressed=true]{color:#183330;background:#87ead4;border-color:#c9fff0}
+.rf-screen.scope .rf-cross:before{content:'';position:absolute;left:50%;top:50%;translate:-50% -50%;width:66vmin;height:66vmin;border-radius:50%;background:linear-gradient(#1a2224aa,#1a2224aa) center/100% 1px no-repeat,linear-gradient(#1a2224aa,#1a2224aa) center/1px 100% no-repeat;mask:radial-gradient(circle,transparent 18px,black 19px)}
+.rf-screen.scope .rf-cross:after{background:#72ffde;box-shadow:0 0 2px 1px #0a2925}
 .rf-screen.hurt{box-shadow:inset 0 0 48px #ff654fc9}
 .rf-cross{position:absolute;top:50%;left:50%;translate:-50% -50%;width:30px;height:30px}
 .rf-cross i,.rf-cross:after{position:absolute;display:block;left:14px;top:14px;width:2px;height:8px;background:#fff;box-shadow:0 0 2px 1px #16292a;transform-origin:1px 1px;transform:rotate(var(--angle,0deg)) translateY(5px)}
@@ -16,6 +20,16 @@
 #partyHud.pt-fps .pt-feed{top:26%;left:14px}
 #partyHud.pt-fps .pt-view{display:none}
 @media(min-height:511px){#partyHud.pt-fps .pt-card[data-show=intro]{bottom:max(23%,calc(max(22px,env(safe-area-inset-bottom)) + 148px))}}
-@media(max-width:900px){.rf-bar{bottom:auto;top:71px;min-width:220px;font-size:12px;padding:6px 10px;gap:9px}#partyHud.pt-fps .pt-roster{top:115px}#partyHud.pt-fps .pt-feed{top:34%}}
+@media(max-width:900px){.rf-bar{bottom:auto;top:calc(max(10px,env(safe-area-inset-top)) + 79px);min-width:220px;font-size:12px;padding:6px 10px;gap:9px}#partyHud.pt-fps .pt-roster{top:128px}#partyHud.pt-fps .pt-feed{top:34%}}
 @media(max-width:360px) and (min-height:501px){.rf-bar{left:calc(50% - 16px);min-width:0;gap:7px;padding-inline:8px}}
 @media(max-height:500px){.rf-bar{top:auto;bottom:10px;min-width:180px}#partyHud.pt-fps .pt-roster{top:6px}#partyHud.pt-fps .pt-feed{top:50%}}
+@media(max-width:700px){
+  #partyHud.pt-fps .pt-roster.expanded{max-width:calc(50% - 30px);top:calc(max(10px,env(safe-area-inset-top)) + 118px)}
+}
+@media(max-height:500px) and (max-width:700px){
+  #partyHud.pt-fps .pt-roster.expanded{top:calc(max(12px,env(safe-area-inset-top)) + 42px);max-width:135px}
+}
+/* Three action buttons occupy more space than the stick in landscape. */
+@media(max-height:500px) and (min-width:561px) and (max-width:900px){
+  .rf-bar{left:calc(50% - 48px);bottom:max(10px,env(safe-area-inset-bottom))}
+}

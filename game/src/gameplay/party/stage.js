@@ -636,12 +636,11 @@ export function createStage(kit,game,config,net,done){
   }
 
   function look(dt){
-    const spin=Number(turning.has('KeyE'))-Number(turning.has('KeyQ'))+edge
     if(game.firstPerson){
-      if(spin)state.yaw+=spin*dt*2.2
       G.camera(camera,dt)
       return
     }
+    const spin=Number(turning.has('KeyE'))-Number(turning.has('KeyQ'))+edge
     if(spin&&!blind&&S.phase!=='over')turn(spin*dt*2.2,0)
     let target=S.self
     if(!target.alive){
@@ -739,7 +738,14 @@ export function createStage(kit,game,config,net,done){
       if(d.a==='flag'){a.flag=d.v|0;return}
       if(d.a==='special'){
         if([d.x,d.y,d.z].every(Number.isFinite)&&(!game.firstPerson||flat(a.pos,d)<2.4&&Math.abs(d.y-a.pos.y)<1.5)){
-          if(game.firstPerson)moveAcross(a,d.x-a.pos.x,d.z-a.pos.z,0)
+          if(game.firstPerson){
+            moveAcross(a,d.x-a.pos.x,d.z-a.pos.z,0)
+            // A jump can put the firing eye above cover between position packets.
+            if(d.v?.op==='fire'){
+              const base=G.floor(a.pos.x,a.pos.z,a.pos.y,a)
+              if(base!=null)a.pos.y=clamp(d.y,base,base+JUMP*JUMP/(2*GRAVITY))
+            }
+          }
           else a.pos.set(d.x,d.y,d.z)
           if(Number.isFinite(d.yaw))a.yaw=d.yaw
         }
@@ -835,6 +841,11 @@ export function createStage(kit,game,config,net,done){
     }else if(S.phase==='play')S.time+=dt
     if(hinting&&(S.phase==='over'||S.time>7)){hinting=false;pad.hint('')}
 
+    // Apply keyboard turns before movement, firing and the replicated pose.
+    if(game.firstPerson&&S.phase!=='over'&&!G.protected?.(S.self)){
+      state.yaw+=(Number(turning.has('KeyE'))-Number(turning.has('KeyQ')))*dt*2.2
+      S.self.yaw=-state.yaw
+    }
     for(const a of S.actors){
       a.fromX=a.pos.x;a.fromZ=a.pos.z
       if(a.invuln>0)a.invuln-=dt

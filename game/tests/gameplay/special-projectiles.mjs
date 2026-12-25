@@ -19,8 +19,13 @@ const [{output}]=await build({configFile:false,publicDir:false,cacheDir:dir+'/vi
     window.modules={T,kit,wet,waterLevel,hong,treeParts,demolition,rounds,mountArsenal,projectiles}
   `:null,
   transform(code,id){
-    if(id.endsWith('/demolition/session.js'))return code.replace('stage:{map,effects,tank',`stage:{map,effects,tank,flight,ray,trace,detonate,stop,
-      point(x,y,z){yaw=Math.atan2(x-pos.x,pos.z-z);elevation=Math.atan2(y-pos.y-1.62,Math.hypot(x-pos.x,z-pos.z));aim()},
+    if(id.endsWith('/demolition/session.js'))return code.replace('stage:{map,effects,tank',`stage:{map,effects,tank,flight,ray,trace,detonate,stop,execute,
+      point(x,y,z){
+        for(let i=0;i<5;i++){
+          const eye=i?ray.origin:pos
+          yaw=Math.atan2(x-eye.x,eye.z-z);elevation=Math.atan2(y-eye.y-(i?0:1.62),Math.hypot(x-eye.x,z-eye.z));aim()
+        }
+      },
       get reload(){return reload}`)
   }
 }],build:{write:false,outDir:dir,emptyOutDir:false,lib:{entry,formats:['es'],fileName:'projectiles-probe'}}})
@@ -73,7 +78,7 @@ function setup(small){
   let t=0
   const run=(frames,dt=1/60)=>{for(let i=0;i<frames;i++)session.update(t+=dt,dt)}
   const active=()=>s.flight.shots.filter(q=>q.body.visible)
-  const reset=()=>{document.querySelector('#demolitionHud nav button').click();s.point(0,5,-42);run(1)}
+  const reset=()=>{document.querySelector('#demolitionHud nav button').click();s.execute('THUGSTOOLS');s.point(0,5,-42);run(1)}
   const render=()=>{
     renderer.render(scene,camera)
     const c=document.createElement('canvas');c.width=canvas.width;c.height=canvas.height
@@ -84,7 +89,7 @@ function setup(small){
     for(const p of pixels)if(Math.abs((p&255)-rgb[0])+Math.abs((p>>8&255)-rgb[1])+Math.abs((p>>16&255)-rgb[2])<8)count++
     return {colors:new Set(pixels).size,count,kind:body.geometry.type,z:body.position.z}
   }
-  window.test={s,session,log,actors,tree,neighbor,run,active,reset,render,scene,hero,farReads:()=>farReads}
+  window.test={s,session,log,actors,tree,neighbor,run,active,reset,render,scene,hero,camera,state,farReads:()=>farReads}
   s.point(0,5,-42);run(1,.2)
   check(log.last[0]===.2&&log.last[1]===.08,'NPC clock or frame clamp')
 }
@@ -155,8 +160,8 @@ function lifecycle(){
   const key=(code,type='keydown')=>window.dispatchEvent(new KeyboardEvent(type,{code}))
   const tap=code=>{key(code);key(code,'keyup')}
   const baseline=log.alarm.length
-  tap('Digit5');key('KeyX');run(12);tap('Digit2');run(5);key('KeyX','keyup');run(1)
-  tap('Digit5');key('Space');run(12);window.dispatchEvent(new Event('blur'));run(2)
+  tap('Digit4');key('KeyX');run(12);tap('Digit1');run(5);key('KeyX','keyup');run(1)
+  tap('Digit4');key('Space');run(12);window.dispatchEvent(new Event('blur'));run(2)
   check(log.alarm.length===baseline,'switch or window blur fired a charged pulse')
   const button=document.querySelector('.cp-actions button.main'),canvas=document.querySelector('#scene')
   const pointer=(el,type,x=200)=>el.dispatchEvent(new PointerEvent(type,{pointerType:'touch',pointerId:10,clientX:x,clientY:300}))
@@ -166,14 +171,14 @@ function lifecycle(){
   s.point(0,5,-42)
   tap('Space');run(1)
   check(active().length===1&&active()[0].power===1,'quick pulse')
-  reset();tap('Digit3');key('KeyX');run(66);key('KeyX','keyup')
+  reset();tap('Digit2');key('KeyX');run(66);key('KeyX','keyup')
   check(log.alarm.length===baseline+4&&map.damage.get(9100)?.hits===2&&active().length===1,'held rapid fire cadence')
   const b=map.damage.get(9100),caption=()=>document.querySelector('.dm-charge span').textContent
   check(caption()===`结构受损 ${Math.round(200/b.limit)}%`,'damage message denominator')
   for(let i=0;i<60&&active().length;i++)run(1)
   check(b.hits===3&&caption()===`结构受损 ${Math.round(300/b.limit)}%`,'last hit message')
   run(121);check(caption()===`受损 ${Math.round(300/b.limit)}%`,'sight denominator')
-  reset();s.point(tree[0],2,tree[1]);tap('Digit3');tap('Space');run(22)
+  reset();s.point(tree[0],2,tree[1]);tap('Digit2');tap('Space');run(22)
   check(map.timber.has(tree)&&map.timber.has(neighbor)&&log.sounds.at(-1)[0]==='wood','tree or nearby wood feedback')
   const beforeWater=log.impact.length
   s.detonate({end:new T.Vector3(70,modules.waterLevel,-460),line:new T.Vector3(0,-1,0),land:true,power:2})
@@ -231,22 +236,31 @@ try{
     try{
       await page.goto('https://projectiles.test/')
       await page.addStyleTag({content:output.filter(f=>f.fileName.endsWith('.css')).map(f=>f.source).join('\n')})
-      await page.evaluate(setup,mobile);await selected(0)
+      await page.evaluate(setup,mobile);await selected(2)
+      assert.equal(await page.locator('.dm-arsenal button:visible:disabled').count(),4)
+      await page.keyboard.press('1');await selected(2)
+      await click('#demolitionHud [aria-label="神秘代码"]')
+      await page.fill('#dm-console input','thugstools');await click('#dm-console form button')
+      await page.waitForSelector('#courtPad:visible')
       const result={label,viewport,flight:await page.evaluate(flightChecks),weapons:[],errors}
       await page.evaluate(()=>{
         const panel=document.querySelector('#demolitionHud')
         for(const detail of [-1,6,'2',null,1.5])panel.dispatchEvent(new CustomEvent('dm-select',{detail}))
         check(new Set(test.s.rounds.map(w=>w.color)).size===6,'projectile colors')
       })
-      await selected(0)
-      for(let i=1;i<=6;i++){
+      await selected(2)
+      for(let i=1;i<=5;i++){
         if(mobile)await click(swap);else await page.keyboard.press('r')
-        await selected(i%6)
+        await selected((i+1)%5+1)
       }
       for(let i=0;i<6;i++){
         await page.evaluate(()=>test.reset())
-        if(mobile)await click(`.dm-arsenal button:nth-child(${i+1})`)
-        else await page.keyboard.press(`Digit${i+1}`)
+        if(!i){
+          await page.evaluate(()=>test.s.execute('PANZER'))
+          await page.keyboard.press('r');await page.keyboard.press('Digit3')
+          assert.equal(await page.locator('.dm-arsenal button:visible').count(),1)
+        }else if(mobile)await click(`.dm-arsenal button:nth-child(${i+1})`)
+        else await page.keyboard.press(`Digit${i}`)
         await selected(i)
         if(i===4){
           if(mobile)await page.dispatchEvent(fire,'pointerdown',{pointerType:'touch',pointerId:3})
@@ -282,13 +296,42 @@ try{
         result.weapons.push({name:names[i],frame,observed})
       }
       assert.equal(new Set(result.weapons.map(w=>w.frame.kind)).size,6)
-      await page.evaluate(()=>test.reset())
       const x=viewport.width/2,y=viewport.height*.43
+      if(!mobile)await page.mouse.move(x,y)
+      await page.evaluate(()=>{
+        test.reset();const {s}=test
+        const target=s.trace(s.ray,true)
+        check(target.id===9100,'fixture missed front wall')
+        window.centerHit=target.point.clone()
+      })
       if(mobile)await page.touchscreen.tap(x,y);else await page.mouse.click(x,y)
       await page.evaluate(()=>{
-        test.run(1);check(test.active().length===1,'scene tap failed');test.run(60)
-        check(test.s.map.damage.get(9100)?.hits===1,'scene tap missed visible wall')
+        const {s,camera}=test
+        test.run(1);check(test.active().length===1,'scene tap failed')
+        const expected=centerHit.clone().project(camera)
+        check(Math.hypot(expected.x,expected.y)<1e-5,'click moved the crosshair '+expected.toArray())
+        const rest=camera.rotation.x
+        test.run(2);check(camera.rotation.x>rest+.004,'missing recoil')
+        test.run(14);check(Math.abs(camera.rotation.x-rest)<.0001,'recoil did not settle')
+        test.run(14);check(test.scene.getObjectByName('Blast front').count>0,'missing blast front')
+        check(!document.querySelector('.dm-hit').hidden,'missing feedback on impact')
+        test.run(30)
+        check(s.map.damage.get(9100)?.hits===1,'scene tap missed visible wall '+JSON.stringify([...s.map.damage.keys()]))
+        check(centerHit.distanceTo(new modules.T.Vector3().fromArray(test.log.impact.at(-1)[0]))<.01,'shot missed center')
       })
+      if(!mobile){
+        await page.mouse.move(x+32,y-16,{steps:4})
+        await page.evaluate(()=>{
+          const {run,s,camera,state,hero}=test;run(1)
+          check(state.yaw>0&&s.ray.direction.y>.09,'right/up mouse direction '+s.ray.direction.toArray())
+          check(Math.abs(state.yaw+hero.root.rotation.y)<1e-6,'actor yaw drift')
+          check(camera.getWorldDirection(new modules.T.Vector3()).angleTo(s.ray.direction)<1e-6,'camera differed from aim')
+          const rect=document.querySelector('.dm-sight').getBoundingClientRect()
+          check(Math.abs(rect.left+rect.width/2-innerWidth/2)<.01&&Math.abs(rect.top+rect.height/2-innerHeight/2)<.01,'reticle moved')
+          document.exitPointerLock?.()
+        })
+        await page.waitForFunction(()=>!document.pointerLockElement)
+      }
       result.lifecycle=await page.evaluate(lifecycle)
       assert.deepEqual(errors,[]);report.push(result);console.log(label,'PASS',result.flight,result.lifecycle)
     }catch(e){await page.screenshot({path:`${dir}/${label}-failed.png`});throw e}

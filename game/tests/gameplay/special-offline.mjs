@@ -10,6 +10,8 @@ const hash=()=>createHash('sha256').update(readFileSync(html)).digest('hex')
 const sha256=hash(),out=`local/test-output/special-offline/${sha256.slice(0,12)}`
 // Only the archived three-weapon release may omit the selection bar.
 const legacy=sha256==='c3dbd933326e8a12b9de8b5bf176b455f4e004c40eb1647cd1d5c8cfffe26b1f'
+const mounted=legacy||sha256==='47ebe808b9820508db4be8513a02efa254fa06b36685bb8c58159fbffd72f5fd'
+const initial=mounted?0:2
 const code='un'+'a'.repeat(6)+'xie',weapons=['坦克炮','火箭弹','速射炮','弹跳球炮','脉冲炮','分裂弹'].slice(0,legacy?3:6)
 const saves={
   'smu:commerce:v1':JSON.stringify({bank:1867,cash:263,card:70,bag:{water:1},carts:{},history:[]}),
@@ -129,7 +131,29 @@ async function play(browser,row){
     assert.equal(await page.locator('#demolitionHud').count(),0)
     if(first)await screenshot('warning')
   }
-  const fire='.cp-actions button[aria-label="开炮"]',swap='.cp-actions button[aria-label="切换"]'
+  const fire='.cp-actions button.main',swap='.cp-actions button[aria-label="切换"]'
+  const command=async value=>{
+    if(mobile)await press('#demolitionHud [aria-label="神秘代码"]')
+    else await page.keyboard.press('Enter')
+    await page.waitForSelector('#dm-console[open]')
+    if(mobile)await press(`#dm-console button[data-code="${value}"]`)
+    else await page.fill('#dm-console input',' '+value.toLowerCase()+' ')
+    if(mobile)await press('#dm-console form button');else await page.keyboard.press('Enter')
+    await page.waitForSelector('#courtPad:visible');await tick()
+  }
+  async function study(){
+    if(mobile)await press('#demolitionHud [aria-label="医学题库"]');else await page.keyboard.press('u')
+    await page.waitForSelector('#handset[open] #pm-start')
+    assert.equal(await page.isVisible('#courtPad'),false)
+    await press('#handset [data-course="histology"]');await press('#pm-start')
+    await press('#handset .pm-answer');await page.waitForSelector('#pm-feedback:not([hidden])')
+    assert.match(await page.innerText('#pm-feedback'),/原创练习/)
+    await screenshot('phone');await press('#pm-close');await tick()
+    await page.waitForSelector('#courtPad:visible')
+    assert.equal(await page.getAttribute('#demolitionHud','data-mode'),'foot')
+    assert.equal(await page.evaluate(()=>specialQA.shots.length),0)
+    await checkSaves('study')
+  }
   const hold=async()=>mobile?touch('touchStart',await center(fire)):page.keyboard.down('x')
   const release=()=>mobile?touch('touchEnd'):page.keyboard.up('x')
   async function selected(i){
@@ -142,8 +166,13 @@ async function play(browser,row){
   async function arsenal(){
     const bar=page.locator('.dm-arsenal button')
     assert.equal(await bar.count(),legacy?0:6)
-    await selected(0)
+    await selected(initial)
     if(legacy)return
+    if(!mounted){
+      assert.equal(await page.locator('.dm-arsenal button:visible:disabled').count(),4)
+      await study();await command('THUGSTOOLS')
+      assert.equal(await page.locator('.dm-arsenal button:visible:enabled').count(),5)
+    }
     row.controls=await page.evaluate(()=>{
       const controls=document.querySelectorAll('#demolitionHud header,#demolitionHud nav button,.dm-arsenal button,.dm-charge,.cp-stick,.cp-actions button')
       return [...controls].filter(el=>el.checkVisibility()&&el.offsetWidth).map(el=>{
@@ -159,6 +188,10 @@ async function play(browser,row){
     }
     const order=[1,2,3,4,5,0]
     for(const i of order){
+      if(!mounted&&!i){
+        await command('PANZER');assert.equal(await page.locator('.dm-arsenal button:visible').count(),1)
+        assert.equal(await page.isVisible(swap),false)
+      }
       const button=bar.nth(i)
       assert.equal(await button.getAttribute('aria-label'),weapons[i])
       if(mobile)await button.tap();else await button.click()
@@ -170,7 +203,12 @@ async function play(browser,row){
     assert.equal(await page.evaluate(()=>specialQA.shots.length),0)
   }
   async function select(i){
-    if(mobile)await press(swap);else await page.keyboard.press(`Digit${i+1}`)
+    if(!mounted&&i===0){await command('PANZER');return selected(0)}
+    if(!mounted&&await page.getAttribute('#demolitionHud','data-mode')==='tank'){
+      if(mobile)await press('#demolitionHud [aria-label="返回步行"]');else await page.keyboard.press('f')
+      await tick()
+    }
+    if(mobile)await press(swap);else await page.keyboard.press(`Digit${mounted?i+1:i}`)
     await selected(i)
   }
   async function single(i){
@@ -202,14 +240,14 @@ async function play(browser,row){
     await warning(true);await press('#cancelDemolition');await page.waitForSelector('#overlay',{state:'hidden'})
     assert.equal(await page.locator('#demolitionHud,#courtPad.demolition').count(),0);await checkSaves('cancel')
     await warning(false);await press('#startDemolition');await page.waitForSelector('#demolitionHud');await tick()
-    assert.equal(await page.innerText('.dm-charge b'),weapons[0]);assert.equal(await page.isVisible('.cp-stick'),mobile)
+    assert.equal(await page.innerText('.dm-charge b'),weapons[initial]);assert.equal(await page.isVisible('.cp-stick'),mobile)
     const score=()=>page.innerText('#demolitionHud output')
     row.start={camera:await camera(),score:await score()};assert(row.start.camera)
     await scene('start');await arsenal()
     // Tilt down onto open ground. No named wall, building or particular amount of damage is required.
     const x=viewport.width/2,y=viewport.height*.36
     if(mobile){await touch('touchStart',{x,y});await touch('touchMove',{x,y:y+110});await touch('touchEnd')}
-    else{await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x,y+110,{steps:4});await page.mouse.up()}
+    else{await page.mouse.move(x,y);if(mounted)await page.mouse.down();await page.mouse.move(x,y+110,{steps:4});if(mounted)await page.mouse.up()}
     await tick();row.idle=await measure(page)
     await single(0);await select(1);await single(1);await select(2)
     await hold()
@@ -233,13 +271,20 @@ async function play(browser,row){
     row.shots=await page.evaluate(()=>specialQA.shots)
     assert.deepEqual([...new Set(row.shots.map(s=>s.weapon))],weapons)
     await select(0);await select(1)
+    if(!mounted){
+      await command('LEAVEMEALONE');assert.equal(await page.innerText('#demolitionHud header small'),'模拟中')
+      await command('BIGBANG');assert.match(await page.innerText('.dm-charge span'),/引爆 \d+ 辆汽车/)
+      await scene('cars');await checkSaves('cars')
+      await command('JUMPJET');assert.equal(await page.getAttribute('#demolitionHud','data-mode'),'jet')
+      await scene('jet');await checkSaves('jet')
+    }
     await press('#demolitionHud [aria-label="重新开始"]');await tick()
     row.reset={camera:await camera(),score:await score(),weapon:await page.innerText('.dm-charge b')}
     assert(distance(row.start.camera,row.reset.camera)<.1,'reset did not return to the original view')
-    assert.equal(row.reset.score,row.start.score);assert.equal(row.reset.weapon,weapons[0])
+    assert.equal(row.reset.score,row.start.score);assert.equal(row.reset.weapon,weapons[initial])
     assert.equal(await page.innerText('#demolitionHud header small'),'模拟中')
     assert.equal(await page.locator('.dm-charge progress').evaluate(p=>p.position),1)
-    await selected(0);await scene('reset');await checkSaves('reset')
+    await selected(initial);await scene('reset');await checkSaves('reset')
     await press('#demolitionHud [aria-label="退出特殊模式"]');await page.waitForSelector('#demolitionHud',{state:'detached'})
     await page.waitForSelector('#pause');await tick()
     assert.equal(await page.locator('#courtPad,body.playing,#overlay[open]').count(),0)

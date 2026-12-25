@@ -1,5 +1,7 @@
 # 醫學題庫
 
+按 `U` 打開手機的「医学题库」，可選單科、混合或錯題練習。手機沿用日記的原有題目與記錄，另載入 44 道附教材出處的原創練習，包括組織學與胚胎學。手機練習不授予解剖隨堂考的回憶物件。
+
 從 `J` 打開「校园日记」再選「医学题库」。觸控裝置從快捷選單進日記。秋實堂四棟二樓局解實驗室的畢老師會先開啟原版解剖隨堂考，按「回题库」可切換練習。取得粉筆回憶後再找畢老師會直接進題庫。日記題庫底部保留「解剖随堂考 · 6 题」及「找毕老师」。
 
 年級列和科目列顯示已掌握題數與總題數。可以選單科、混合或錯題重練，每輪 6、12、24 題，預設 6 題。題量不足時顯示實際數量。答題後可展開來源，沒有解析時顯示「原文未附解析」。原版 30 題保留五科原順序，沒有年級證據的題只屬原版及全部年級。相同題目有多個已核實年級時，各年級共用一份進度。
@@ -8,6 +10,7 @@
 
 | 位置 | 責任 |
 | --- | --- |
+| [手機題庫](../../src/presentation/phone/medical-app.js) 和 [補充練習](../../src/gameplay/study/phone-questions.js) | 手機練習、錯題重做和各題知識來源。補充練習與公眾號原題分開保存 |
 | [medical-cards.js](../../src/gameplay/study/medical-cards.js) | 原版題文、固定 ID、原順序、增量載入、`medicalNotebook` 和舊版 `practiceSet` 介面 |
 | [medical-bank.js](../../src/gameplay/study/medical-bank.js) | 舊索引映射、進度、抽題、選項次序、判分、查看成績 |
 | [medical-practice.js](../../src/gameplay/study/medical-practice.js) 和 [樣式](../../src/gameplay/study/medical-cards.css) | 篩選、隨堂考、練習、來源和返回路徑。模組透過 Vite 一併載入 CSS |

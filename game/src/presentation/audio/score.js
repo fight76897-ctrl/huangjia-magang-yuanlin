@@ -7,6 +7,7 @@ const practice=new Set(['gym','exercise','basket','cup','badminton'])
 export function trackFor(state,panel,phase){
   const {activity,inside,hour}=state
   if(panel==='piano'||panel==='rhythm'||rhythm.has(activity)&&phase!=='ready'&&phase!=='done')return null
+  if(state.specialRound)return 3
   if(panel==='album'||panel==='dinnerAlbum')return 4
   if(panel==='dinner')return 1
   if(panel==='invitation'||activity?.startsWith('club')||practice.has(activity)||rhythm.has(activity))return 3
@@ -75,25 +76,28 @@ export function score(ctx,buses,load=readAudio){
       if(!effects.has(id))effects.set(id,decode(clip.file))
       const buffer=await effects.get(id)
       if(disposed||token!==generation||document.hidden||edit?.signal?.aborted)return
-      const source=ctx.createBufferSource(),chairs=!edit&&(id==='chairs'||id==='six')
+      const source=ctx.createBufferSource(),lower=edit?!!edit.duck:id==='chairs'||id==='six'
       source.buffer=buffer
       const gain=edit?ctx.createGain():null,stop=()=>source.stop()
+      const pan=edit?.pan&&ctx.createStereoPanner?ctx.createStereoPanner():null
       source.onended=()=>{
         edit?.signal?.removeEventListener('abort',stop)
-        voices.delete(source);source.disconnect();gain?.disconnect()
-        if(chairs&&!disposed)duck(-1)
+        voices.delete(source);source.disconnect();gain?.disconnect();pan?.disconnect()
+        if(lower&&!disposed)duck(-1)
       }
       if(edit){
-        const {offset=0,length=buffer.duration,rate=1,volume=1,signal}=edit
-        const duration=Math.min(buffer.duration-offset,length),now=ctx.currentTime,end=now+duration/rate
+        const {offset=0,length=buffer.duration,rate=1,volume=1,signal,delay=0}=edit
+        const duration=Math.min(buffer.duration-offset,length),now=ctx.currentTime+delay,end=now+duration/rate
         if(duration<=0)return
-        source.playbackRate.value=rate;source.connect(gain);gain.connect(buses.effects)
+        source.playbackRate.value=rate;source.connect(gain)
+        if(pan){pan.pan.value=edit.pan;gain.connect(pan);pan.connect(buses.effects)}
+        else gain.connect(buses.effects)
         gain.gain.setValueAtTime(volume,now);gain.gain.setValueAtTime(volume,end-Math.min(.055,(end-now)/3))
         gain.gain.linearRampToValueAtTime(0,end)
         signal?.addEventListener('abort',stop,{once:true})
         source.start(now,offset,duration)
       }else{source.connect(buses.effects);source.start()}
-      voices.add(source);if(chairs)duck(1)
+      voices.add(source);if(lower)duck(1)
     }catch{effects.delete(id)}
   }
   function silence(){

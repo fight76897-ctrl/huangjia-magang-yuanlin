@@ -144,7 +144,7 @@ export function garden(k){
   }
   const onPaving=groundMesh(k)
   buildParking(k);gateParking(k)
-  buildYiyuanWall(k,yiCourt)
+  k.building?.('garden:yiyuan');buildYiyuanWall(k,yiCourt);k.building?.(null)
   const pavedBank=buildBanks(k)
   axisGardens(k,beds)
   deyueBanks(k)
@@ -180,13 +180,16 @@ export function garden(k){
     trunk(...point,h*.046,h*.046,h*.58)
   }
   function border(x,z,len,wide){
+    const prop=k.scenery?.('bed')
     const w=wide?len:2,d=wide?2:len
     box(0xb4afa2,x,.24,z,w,.5,d);box(0xe4d6bc,x,.51,z,w+.17,.13,d+.17)
     wall(x,z,w,d,.78)
     for(let i=0;i<len*2.7;i++){
       const a=rand()*len-len/2,px=x+(wide?a:rand()-.5),pz=z+(wide?rand()-.5:a)
       shrub(k,beds,px,.79,pz,true,true)
+      beds.at(-1).prop=prop
     }
+    k.scenery?.(null)
   }
   const flag=paint(160,600,(c,w,h)=>{
     c.fillStyle='#b42026';c.fillRect(0,0,w,h);c.strokeStyle='#ffc969';c.lineWidth=5;c.strokeRect(8,8,w-16,h-16)
@@ -195,6 +198,7 @@ export function garden(k){
   })
   const banner=new T.MeshLambertMaterial({map:flag,side:T.DoubleSide})
   function lamp(x,z,festive){
+    k.scenery?.('lamp')
     k.register?.('lamp',x,z,.36,.36)
     cyl(0x304441,x,2.44,z,.07,5);cyl(0x29403d,x,.4,z,.16,.86)
     cyl(0xe8af5c,x,4.9,z,.13,.13);orb(0xfff4ca,x,5.23,z,.31,.34,.31)
@@ -204,6 +208,7 @@ export function garden(k){
       for(const h of [2.08,4.49])box(0x3b392b,x-.41*s,h,z,1.05,.043,.043)
       k.mesh(new T.PlaneGeometry(.69,2.36),banner,x-.42*s,3.28,z)
     }
+    k.scenery?.(null)
   }
   for(const s of [-1,1]){
     const x=gateway.x+28*s

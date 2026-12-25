@@ -56,11 +56,11 @@ export function fleetContacts(world){
       if(bucket)for(const v of bucket)fn(v)
     }
   }
-  function intersect(cap,ignore){
+  function intersect(cap,ignore,hidden){
     const {start:a,end:b}=cap
     let best=null
     nearby((a.x+b.x)/2,(a.z+b.z)/2,3+cap.radius+Math.max(Math.abs(a.x-b.x),Math.abs(a.z-b.z))*.5,v=>{
-      if(v===ignore)return
+      if(v===ignore||hidden?.has(v.id))return
       const hit=contact(v,cap)
       if(hit&&(!best||hit.depth>best.depth))best=hit
     })
@@ -91,7 +91,10 @@ export function fleetContacts(world){
   owners.get(world)?.()
   const staticHit=world?.capsuleIntersect
   function combined(cap){
-    const a=staticHit.call(world,cap),b=intersect(cap)
+    // A temporary world may filter damaged faces and parked vehicles. Keep
+    // its receiver when calling the octree, leaving the original world intact.
+    const scope=this??world
+    const a=staticHit.call(scope,cap),b=intersect(cap,null,scope.hiddenVehicles)
     return b&&(!a||b.depth>a.depth)?b:a
   }
   function dispose(){

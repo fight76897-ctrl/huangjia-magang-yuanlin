@@ -26,6 +26,7 @@ export function buildExercise(k){
     for(let i=-2;i<=2;i++)for(let j=-1;j<=1;j++){
       k.box((i+j)%2?0x426d68:0x487671,i*.52,-.005,j*.7,.511,.01,.69,null,false)
     }
+    k.scenery?.('bar')
     for(const s of [-1,1]){
       const post=s*halfWidth
       k.cyl(green,post,1.2,0,.064,2.4)
@@ -44,6 +45,7 @@ export function buildExercise(k){
     k.wall(0,0,2*halfWidth,.04,.04,height-.02)
     k.box(green,halfWidth,1.48,-.084,.42,.165,.042)
     k.sign(label,halfWidth,1.48,-.107,.4,.145,Math.PI,true)
+    k.scenery?.(null)
   },stadium.yaw-Math.PI/2,'Athletics_Exercise',ground(x,z))
   return {x,z,label}
 }
