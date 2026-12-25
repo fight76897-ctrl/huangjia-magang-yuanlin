@@ -310,7 +310,7 @@ export function demolition({state,hero,camera,scene,world,finish,sound,bystander
     effects.impact(p,{wood,road:s.land&&s.id==null,water,power:s.power,id:s.id})
     if(prop)effects.lower(s.id,Math.max(0,p.y-ground(p.x,p.z)-.16))
     sound?.(water?'water':wood?'wood':'impact',s.power,p)
-    if(!water)bystanders?.impact(p,s.power)
+    if(!water)bystanders?.impact(p,s.power,map.collision)
     if(b)note(b.hits>=b.limit?'结构倒塌':`结构受损 ${percent(b)}%`)
     else if(prop)note(s.id.startsWith('car:')?'车辆损毁':'物件破碎')
     else if(wood)note('树木倒下')
@@ -411,13 +411,15 @@ export function demolition({state,hero,camera,scene,world,finish,sound,bystander
     }
     pending=false;energy=0
     bystanders?.update(t,dt);view();effects.update(dt,camera)
-    if(!jet.active&&time>=alertAt){
-      const chase=pursuit.update(t,dt,{pos,yaw,hull,mode:vehicle==='tank'?'car':'walk',hour:state.hour},Math.min(3,1+Math.floor(damage/8)))
+    if(time>=alertAt){
+      const chase=pursuit.update(t,dt,{pos,yaw,hull,mode:vehicle==='tank'?'car':'walk',hour:state.hour,
+        flightPosition:state.flightPosition},Math.min(3,1+Math.floor(damage/8)))
       if(chase.caught)stop('已被保安拦下')
     }
   }
   function dispose(){
     if(disposed)return
+    alertAt=Infinity;damage=0
     disposed=true;look.dispose();events.abort();pad.dispose();panel.remove();pursuit.reset();bystanders?.dispose()
     if(suspended){phone?.close();state.paused=false}
     delete state.specialRound;delete state.brokenFixtures;delete state.flightPosition

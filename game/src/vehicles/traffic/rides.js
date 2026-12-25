@@ -29,7 +29,7 @@
 //    types are parcel, pickup, bin and hydrant. Road and bay paint is passable.
 import * as T from 'three'
 import {Capsule} from 'three/addons/math/Capsule.js'
-import {lanes,segmentDistance,gateway,ground,screenWall,onLakeSteps,entrance,walkable,canStep} from '../../world/map/layout.js'
+import {lanes,segmentDistance,gateway,ground,screenWall,onLakeSteps,entrance,walkable,canStep,contains,plaza} from '../../world/map/layout.js'
 import {lotCars,setParkingContacts} from '../../world/roads/north-parking.js'
 import {fleetContacts} from '../../physics/collision/fleet-contacts.js'
 import {bodies} from '../../physics/collision/vehicle-hull.js'
@@ -58,6 +58,7 @@ export function surfaceAt({inside,boat,deck,pos:{x,z}},sites){
   for(const {a,b,r,kind} of cells.get(cell(Math.floor(x/20),Math.floor(z/20)))||[]){
     if(segmentDistance(x,z,a,b)<=r)return kind
   }
+  if(contains(plaza,x,z))return 'stone'
   if(paving.some(([a,b,w,d])=>Math.abs(x-a)<w/2&&Math.abs(z-b)<d/2)||sites.some(s=>Math.hypot(x-s.x,z-s.z)<7))return 'stone'
   return 'grass'
 }

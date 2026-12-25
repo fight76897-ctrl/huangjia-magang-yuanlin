@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {Group,Ray,Scene,Vector3} from 'three'
 import {Capsule} from 'three/addons/math/Capsule.js'
 import {prepareAvatar} from '../../src/actors/avatar/avatar-runtime.js'
+import {createPursuit} from '../../src/actors/npc/pursuit.js'
 import {bystanders} from '../../src/gameplay/demolition/bystanders.js'
 import {kit} from '../../src/shared/utils/draw.js'
 import {civicObstacle,gateway,ground,stadium,walkable,wet} from '../../src/world/map/layout.js'
@@ -103,6 +104,31 @@ for(let i=0;i<180;i++){
   protectedGroup.step();assert(person.visible&&person.position.z>36.45);assert.equal(person.position.y,0)
 }
 protectedGroup.close()
+
+// Reinforcements join after the round starts. The blast hits both exposed
+// officers, but not their teammate on the other side of the wall.
+for(const small of [false,true]){
+  const scene=new Scene(),pursuit=createPursuit(scene,barrier)
+  const state={pos:new Vector3(0,0,45),yaw:0,hour:22,mode:'walk'}
+  const cast=bystanders({scene,world:barrier,state,small,pursuit})
+  pursuit.update(1,1/60,state,3)
+  const [a,b,c]=pursuit.guards
+  for(const [g,x,z] of [[a,-1,34],[b,1,34],[c,0,37.5]]){
+    g.root.position.set(x,0,z);g.root.visible=true
+  }
+  const line=new Ray(new Vector3(-1,1,31),new Vector3(0,0,1))
+  assert(Math.abs(cast.contact(line,5)-2.64)<.01);assert.equal(cast.contact(line,2),Infinity)
+  const blast=new Vector3(0,.15,34)
+  cast.impact(blast,2);assert(a.down&&b.down&&!c.down)
+  assert(!a.light.lamp.visible&&!b.light.lamp.visible)
+  const flight=a.flight
+  cast.impact(blast,2);assert.equal(flight,a.flight)
+  state.flightPosition=new Vector3(0,25,35)
+  for(let i=0;i<140;i++)assert(!pursuit.update(2+i/60,1/60,state,3).caught)
+  assert(!a.root.visible&&!b.root.visible&&c.root.visible&&flight.peak>1.5&&a.root.scale.y===1)
+  pursuit.reset();cast.dispose()
+  assert(pursuit.guards.every(g=>!g.flight&&!g.down&&!g.root.visible&&!g.nav.retry))
+}
 
 let baseline
 for(const hz of [30,60,120]){

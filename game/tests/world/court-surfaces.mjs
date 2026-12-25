@@ -13,9 +13,10 @@ const [{output}]=await build({configFile:false,publicDir:false,logLevel:'error',
     import {garden} from '/src/world/vegetation/garden.js'
     import {groundcover} from '/src/world/vegetation/groundcover.js'
     import {streets} from '/src/world/roads/streets.js'
+    import {flagCourt} from '/src/world/props/courts.js'
     import {fields,bounds,contains,roads,mixPoint,nearPath} from '/src/world/map/layout.js'
     import {surfaceAt} from '/src/vehicles/traffic/rides.js'
-    window.campus={T,Capsule,kit,garden,groundcover,streets,fields,bounds,contains,roads,mixPoint,nearPath,surfaceAt}
+    window.campus={T,Capsule,kit,garden,groundcover,streets,fields,bounds,contains,roads,mixPoint,nearPath,surfaceAt,flagCourt}
   `:null}],build:{write:false,minify:false,lib:{entry,formats:['iife'],name:'CourtSurfaces',fileName:'courts'}}})
 const browser=await chromium.launch({channel:process.env.BROWSER||'chrome'})
 try{
@@ -25,13 +26,18 @@ try{
   const result=await page.evaluate(()=>{
     const {T,Capsule,kit,garden,groundcover,streets,fields,bounds,contains,roads,mixPoint,nearPath,surfaceAt}=window.campus
     const scene=new T.Scene(),k=kit(scene),trees=garden(k)
-    streets(k)
+    window.campus.flagCourt(k);streets(k)
     const world=k.finish(),update=groundcover(scene,trees)
     scene.updateMatrixWorld(true)
     const grass=scene.getObjectByName('Campus grass').geometry,tuft=grass.attributes.tuft
     const courts=fields.filter(f=>f.kind==='basketball')
     const surfaces=scene.children.filter(m=>m.name.startsWith('Athletics_basketball_'))
     const ray=new T.Raycaster(),down=new T.Vector3(0,-1,0)
+    const forecourt=scene.getObjectByName('Administration_Forecourt')
+    for(const x of [-14,-5,5,12,22])for(const z of [-329,-343,-358]){
+      ray.set(new T.Vector3(x,.3,z),down)
+      if(!ray.intersectObject(forecourt,false).length||surfaceAt({pos:{x,z}},[])!=='stone')throw Error(`Missing forecourt stone at ${x},${z}`)
+    }
     const aprons=scene.children.filter(m=>m.userData.zone==='Athletics_Aprons')
     for(const court of courts){
       const {x,z}=bounds(court.ring)

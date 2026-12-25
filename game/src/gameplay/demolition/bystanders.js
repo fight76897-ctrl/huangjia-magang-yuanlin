@@ -16,8 +16,10 @@ const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 
 // Only these local rigs belong to the round. The same route slot keeps its identity
 // when the player crosses the campus and comes back, even if its rig was reused.
-export function bystanders({scene,world,state,small}){
+export function bystanders({scene,world,state,small,pursuit}){
   const group=new Group(),pool=[],gone=new Set(),limit=small?6:10,range=small?35:47
+  // Recruitment appends to the same array. Patrols outside the round never enter it.
+  const targets=[pursuit?.guards??[],pool]
   const probe=new Capsule(new Vector3(),new Vector3(),.31),ray=new Ray()
   const collision=world&&{capsuleIntersect:c=>world.capsuleIntersect(c)}
   const anchor=new Vector3(Infinity,0,0)
@@ -96,11 +98,12 @@ export function bystanders({scene,world,state,small}){
   // Test only the current flight segment, up to the first solid obstruction.
   const body=new Box3(),contactPoint=new Vector3()
   function contact(line,limit){
+    if(disposed)return Infinity
     let closest=Infinity
-    for(const p of pool){
+    for(const group of targets)for(const p of group){
       if(!p.root.visible||p.down)continue
       const {x,y,z}=p.root.position
-      body.min.set(x-.36,y,z-.36);body.max.set(x+.36,y+1.77*p.base.y,z+.36)
+      body.min.set(x-.36,y,z-.36);body.max.set(x+.36,y+1.77*p.root.scale.y,z+.36)
       if(body.containsPoint(line.origin))return 0
       if(!line.intersectBox(body,contactPoint))continue
       const distance=line.origin.distanceTo(contactPoint)
@@ -108,11 +111,13 @@ export function bystanders({scene,world,state,small}){
     }
     return closest
   }
-  function impact(point,power=1){
+  function impact(point,power=1,obstacles=world){
+    if(disposed)return
     const strength=clamp(power,1,3),radius=3.8+strength*1.15
     alarm(point)
-    let rigs=pool.filter(p=>p.flight?.parts.length>1).length
-    for(const p of pool){
+    let rigs=0
+    for(const group of targets)for(const p of group)if(p.flight?.parts.length>1)rigs++
+    for(const group of targets)for(const p of group){
       if(!p.root.visible||p.down)continue
       const pos=p.root.position,dx=pos.x-point.x,dz=pos.z-point.z
       ray.origin.set(point.x,(point.y??ground(point.x,point.z))+.16,point.z)
@@ -120,13 +125,15 @@ export function bystanders({scene,world,state,small}){
       const d=ray.direction.length()
       if(d>radius)continue
       ray.direction.normalize()
-      if(d>.4&&world?.rayIntersect?.(ray)?.distance<d-.2)continue
-      const near=!small&&rigs<2&&dist(state.pos,pos)<18,center=Math.hypot(dx,dz)<.01
+      if(d>.4&&obstacles?.rayIntersect?.(ray)?.distance<d-.2)continue
+      const near=!small&&rigs<2&&dist(state.flightPosition??state.pos,pos)<18,center=Math.hypot(dx,dz)<.01
+      const seed=p.pursuer?p.seed:p.id,side=p.pursuer?(p.nav.sector<0?-1:1):p.side
       // The compact solver still samples the recorded impact and fall clips.
-      p.flight=npcFlight(p.root,collision,{mode:'car',impactSpeed:11+strength+3*(1-d/radius),
-        dx:center?Math.cos(p.id):dx,dz:center?Math.sin(p.id):dz,range:near?0:Infinity,offset:p.side*.65})
+      const flight=npcFlight(p.root,obstacles===world?collision:obstacles,{mode:'car',impactSpeed:11+strength+3*(1-d/radius),
+        dx:center?Math.cos(seed):dx,dz:center?Math.sin(seed):dz,range:near?0:Infinity,offset:side*.65})
       if(near)rigs++
-      p.down=true;p.alarm=p.speed=p.nextPose=0;gone.add(p.id)
+      if(p.pursuer){pursuit.blast(p,flight);continue}
+      p.flight=flight;p.down=true;p.alarm=p.speed=p.nextPose=0;gone.add(p.id)
     }
   }
 

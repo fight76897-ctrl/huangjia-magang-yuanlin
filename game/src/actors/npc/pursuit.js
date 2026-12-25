@@ -80,11 +80,32 @@ export function createPursuit(scene,world){
     team.onRecruit?.(guard)
   }
   function hide(guard){
+    if(guard.nav.blast){guard.root.scale.copy(guard.nav.blast);guard.nav.blast=null}
     if(guard.flight)clearImpact(guard)
     guard.light?.hide();guard.root.visible=false;guard.speed=guard.phase=guard.alarm=guard.run.x=guard.run.z=0
     guard.nav.path.length=0;guard.nav.cellSize=.8;guard.nav.retry=guard.nav.hold=guard.nav.signal=guard.nav.look=0
   }
   function reset(){for(const guard of guards)hide(guard)}
+  // Round-only knockback. A vehicle impact in free roam still uses the normal get-up sequence.
+  function blast(guard,flight){
+    if(!flight||!guards.includes(guard)||!guard.root.visible||guard.down)return
+    const {nav,root}=guard
+    nav.blast=root.scale.clone();nav.hold=nav.signal=nav.path.length=0
+    guard.flight=flight;guard.down=true;guard.speed=0;guard.light.hide()
+    guard.previous.copy(root.position)
+  }
+  function blownAway(guard,t,dt,focus){
+    const {root,nav,flight}=guard
+    guard.previous.copy(root.position)
+    const done=flight.update(dt),rest=flight.landed==null?0:flight.elapsed-flight.landed
+    if(done||rest>=.66){
+      hide(guard);nav.retry=5
+      return
+    }
+    root.scale.copy(nav.blast).multiplyScalar(1-MathUtils.smoothstep(rest,.12,.66))
+    if(!flight.grounded)root.rotation.y+=dt*(nav.sector<0?-3.5:3.5)
+    guard.pose(t,'guard',gap(root.position,focus))
+  }
   recruit()
   function clear(a,b){
     let x=a.x,z=a.z,y=ground(x,z)
@@ -242,6 +263,7 @@ export function createPursuit(scene,world){
       reset();return {caught:false,distance:Infinity,officer:null}
     }
     count=MathUtils.clamp(Math.trunc(count)||1,1,sectors.length)
+    if(state.flightPosition)count=guards.length
     while(guards.length<count)recruit()
     for(let i=count;i<guards.length;i++)hide(guards[i])
     dt=MathUtils.clamp(dt,0,.12);searched=false
@@ -250,6 +272,8 @@ export function createPursuit(scene,world){
     let distance=Infinity,catchDistance=Infinity,officer=null,grabbing=0
     for(let i=0;i<count;i++){
       const guard=guards[i],{root,nav}=guard,pos=root.position
+      if(nav.blast){blownAway(guard,t,dt,state.flightPosition??quarry);continue}
+      if(state.flightPosition)continue
       nav.retry=Math.max(0,nav.retry-dt)
       if(!root.visible){
         if(nav.retry)continue
@@ -283,10 +307,10 @@ export function createPursuit(scene,world){
   function shine(t,dt,state){
     const dark=state.hour>=18.7||state.hour<6
     for(const guard of guards){
-      if(dark&&guard.root.visible&&!guard.down&&guard.nav.signal<=0)guard.light.update(t,dt,guard,ground,state.pos)
+      if(dark&&!state.flightPosition&&guard.root.visible&&!guard.down&&guard.nav.signal<=0)guard.light.update(t,dt,guard,ground,state.pos)
       else guard.light.hide()
     }
   }
   function patrolling(t,dt,state,count){const result=update(t,dt,state,count);shine(t,dt,state);return result}
-  return Object.assign(team,{root:guards[0].root,guards,update:patrolling,reset})
+  return Object.assign(team,{root:guards[0].root,guards,update:patrolling,reset,blast})
 }

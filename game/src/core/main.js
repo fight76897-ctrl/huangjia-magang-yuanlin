@@ -758,7 +758,7 @@ async function boot(){
       if(!partyReady()||quests?.current||state.inside||state.mode!=='walk'||state.swim||state.boat||state.air||state.lookout||state.deck||state.seat||state.rest||state.ride)return '请先结束当前活动，回到室外空地步行。'
       const running=partyLaunch(kit=>{
         const sound=soundForRound(ui.audio,state)
-        const cast=bystanders({scene,world,state,small})
+        const cast=bystanders({scene,world,state,small,pursuit})
         return mountArsenal(demolition({...kit,sound,bystanders:cast},{trees,pursuit,small,actors,garage,phone:quests.phone}),sound)
       })
       if(running){running.simulation=true;resize()}
