@@ -13,6 +13,12 @@
 <a href="#community"><img alt="QQ 交流群 1140923735" src="https://img.shields.io/badge/QQ%E7%BE%A4-1140923735-12B7F5?style=for-the-badge&logo=tencentqq&logoColor=white"></a>
 <a href="game/docs/creator-support.md" title="支持创作者"><img alt="支持创作者" src="https://img.shields.io/badge/%E6%94%AF%E6%8C%81%E5%88%9B%E4%BD%9C%E8%80%85-b42356?style=for-the-badge&logo=githubsponsors&logoColor=white"></a>
 
+<a id="trailer"></a>
+
+<a href="https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/raw/refs/heads/main/media/MGCollege-v1.13-After-Class.mp4"><img src="media/screenshots/MGCollege-v1.13-After-Class.webp" alt="《下课了，来一局？》实机预览，点击下载完整版。新政楼前漂移、景湖派对和虹桥跳水。" width="100%"></a>
+
+**[下载 v1.13 实机宣传片《下课了，来一局？》](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/raw/refs/heads/main/media/MGCollege-v1.13-After-Class.mp4)** · 66 秒 · 1080p · MP4
+
 <img alt="WebGL 2" src="https://img.shields.io/badge/WebGL-2.0-990000?logo=webgl&logoColor=white">
 <img alt="Three.js" src="https://img.shields.io/badge/Three.js-0.187-000000?logo=threedotjs&logoColor=white">
 <img alt="cannon-es" src="https://img.shields.io/badge/%E7%89%A9%E7%90%86-cannon--es-ff6f00">
@@ -212,7 +218,9 @@
 
 ## 实机视频与预告
 
-<a href="https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/MGCollege-v1.10-Trailer.mp4"><img src="media/screenshots/MGCollege-v1.10-Trailer.webp" alt="点击下载观看皇家马岗园林 MGCollege v1.10 宣传片" width="100%"></a>
+**[v1.13 实机宣传片 · 66 秒](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/raw/refs/heads/main/media/MGCollege-v1.13-After-Class.mp4)** · [回到动态预览](#trailer)
+
+虹桥上收到好友邀请，下一秒就坐进了赛车。环校跑完一圈，接着开车踢球、传炸弹，再看八个人怎么抢七把椅子。
 
 [v1.10 宣传片 · 60 秒](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/MGCollege-v1.10-Trailer.mp4) · [动作预告《夜宵行动》](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/MGCollege-v1.02-Night-Run.mp4) · [剧情预告《第六张凳子》](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/MGCollege-v1.02.mp4) · [顺德校区实机航拍](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/releases/download/v1.10/Shunde-Explorer-Scenic.mp4) · [景湖全景](media/screenshots/banner.webp)
 
