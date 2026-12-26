@@ -8,10 +8,11 @@
 
 **单人离线可玩 · 最多 8 人联机 · 键鼠与触屏操作**
 
-<a href="https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/raw/refs/heads/main/MGCollege.html"><img alt="下载单文件游戏" src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-%E5%8D%95%E6%96%87%E4%BB%B6%E6%B8%B8%E6%88%8F-2ea44f?style=for-the-badge&logo=html5&logoColor=white"></a>
-<a href="https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/raw/refs/heads/main/MGCollege.zip"><img alt="下载 ZIP" src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-ZIP%20%E5%8E%8B%E7%BC%A9%E5%8C%85-0969da?style=for-the-badge&logo=files&logoColor=white"></a>
+<a href="https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/raw/refs/heads/main/MGCollege.zip"><img alt="下载游戏 ZIP（推荐）" src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD%E6%B8%B8%E6%88%8F-ZIP%20%28%E6%8E%A8%E8%8D%90%29-2ea44f?style=for-the-badge&logo=files&logoColor=white"></a>
 <a href="#community"><img alt="QQ 交流群 1140923735" src="https://img.shields.io/badge/QQ%E7%BE%A4-1140923735-12B7F5?style=for-the-badge&logo=tencentqq&logoColor=white"></a>
 <a href="game/docs/creator-support.md" title="支持创作者"><img alt="支持创作者" src="https://img.shields.io/badge/%E6%94%AF%E6%8C%81%E5%88%9B%E4%BD%9C%E8%80%85-b42356?style=for-the-badge&logo=githubsponsors&logoColor=white"></a>
+
+**[推荐下载 ZIP](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/raw/refs/heads/main/MGCollege.zip)**，解压后用 Chrome 或 Edge 打开 `MGCollege.html`。直接在 GitHub 查看 HTML 可能只会看到代码。
 
 <a id="trailer"></a>
 
@@ -24,8 +25,6 @@
 <img alt="cannon-es" src="https://img.shields.io/badge/%E7%89%A9%E7%90%86-cannon--es-ff6f00">
 <img alt="Vite" src="https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white">
 <img alt="离线可玩" src="https://img.shields.io/badge/%E7%A6%BB%E7%BA%BF-%E5%8D%95%E6%96%87%E4%BB%B6%E5%8F%AF%E7%8E%A9-3fb950">
-
-首次游玩推荐下载 ZIP，解压后打开 `MGCollege.html`。如果单文件链接显示源码，请右键选择「链接另存为」。
 
 [派对游戏与赛车](#party) · [联机开房](#online) · [新版操作](#controls) · [实机视频](#videos) · [更新记录](game/docs/CHANGELOG.md#v113) · [参与开发](.github/CONTRIBUTING.md)
 
@@ -100,12 +99,13 @@
 
 ## 🎮 开始漫游
 
-1. [下载单文件游戏](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/raw/refs/heads/main/MGCollege.html)，或[下载 ZIP](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/raw/refs/heads/main/MGCollege.zip) 后解压。
-2. 用支持 **WebGL 2** 的浏览器（Chrome、Edge 等）打开 `MGCollege.html`。
-3. 单人无需安装、无需联网，双击即玩。
+1. [下载游戏 ZIP（推荐）](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/raw/refs/heads/main/MGCollege.zip)，将 `MGCollege.zip` 解压到本地文件夹。
+2. 在解压后的文件夹中，用支持 **WebGL 2** 的浏览器（Chrome、Edge 等）打开 `MGCollege.html`。单人游玩无需安装，也无需联网。
+
+如需**单独下载 HTML**，请打开 [MGCollege.html 文件页](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/blob/main/MGCollege.html)，点击文件右上角的下载箭头 **Download raw file**，再用浏览器打开下载好的文件。若点击 **View raw** 后只看到代码，请改用上方的 ZIP。
 
 > [!TIP]
-> 两个入口是同一份单文件游戏，ZIP 另附操作说明、版本校验值和授权声明。
+> ZIP 里的游戏与单文件版相同，另附操作说明、版本校验值和授权声明。
 > 游戏进度保存在当前浏览器中，切换设备、浏览器或文件路径前请先确认存档。
 
 <a id="online"></a>
