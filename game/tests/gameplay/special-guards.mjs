@@ -6,6 +6,7 @@ import {viteSingleFile} from 'vite-plugin-singlefile'
 import {chromium} from 'playwright'
 import {PNG} from 'pngjs'
 import {compressModels} from '../../tools/build/offline-game.mjs'
+import {specialCode} from '../../src/gameplay/interaction/campus-rules.js'
 
 const out='local/test-output/special-guards',report=[]
 mkdirSync(out,{recursive:true})
@@ -149,7 +150,7 @@ try{
       await page.waitForSelector('#load[hidden]',{state:'attached',timeout:100000})
       const ordinary=()=>page.evaluate(()=>({pos:campus.state.pos.toArray(),wallet:localStorage.getItem('smu:commerce:v1'),fleet:localStorage.getItem('smu:parking:2')}))
       const before=await ordinary()
-      await click('#pause');await click('#secret');await page.fill('#secretCode','unaaaaaaxie');await click('#applyCode');await click('#startDemolition')
+      await click('#pause');await click('#secret');await page.fill('#secretCode',specialCode);await click('#applyCode');await click('#startDemolition')
       await page.waitForSelector('#demolitionHud[data-mode="foot"]');await page.evaluate(prepare)
       row.guard=await alert();await shot('chase');row.launch=await fire();await shot('airborne')
       row.pelvis=await page.evaluate(()=>test.closeup());await shot('closeup')

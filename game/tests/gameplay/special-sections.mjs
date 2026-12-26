@@ -4,6 +4,7 @@ import {chromium} from 'playwright'
 import {createServer} from 'vite'
 import {PNG} from 'pngjs'
 import {footprints,galleryWalks} from '../../src/world/map/layout.js'
+import {specialCode} from '../../src/gameplay/interaction/campus-rules.js'
 
 const out='local/test-output/special-sections'
 mkdirSync(out,{recursive:true})
@@ -23,7 +24,7 @@ async function check(browser,mobile){
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,500))})
   await page.goto(server.resolvedUrls.local[0]+'#north',{timeout:90000})
   await page.waitForSelector('#load[hidden]',{state:'attached',timeout:90000})
-  await page.keyboard.type('unaaaaaaxie');await page.click('#startDemolition')
+  await page.keyboard.type(specialCode);await page.click('#startDemolition')
   await page.waitForSelector('#demolitionHud')
   await page.addStyleTag({content:'#demolitionHud,#courtPad{display:none}'})
   const block=footprints.find(b=>b.site===2)

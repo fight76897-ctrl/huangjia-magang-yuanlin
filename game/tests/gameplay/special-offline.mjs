@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto'
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
 import {chromium} from 'playwright'
+import {specialCode} from '../../src/gameplay/interaction/campus-rules.js'
 
 const html=process.env.OFFLINE_HTML||'dist/index.html'
 const hash=()=>createHash('sha256').update(readFileSync(html)).digest('hex')
@@ -12,7 +13,9 @@ const sha256=hash(),out=`local/test-output/special-offline/${sha256.slice(0,12)}
 const legacy=sha256==='c3dbd933326e8a12b9de8b5bf176b455f4e004c40eb1647cd1d5c8cfffe26b1f'
 const mounted=legacy||sha256==='47ebe808b9820508db4be8513a02efa254fa06b36685bb8c58159fbffd72f5fd'
 const initial=mounted?0:2
-const code='un'+'a'.repeat(6)+'xie',weapons=['坦克炮','火箭弹','速射炮','弹跳球炮','脉冲炮','分裂弹'].slice(0,legacy?3:6)
+const previousCode='unaaaaaaxie'
+const code=mounted||sha256==='e1f98f019614f3e2d65d7cc7750b48a7d10b7979b53ed558a1b937d169e2d6d3'?previousCode:specialCode
+const weapons=['坦克炮','火箭弹','速射炮','弹跳球炮','脉冲炮','分裂弹'].slice(0,legacy?3:6)
 const saves={
   'smu:commerce:v1':JSON.stringify({bank:1867,cash:263,card:70,bag:{water:1},carts:{},history:[]}),
   'smu:parking:2':JSON.stringify([['board',200,-62,0],['car',218,-62,.4],['bike',236,-62,0],['scooter',254,-62,0]])
@@ -122,6 +125,11 @@ async function play(browser,row){
     if(first){
       await page.fill('#secretCode',code.replace('a',''));await press('#applyCode')
       assert.match(await page.innerText('#codeMessage'),/无效/)
+      if(code===specialCode){
+        await page.fill('#secretCode',previousCode);await press('#applyCode')
+        assert.match(await page.innerText('#codeMessage'),/无效/)
+        assert.equal(await page.locator('#demolitionWarning').count(),0)
+      }
     }
     await page.fill('#secretCode',code);assert.equal(await page.inputValue('#secretCode'),code)
     if(first)await screenshot('code')

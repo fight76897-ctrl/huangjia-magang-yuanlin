@@ -5,6 +5,7 @@ import {build} from 'vite'
 import {viteSingleFile} from 'vite-plugin-singlefile'
 import {chromium} from 'playwright'
 import {compressModels} from '../../tools/build/offline-game.mjs'
+import {specialCode} from '../../src/gameplay/interaction/campus-rules.js'
 
 const out='local/test-output/party-b/demolition'
 mkdirSync(out,{recursive:true})
@@ -59,11 +60,11 @@ try{
         await click('#pause');await click('#secret');await page.fill('#secretCode',code);await click('#applyCode')
       }
       await secret('wrong-code');assert.equal(await page.textContent('#codeMessage'),'代码无效')
-      await page.fill('#secretCode','unaaaaaaxie');await click('#applyCode')
+      await page.fill('#secretCode',specialCode);await click('#applyCode')
       assert.match(await page.textContent('#demolitionWarning'),/免责声明/)
       assert.equal(await page.locator('#demolitionHud').count(),0)
       await click('#cancelDemolition');await frames(2)
-      await secret('unaaaaaaxie');await click('#startDemolition');await frames(3)
+      await secret(specialCode);await click('#startDemolition');await frames(3)
       const stats=await page.evaluate(()=>{
         const {s,world}=demo
         const ids=new Set(),sites=new Map()

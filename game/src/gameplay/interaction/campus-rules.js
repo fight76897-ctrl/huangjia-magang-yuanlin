@@ -114,7 +114,7 @@ export function campusRules(memory,pursuit,notice){
   return {report,brawl,update,slip,arrest,breakFree,get banned(){return Math.ceil(ban)},get wanted(){return wanted},get count(){return count},get officers(){return squad()}}
 }
 
-export const specialCode='unaaaaaaxie'
+export const specialCode='unaaaaaax'
 
 // U opens the phone normally. Only the rest of a deliberate sequence is
 // consumed, so a single U never has to wait for a timeout.

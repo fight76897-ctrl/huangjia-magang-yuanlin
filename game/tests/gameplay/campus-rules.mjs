@@ -59,10 +59,13 @@ for(const letter of 'PANZEXPANZER')sequence.press('Key'+letter)
 assert.equal(summons,1)
 let warnings=0
 const typed=specialSequence(()=>warnings++)
-assert.equal(specialCode,'unaaaaaaxie')
-for(const text of ['unaaaaaxie','unaaaaaaaxie','unaaaaaaxi','unaaaaaaxie']){
+assert.equal(specialCode,'unaaaaaax')
+for(const text of ['unaaaaax','unaaaaaaax','unaaaaaa','unaaaaaay',specialCode]){
   typed.start(0)
-  for(const [i,ch] of [...text.slice(1)].entries())typed.press('Key'+ch.toUpperCase(),(i+1)*210)
+  for(const [i,ch] of [...text.slice(1)].entries()){
+    assert.equal(warnings,0,'Unexpected early warning')
+    typed.press('Key'+ch.toUpperCase(),(i+1)*210)
+  }
   assert.equal(warnings,Number(text===specialCode))
 }
 typed.start(0);assert(!typed.press('KeyN',1600));assert.equal(warnings,1)
