@@ -350,6 +350,7 @@
     "src/gameplay/photography/poses.css",
     "src/gameplay/photography/poses.js",
     "src/gameplay/progression/index.js",
+    "src/gameplay/settings/settings.js",
     "src/gameplay/shopping/commerce.js",
     "src/gameplay/shopping/convenience.js",
     "src/gameplay/social/chat.js",
@@ -918,6 +919,10 @@
     "src/gameplay/quests/catalog.js"
   ],
   "src/gameplay/quests/quests.css": [],
+  "src/gameplay/settings/save-data.js": [
+    "src/gameplay/settings/settings.js"
+  ],
+  "src/gameplay/settings/settings.js": [],
   "src/gameplay/shopping/commerce-catalog.js": [],
   "src/gameplay/shopping/commerce-props.js": [
     "src/actors/avatar/avatar-mesh.js"
@@ -1427,6 +1432,12 @@
     "src/presentation/ui/map-projection.js",
     "src/presentation/ui/minimap.css"
   ],
+  "src/presentation/ui/save-panel.css": [],
+  "src/presentation/ui/save-panel.js": [
+    "src/gameplay/settings/save-data.js",
+    "src/gameplay/settings/settings.js",
+    "src/presentation/ui/save-panel.css"
+  ],
   "src/presentation/ui/style.css": [],
   "src/presentation/ui/ui.js": [
     "src/actors/wardrobe/character-editor.js",
@@ -1453,6 +1464,7 @@
     "src/presentation/ui/campus-life.css",
     "src/presentation/ui/hud.js",
     "src/presentation/ui/map.js",
+    "src/presentation/ui/save-panel.js",
     "src/presentation/weather/environment.js",
     "src/world/buildings/library.js",
     "src/world/interiors/interior.js",

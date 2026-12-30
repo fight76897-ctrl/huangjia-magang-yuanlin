@@ -115,7 +115,7 @@ export function campusEvents(kit){
     const center=state.pos.clone();let time=75,hits=0,combo=0,comboAt=-9
     const canvas=document.querySelector('#scene'),mark=document.createElement('div')
     mark.className='salute-sight';document.querySelector('#game').append(mark)
-    const look=mouseLook(canvas,(dx,dy)=>api.turn(dx*.00235,dy*.00235),{
+    const look=mouseLook(canvas,(dx,dy)=>api.turn(dx*.00235,dy*.00235,'mouse'),{
       enabled:()=>state.tank&&!state.paused&&!state.aerial&&!state.wheelOpen&&!state.activity
     })
     for(let i=0;i<20;i++){

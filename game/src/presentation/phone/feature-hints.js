@@ -20,7 +20,7 @@ export function featureHints(kit){
     seen.add(id);queue.push(id)
   }
   const targets={'#phone-today':'today','#rep-journal':'rep','#wrap-shop':'shop','#partyLobby[open]':'party',
-    '#characterQuest':'quest','.mapLayers':'map','.audioCredits':'audio','#save-center':'save'}
+    '#characterQuest':'quest','.mapLayers':'map','.audioCredits':'audio','#mgc-saves':'save'}
   const observer=new MutationObserver(()=>{
     for(const [selector,id] of Object.entries(targets))if(!seen.has(id)&&document.querySelector(selector))mark(id)
   })

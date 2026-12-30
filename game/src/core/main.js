@@ -51,6 +51,7 @@ import {poses,poseWheel} from '../gameplay/photography/poses.js'
 import '../gameplay/photography/poses.css'
 import {photography} from '../gameplay/photography/photography.js'
 import {initEnvironment,advanceTime,isRaining} from '../presentation/weather/environment.js'
+import {loadSettings,lookDelta} from '../gameplay/settings/settings.js'
 import {classroomActions} from '../gameplay/study/classroom.js'
 import {indoorLife,indoorContacts} from '../actors/npc/indoor-life.js'
 import {traffic,roadVehicles} from '../vehicles/traffic/traffic.js'
@@ -245,6 +246,7 @@ async function boot(){
   const state={pos,memory,mode:'walk',bike:false,sideView:false,run:false,paused:false,yaw:0,lookout:false,
     hour:10.5,weather:0,night:0,boat:false,swim:false,inside:null,near:null,first:false,aerial:false,fall:null,pet:null,hull}
   initEnvironment(state,small)
+  state.controls=loadSettings()
   const condition=createDurability({state,garage}),chase=createChase()
   state.condition=condition
   const driveEffects=createDriveEffects({state,scene,condition})
@@ -791,6 +793,10 @@ async function boot(){
   let mp,party,social,weapons,chat
   const ui=interfaceFor(trees,state,{clear,jump,travel,pose,photo:lens.open,overview:()=>aerial.open(),resize,enter,leave,sail,hangWish,crossGallery,changeMode,gender,hair,dress,look,applyLook,start,rest,climb,eat,sit,wear,rooftop,rooftops,freePlay,openStop,cats:cats.cats,multiplayer:()=>mp?.open(),party:()=>party?.open(),
     mapYaw(){camera.getWorldDirection(mapForward);return Math.atan2(mapForward.x,-mapForward.z)},
+    reloadSave(){
+      // The old garage must not overwrite the freshly imported parking record on pagehide.
+      removeEventListener('pagehide',garage.save);location.reload()
+    },
     task:()=>quests?.current,
     mainStory:()=>quests.story.journal(),
     mapGuards:()=>rules.wanted?pursuit.guards:null,mapFriends:()=>mp.remotes.count?mp.remotes.values():null,
@@ -928,7 +934,11 @@ async function boot(){
     look,applyLook,questCourt:()=>enter(sites[7],'主球场',1),questBall:done=>start('basket',null,null,done),
     streetSeatFree:()=>!mp.carpool.passengers.length,
     photo:()=>lens.open('photo'),
-    turn(x,y){if(state.paused)return;state.yaw+=x;pitch=clamp(pitch+y,-.8,.94)},
+    turn(x,y,type){
+      if(state.paused)return
+      const delta=type?lookDelta(state.controls,type,x,y,1,1):{x,y}
+      state.yaw+=delta.x;pitch=clamp(pitch+delta.y,-.8,.94)
+    },
     bump(kept){motion.scale(kept);shake(.35,'thud')},
     free:(x,z)=>state.mode==='car'?fitsCar(x,z,heading):canStep(pos.x,pos.z,x,z)}})
   // Friends' slides and nitro are drawn by the same effects as this player's.
@@ -1062,9 +1072,9 @@ async function boot(){
   canvas.onpointermove=e=>{
     if(quests.current?.fps&&e.pointerType==='mouse')return
     if(drag?.id!==e.pointerId)return
-    const sensitivity=e.pointerType==='touch'?.0072:.0051
+    const delta=lookDelta(state.controls,e.pointerType,e.clientX-drag.x,e.clientY-drag.y)
     if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>1)drag.moved=true
-    state.yaw+=(e.clientX-drag.x)*sensitivity;pitch=clamp(pitch+(e.clientY-drag.y)*sensitivity*.75,quests.current?.fps?-.8:-.36,.94)
+    state.yaw+=delta.x;pitch=clamp(pitch+delta.y,quests.current?.fps?-.8:-.36,.94)
     drag.x=e.clientX;drag.y=e.clientY
   }
   canvas.onpointerup=e=>{

@@ -23,6 +23,7 @@ import {cuts as styles,layerNames,lowerNames,lowerChoices} from '../../actors/wa
 import {openAlbum} from '../../gameplay/photography/album.js'
 import {createCommerce} from '../../gameplay/shopping/commerce.js'
 import {hud} from './hud.js'
+import {savePanel} from './save-panel.js'
 import {environmentPanel,soundscape,isRaining} from '../weather/environment.js'
 import {score,trackFor} from '../audio/score.js'
 import {audioCredits} from '../audio/credits.js'
@@ -342,6 +343,8 @@ export function interfaceFor(trees,state,api){
   function pause(){
     panel('pause','Pause','漫游暂停',cmd('resume','Play','继续漫游',true)+cmd('atlasBtn','Map','校园地图')+cmd('home','RotateCcw','返回北门')+(document.fullscreenEnabled?cmd('full',document.fullscreenElement?'Shrink':'Expand',document.fullscreenElement?'退出全屏':'全屏'):''))
     appearanceButton($('#resume'),'afterend',pause)
+    $('#resume').insertAdjacentHTML('afterend',cmd('saveSettings','SlidersHorizontal','存档与控制'))
+    $('#saveSettings').onclick=()=>savePanel({state,panel,cmd,back:pause,reload:api.reloadSave})
     $('#resume').insertAdjacentHTML('afterend',cmd('med-deck','GraduationCap','医学题库')+cmd('creditsSound','Volume2','声音鸣谢'));decorate()
     $('#creditsSound').onclick=()=>audioCredits(panel,pause)
     $('#med-deck').onclick=()=>notebook.open(pause)

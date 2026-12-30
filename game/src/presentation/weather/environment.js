@@ -8,7 +8,7 @@ const weatherIcons=[Sun,Cloud,CloudDrizzle,CloudFog,CloudRainWind,CloudLightning
 const seasons=['春季','夏季','秋季','冬季']
 const moments=[['日出',6.25],['正午',12],['黄昏',17.75],['蓝调时刻',18.65],['深夜',23.5]]
 const rates=[0,1,5,15],qualities=['低','中','高','极高']
-const channels={ambient:'环境音',footsteps:'脚步声',motor:'交通工具',rain:'雨声与雷声',music:'背景音乐',effects:'交互音效'}
+const channels={ambient:'环境音',footsteps:'脚步声',motor:'交通工具',rain:'雨声与雷声',music:'背景音乐',radio:'车载电台',effects:'交互音效'}
 const prefsKey='smu:environment:1'
 const densityLevels=[0,.15,.48,1,1.35,1.8]
 const unit=(value,fallback)=>Number.isFinite(value)?Math.min(1,Math.max(0,value)):fallback
