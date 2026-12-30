@@ -23,11 +23,13 @@ function hold(options,n=75){for(let i=0;i<n;i++)tick(options)}
 
 // A foot contact advances half a cycle. Check the calibrated contacts per
 // minute independently of the distance interpolation between pace presets.
-const {walk,run}=gaitSpeeds
-near(gaitPhase(walk*60/120,walk),Math.PI)
-near(gaitPhase(run*60/173,run),Math.PI)
-near(gaitPhase(walk*60/129,walk,true),Math.PI)
+for(const [pace,spm] of Object.entries({walk:158,brisk:166,jog:168,run:178,sprint:194})){
+  const speed=gaitSpeeds[pace]
+  near(gaitPhase(speed*60/spm,speed),Math.PI)
+  near(gaitPhase(speed*60/(spm+14),speed,true),Math.PI)
+}
 const steps=[]
+let supportSamples=0,maxSlip=0
 for(const speed of [1.5,4,5.5]){
   const onStep=s=>steps.push(s)
   let planted=false,peak=0,lastHip
@@ -37,7 +39,10 @@ for(const speed of [1.5,4,5.5]){
     const floor=bottom('RightFoot'),hip=point('RightHip').y
     if(lastHip)assert.ok(Math.abs(hip-lastHip)<.055,'Abrupt pelvis shift')
     lastHip=hip
-    if(planted&&floor<1e-5&&i>55)near(point('RightFoot').z,before,.001)
+    if(planted&&floor<1e-5&&i>55){
+      const z=point('RightFoot').z
+      near(z,before,.001);supportSamples++;maxSlip=Math.max(maxSlip,Math.abs(z-before))
+    }
     planted=floor<1e-5;peak=Math.max(peak,floor)
     assert.ok(floor>-.0001)
     if(speed===1.5)near(Math.min(floor,bottom('LeftFoot')),0)
@@ -46,6 +51,8 @@ for(const speed of [1.5,4,5.5]){
 }
 assert.equal(steps.length,Math.floor(phase/Math.PI))
 assert.ok(steps.every((s,i)=>!i||steps[i-1]===-s))
+assert(supportSamples>0)
+console.log('Gait contacts',{steps:steps.length,supportSamples,maxSlipMm:maxSlip*1000})
 const pitch=at('Torso').rotation.x
 tick();assert.ok(at('Torso').rotation.x<-.08&&pitch<-.17)
 hold({});root.position.z=0

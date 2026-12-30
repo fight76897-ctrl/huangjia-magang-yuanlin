@@ -5,17 +5,17 @@ import {build} from 'vite'
 import {PNG} from 'pngjs'
 import production from '../../tools/build/vite.config.js'
 
-const out='local/test-output/semester/friends'
+const out=process.env.FRIEND_SCENES_OUT||'local/test-output/semester/friends'
 mkdirSync(out,{recursive:true})
 const probe={name:'friend-scenes',enforce:'pre',transform(code,id){
   if(!id.endsWith('/src/core/main.js'))return
   const marker='renderer.setAnimationLoop(frame)'
   assert(code.includes(marker))
-  return code.replace(marker,`window.friends={T,state,scene,camera,renderer,hero,sites,enter,residents,life:socialLife,
+  return `import {seeded as sceneSeed} from '../shared/utils/random.js'\n`+code.replace(marker,`window.friends={T,state,scene,camera,renderer,hero,sites,enter,residents,life:socialLife,sceneSeed,
     light(){sky(t,camera.position,dusk,state,heading)},run(n){frame(prev+n*1000)}};Object.assign(state,{hour:10,timeScale:0,syncClock:false,quiet:false,crowdDensity:1,weather:0,quality:2,autoQuality:false});frame(prev+16)`)
 }}
-const {output}=await build({...production,configFile:false,logLevel:'error',plugins:[probe,...production.plugins],
-  build:{...production.build,write:false,emptyOutDir:false}})
+const {output}=await build({...production,configFile:false,logLevel:'error',cacheDir:out+'/vite',plugins:[probe,...production.plugins],
+  build:{...production.build,write:false,emptyOutDir:false,outDir:out}})
 const html=output.find(f=>f.fileName==='index.html').source
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 const errors=[],report=[]
@@ -64,10 +64,19 @@ try{
       assert.deepEqual(errors,[])
       return data
     }
-    for(const [name,hour] of [['walk',12],['kiss',17],['umbrella',17],['kiss-mm',18],['kiss-ff',20]]){
-      const r=await capture(name,([name,hour])=>{
+    // Casting happens on arrival, not by time of day. Only seed that update;
+    // the production walk cycle stops between seconds 9 and 14 even at noon.
+    for(const [name,hour,time,seed] of [['walk',12,6,1],['kiss',17,12,1],['umbrella',17,12,1],['kiss-mm',18,12,36],['kiss-ff',20,12,4]]){
+      const r=await capture(name,([name,hour,time,seed])=>{
         const {life,state,T}=friends,cast=life.walking
-        atTime({x:20,z:0},2,hour);atTime({x:91,z:-346},12,hour,name==='umbrella')
+        atTime({x:20,z:0},2,hour)
+        const random=Math.random,wet=name==='umbrella'
+        state.pos.set(94,0,-343);state.raining=wet;state.weather=wet?2:0
+        try{
+          Math.random=friends.sceneSeed(seed)
+          cast.update(time-1.05,.05,state.pos,state.pos,state)
+        }finally{Math.random=random}
+        atTime({x:91,z:-346},time,hour,wet)
         const [a,b]=cast.people,v=new T.Vector3(),axis=v.subVectors(b.root.position,a.root.position)
         const lip=p=>p.head.localToWorld(new T.Vector3(0,.015,p.female?-.095:-.09))
         for(const p of cast.people){
@@ -79,7 +88,7 @@ try{
         }
         return {...shoot([cast.group],...focusOn(cast.people,1.14,Math.atan2(-axis.z,axis.x)+.21,2.55)),
           phase:cast.phase,cast:cast.people.map(p=>p.female?'F':'M').join(''),gap:lip(a).distanceTo(lip(b)),umbrella:cast.umbrella.visible}
-      },[name,hour])
+      },[name,hour,time,seed])
       assert.equal(r.phase,name.split('-')[0]);assert.equal(r.umbrella,name==='umbrella')
       if(name.startsWith('kiss')){assert(r.gap<.012);assert.equal(r.cast,name.split('-')[1]?.toUpperCase()??'MF')}
     }

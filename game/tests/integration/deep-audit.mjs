@@ -8,7 +8,7 @@ import {controller,speeds} from '../../src/physics/movement/motion.js'
 import {Vector3} from 'three'
 import {stepLength} from '../../src/actors/animation/avatar-gait.js'
 
-const out='local/renders/actors'
+const out='local/test-output/deep-audit'
 mkdirSync(out,{recursive:true})
 const spec={}
 for(const [id,tune] of Object.entries(speeds)){
@@ -82,14 +82,25 @@ try{
       const hit=impact(a,a,c,d,.05,false,true)
       if(!hit)throw Error('missed sweep '+speed)
       fallOver(hit);const r=state.fall.reaction
-      const rig=hero.root.getObjectByName('RiderFrame')
-      for(let frame=0;frame<250&&state.fall;frame++){
-        walk(1/60);rig.updateWorldMatrix(true,true)
-        rig.traverseVisible(m=>{if(!m.matrixWorld.elements.every(Number.isFinite))throw Error('Invalid ragdoll transform '+m.name)})
+      const rig=hero.avatar.model
+      // The fixed-step solver ends at the first 120 Hz tick at or after the clip duration.
+      if(!(r.duration>0&&r.duration<=5))throw Error('Invalid reaction length '+r.duration)
+      const expected=Math.ceil(r.duration*60)
+      let frames=0
+      while(state.fall&&frames<=expected){
+        frames++
+        walk(1/60);hero.root.updateWorldMatrix(true,true)
+        let bones=0
+        rig.traverseVisible(m=>{
+          if(m.isBone)bones++
+          if(!m.matrixWorld.elements.every(Number.isFinite))throw Error('Invalid ragdoll transform '+m.name)
+        })
+        if(bones<30)throw Error(`Missing visible skeleton at frame ${frames}: ${bones} bones`)
       }
+      if(state.fall||frames<expected||frames>expected+1)throw Error(`Recovery at ${frames} frames, expected ${expected} for ${speed} m/s`)
       const travelDistance=state.pos.distanceTo(a),end=state.pos.clone()
       keys.add('KeyW');for(let i=0;i<25;i++)walk(1/60);keys.clear()
-      results.push({speed,side,travel:+travelDistance.toFixed(3),peak:+(r.peak||0).toFixed(3),recovered:!state.fall&&state.pos.distanceTo(end)>.12&&standable(world,end.x,end.z)})
+      results.push({speed,side,frames,duration:r.duration,travel:+travelDistance.toFixed(3),peak:+(r.peak||0).toFixed(3),recovered:!state.fall&&state.pos.distanceTo(end)>.12&&standable(world,end.x,end.z)})
     }
     travel({x:1.88,z:32});return results
   })

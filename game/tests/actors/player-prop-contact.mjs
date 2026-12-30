@@ -30,8 +30,9 @@ for(const sex of ['M','F']){
   const hero=student(new Scene(),0xfffbef,0x244357,true),{root}=hero,at=name=>root.getObjectByName(name)
   const look=at('Portrait').userData,state={mode:'walk',inside:{room:market}},carts={[market]:{}}
   const props=commerceProps(state,{chime(){},event(){}},carts)
-  const skirt=at('Pleats'+sex)
-  let skirtGap=Infinity,skirtTime
+  // The same saved skirt selection resolves to casual trousers on the male template.
+  const bottom=at(sex==='F'?'PleatsF':'CasualM')
+  let bottomGap=Infinity,bottomTime
   look.setGender(sex==='F');root.position.set(12,1.5,-33);root.rotation.y=2.4
   let t=0,phase=0
   function tick(speed=0,dt=1/60,rain=false){
@@ -49,7 +50,7 @@ for(const sex of ['M','F']){
     const distance=shapes[name],nearest={L:Infinity,R:Infinity}
     const grip=settled&&['PosePhone','PoseBook','PoseBottle'].includes(name)?{}:null
     const face=name==='PoseBottle'||name==='PosePhone'&&state.pose==='call'
-    const surfaces=name==='rim'?/^(Jeans|Pleats|Sneakers)/:face?/^(Face|Lips|Hair)/:/^(Student|Cuff|Watch)/
+    const surfaces=name==='rim'?/^(Jeans|Casual|Pleats|Sneakers)/:face?/^(Face|Lips|Hair)/:/^(Student|Layer|Cuff|Watch)/
     let depth=Infinity,part='',lips=Infinity
     // Sample the final skinned mesh, including finger morphs, not the invisible
     // driver joints. The sleeve option swaps Arms for Hands on both templates.
@@ -71,7 +72,7 @@ for(const sex of ['M','F']){
         if(/^[LR](Palm|Digit)/.test(bone))nearest[bone[0]]=min(nearest[bone[0]],d)
         if(grip)grip[bone]=min(grip[bone]??Infinity,d)
       }
-      if(mesh===skirt&&name==='rim'&&meshGap<skirtGap){skirtGap=meshGap;skirtTime=t}
+      if(mesh===bottom&&name==='rim'&&meshGap<bottomGap){bottomGap=meshGap;bottomTime=t}
     })
     assert(Number.isFinite(depth)&&depth>=-.003,`${label} ${part} penetrates by ${-depth*1000} mm`)
     if(name==='rim'){
@@ -101,7 +102,11 @@ for(const sex of ['M','F']){
       look.layer=look.lower=layer
       for(const speed of [0,2,5.5])for(let i=0;i<32;i++){
         root.rotation.y+=i<16?.045:-.045;tick(speed)
-        if(layer===3)assert(skirt.visible)
+        assert(at((layer===3?'Hands':'Arms')+sex).visible)
+        if(layer===3){
+          assert(bottom.visible)
+          assert.equal(at('Pleats'+sex).visible,sex==='F')
+        }else assert(at('Jeans'+sex).visible)
         if(i%5){
           if(layer===3)check('rim','')
           continue
@@ -119,8 +124,8 @@ for(const sex of ['M','F']){
     }
     props.putAway();tick();assert(!at('Commerce '+id).visible)
   }
-  assert(Number.isFinite(skirtGap)&&skirtGap>.005)
-  console.log(`${skirt.name} minimum basket clearance ${(skirtGap*1000).toFixed(2)} mm at ${skirtTime.toFixed(3)} s`)
+  assert(Number.isFinite(bottomGap)&&bottomGap>.005)
+  console.log(`${bottom.name} minimum basket clearance ${(bottomGap*1000).toFixed(2)} mm at ${bottomTime.toFixed(3)} s`)
   state.pose='phone'
   for(let i=0;i<24;i++)tick()
   check('PosePhone','LR');assert(!at('Commerce basket').visible&&!at('Commerce groceries').visible)
@@ -128,12 +133,14 @@ for(const sex of ['M','F']){
   for(let i=0;i<20;i++)tick()
   delete carts[market];props.syncHands();tick()
   assert(!state.handsBusy&&!at('Commerce basket').visible&&!at('Commerce groceries').visible)
-  look.layer=look.lower=0
-  for(const [pose,name,sides] of [['phone','PosePhone','LR'],['call','PosePhone','R'],['read','PoseBook','LR'],['drink','PoseBottle','R']]){
+  look.lower=0
+  for(const layer of [0,3])for(const [pose,name,sides] of [['phone','PosePhone','LR'],['call','PosePhone','R'],['read','PoseBook','LR'],['drink','PoseBottle','R']]){
+    look.layer=layer
     if(pose==='read')props.equip(items.pens)
     else if(pose==='drink')props.equip(items.water)
     else state.pose=pose
     for(let i=0;i<40;i++){tick(0,1/120);check(name,sides,false)}
+    assert(at((layer===3?'Hands':'Arms')+sex).visible)
     for(let i=0;i<12;i++){
       tick(0,.16);check(name,sides)
       if(pose==='read')check('pens','R')
@@ -142,6 +149,7 @@ for(const sex of ['M','F']){
     for(let i=0;i<21;i++){tick();check(name,sides,false)}
     assert(!at(name).visible&&!at('Commerce pens')?.visible&&!state.handsBusy)
   }
+  look.layer=0
   for(const action of ['withdraw','deposit']){
     props.transfer({slot:{x:12,y:2.7,z:-33.5},press(){}},action,50)
     for(let i=0;i<135;i++){

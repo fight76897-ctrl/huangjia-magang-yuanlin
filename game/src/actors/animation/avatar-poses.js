@@ -141,7 +141,9 @@ export function poseArms(body){
       case 'backpack':return wrist(.135*s,.358,-.138)
       case 'drink':
         if(right){
-          const tilt=1.46+.17*sin(t*2.41),y=1.568*scale-body.position.y-.095*cos(tilt),z=-.109-.095*sin(tilt)
+          // Pivot around the lips, accounting for the two face profiles.
+          const mouth=-.099*scale
+          const tilt=1.46+.17*sin(t*2.41),y=1.568*scale-body.position.y-.095*cos(tilt),z=mouth-.095*sin(tilt)
           show('Bottle',.005,y,z,tilt)
           if(model)break
           return wrist(.038+.135*scale,y,z-.065)

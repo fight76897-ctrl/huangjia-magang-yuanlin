@@ -72,7 +72,7 @@ for(const [id,activity] of cases){
   const prop=['read','check','brief'].includes(activity)?'notes':activity
   const cadence=actorTiming(id,index).cadence,palm=model.skin.getObjectByName('LPalm')
   const chest=model.skin.getObjectByName('Chest')
-  const row={activity,sleeve:Infinity,hand:Infinity,head:Infinity,front:Infinity,step:0,rise:0}
+  const row={activity,sleeve:Infinity,hand:Infinity,maxGap:-Infinity,head:Infinity,front:Infinity,step:0,rise:0}
   let last,item
   for(let frame=0;frame<600;frame++){
     const t=frame/60
@@ -94,7 +94,8 @@ for(const [id,activity] of cases){
     if(frame%5)continue
     const gaps=measure(model.skin,item,prop)
     for(const key in gaps)row[key]=min(row[key],gaps[key])
-    assert(gaps.hand<.006,`${activity} lost hand contact at ${t}`)
+    row.maxGap=max(row.maxGap,gaps.hand)
+    assert(gaps.hand<.006,`${id} ${activity} at ${t}s, range ${person.range}: hand gap ${gaps.hand*1000} mm`)
     if(prop==='camera'||prop==='tea'){
       const dir=prop==='camera'?v.set(0,1,0):v.set(0,0,-1)
       dir.transformDirection(item.matrixWorld).transformDirection(local)

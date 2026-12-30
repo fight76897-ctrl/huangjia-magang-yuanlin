@@ -20,6 +20,7 @@ import { Capsule } from 'three/addons/math/Capsule.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import { kit,vec } from '../shared/utils/draw.js'
 import { architecture } from '../world/buildings/architecture.js'
+import {gateController,checkpointClear} from '../world/buildings/gate-checkpoint.js'
 import { atmosphere } from '../presentation/lighting/sky.js'
 import { garden } from '../world/vegetation/garden.js'
 import { ground,places,dock,sites,viewpoint,fieldViews,fieldView,danceRoom,teachingFloor } from '../world/map/places.js'
@@ -173,6 +174,7 @@ async function boot(){
   buildWrapBay(k)
   if(small)await loadingStep('正在准备漫游路线…')
   const world=k.finish(),plants=groundcover(scene,trees)
+  const updateGate=gateController(scene)
   const nightEntriesBySite=await nightEntries(scene,sites,world)
   const swans=blackSwans(scene),cats=campusCats(scene),herd=wetlandHerd(scene),nature=wildlife(scene)
   applyOcclusion(scene,courtyardShadows)
@@ -280,7 +282,7 @@ async function boot(){
   let lastMoving=0,runDistance=0,session,restore,detention
   let dive=null,shore=null
   function fitsCar(x,z,yaw){
-    if(garage.active?.mode==='car')return garage.fits(x,z,yaw)
+    if(garage.active?.mode==='car')return checkpointClear(x,z,yaw,garage.active)&&garage.fits(x,z,yaw)
     const dx=Math.sin(yaw),dz=-Math.cos(yaw),y=ground(x,z)
     for(const d of [-1.63,0,1.63])for(const w of [-.83,.83]){
       const a=x+d*dx-w*dz,b=z+d*dz+w*dx
@@ -1354,7 +1356,12 @@ async function boot(){
     const yaw=side?heading-pi/2:followCar.yaw,tilt=side?.038:pitch+fall*.16
     cameraBoost=motor||!canMove?0:T.MathUtils.damp(cameraBoost,T.MathUtils.smoothstep(state.speed||0,2.4,8),4,dt)
     const shoulder=state.shoulder&&!side&&!state.first&&state.mode==='walk'&&!state.swim&&!state.boat
-    shoulderOffset=T.MathUtils.damp(shoulderOffset,shoulder?.46:0,8,dt)
+    // Reveal the checkpoint beside the backpack on the north approach, without turning the player.
+    const gateView=!state.inside&&!state.first&&state.mode==='walk'&&!state.ride&&pos.z>gateway.z+8&&Math.abs(pos.x-gateway.x)<5
+    const framing=gateView?T.MathUtils.smoothstep(pos.z-gateway.z,8,18)*T.MathUtils.smoothstep(Math.cos(yaw),.81,.99)*
+      (1-T.MathUtils.smoothstep(Math.abs(pos.x-gateway.x),1,5)):0
+    const offset=framing*Math.min(.78,camDist*.142)*(camera.aspect<.83?-1:1)
+    shoulderOffset=T.MathUtils.damp(shoulderOffset,shoulder?.46:offset,8,dt)
     vehicleOffset=T.MathUtils.damp(vehicleOffset,driving||state.ride?2:state.bike?.8:0,7,dt)
     let distance=side?clamp(camDist*.65,2.7,6)*Math.max(1,1.06/camera.aspect):camDist*(shoulder?.69:1)+vehicleOffset+cameraBoost*.33+followCar.extra
     const fov=state.lookout?clamp(camDist*13,30,78):side?38:(camera.aspect<.83?68:state.first||state.inside?64:54)+cameraBoost*4+followCar.fov
@@ -1378,10 +1385,11 @@ async function boot(){
     ray.origin.set(pos.x,eyeFloor+lift*.34+(side?.92:1.49),pos.z)
     lag.lerp(vel,1-Math.exp(-dt*9))
     if(!side&&effectsEnabled)ray.origin.addScaledVector(lag,driving?-.013:-.025)
-    if(shoulderOffset>.01){
-      ray.direction.set(Math.cos(yaw),0,Math.sin(yaw))
+    const reach=Math.abs(shoulderOffset)
+    if(reach>.01){
+      ray.direction.set(Math.cos(yaw),0,Math.sin(yaw)).multiplyScalar(Math.sign(shoulderOffset))
       const wall=(state.inside?.world||world).rayIntersect(ray)
-      ray.origin.addScaledVector(ray.direction,wall?clamp(wall.distance-.17,0,shoulderOffset):shoulderOffset)
+      ray.origin.addScaledVector(ray.direction,wall?clamp(wall.distance-.17,0,reach):reach)
     }
     ray.direction.set(-Math.sin(yaw)*Math.cos(tilt),Math.sin(tilt)+(side?0:.51/5.5),Math.cos(yaw)*Math.cos(tilt)).normalize()
     if(state.inside&&ray.direction.y>0){ray.direction.y=Math.min(ray.direction.y,.54);ray.direction.normalize()}
@@ -1664,6 +1672,7 @@ async function boot(){
     }else if(!state.lookout){lookoutTime=0;ui.hideWind()}
     state.raining=isRaining(state)
     vegetableGarden.update(t,state.raining)
+    updateGate(dt,state,mp.remotes)
     plants(t,dt,state)
     if(!state.inside)nature(t,dt,state)
     rhythm.update(t,dt)

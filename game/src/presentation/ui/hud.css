@@ -80,7 +80,7 @@ body:has(#securityStatus:not([hidden])) #campusNotice {top:max(151px,21%)}
 @keyframes hud-pop {from{opacity:0;translate:0 -6px}}
 #hudShortcuts,#hudFooter {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
 #game #hudShortcuts #run {backdrop-filter:none}
-#game:has(#hudPopup:not([hidden])) #identity {visibility:hidden}
+#game:has(#hudPopup:not([hidden])) :is(#identity,#phoneBanner) {visibility:hidden}
 #hudFooter {border-top:1px solid #fff3;margin-top:8px;padding-top:8px}
 #game #hudPopup button {display:flex;position:static;align-items:center;justify-content:flex-start;min-height:43px;width:100%;height:auto;gap:9px;
   margin:0;max-width:none;padding:8px 10px;border:0;border-radius:5px;box-shadow:none;background:transparent;color:#fff;font-weight:500;font-size:14px;line-height:1.35;overflow-wrap:anywhere}

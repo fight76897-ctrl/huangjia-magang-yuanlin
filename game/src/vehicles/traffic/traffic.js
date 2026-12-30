@@ -10,7 +10,7 @@ import {npcFlight} from '../../physics/impact/npc-flight.js'
 
 // Map road, first/last centreline point, clearances from junctions, initial lap fraction.
 const routes=[
-  [441600829,0,1,8,25,.35],       // 校门内侧
+  [441600829,0,1,8,5,.04],        // Turn inside the gate, short of the pedestrian square.
   [441600942,0,6,10,10,.66],     // 春草园至春风园
   [1234356426,0,1,10,10,.12],    // 南方大道
   [1234356430,3,4,9,9,.83],      // 翰林路西段

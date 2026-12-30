@@ -1,4 +1,4 @@
-import {boundary,gate,water,footprints,fields,parks,lanes,plaza,screenWall,flagBase,stadium,culture,tower} from '../../world/map/layout.js'
+import {boundary,gate,gateway,gatePlaza,gateIsland,gateRails,water,footprints,fields,parks,lanes,plaza,screenWall,flagBase,stadium,culture,tower} from '../../world/map/layout.js'
 import {guide,guideMatch} from '../../world/map/guide.js'
 import {buildingLabels,buildingMatch,buildingStop,labelText,searchable} from './building-labels.js'
 import {labelGroup,landmarkStops} from '../../world/map/landmark-points.js'
@@ -46,8 +46,11 @@ export function maps(trees,state,api,showMap){
   }
   c.lineCap='round';c.lineJoin='round'
   for(const r of lanes){
-    c.beginPath();path(c,r.points);c.lineWidth=r.width;c.strokeStyle=r.wetland?'#be624e':r.foot?'#fff5dc':'#ffffff';c.stroke()
+    // Stop the atlas stroke under the gate; keep its round end at the inscription wall.
+    const points=r.forecourt?[[gatePlaza.x,gatePlaza.near],...r.points.slice(1)]:r.points
+    c.beginPath();path(c,points);c.lineWidth=r.width;c.strokeStyle=r.wetland?'#be624e':r.foot?'#fff5dc':'#ffffff';c.stroke()
   }
+  c.fillStyle='#e6dec6';c.fillRect(gatePlaza.x-gatePlaza.width/2,gatePlaza.near,gatePlaza.width,gatePlaza.far-gatePlaza.near)
   for(const {levels} of lakeSteps){
     for(const f of levels.slice().reverse()){
       area(f.ring,'#e3ded1');c.strokeStyle='#908d80';c.lineWidth=.42;c.stroke()
@@ -61,6 +64,10 @@ export function maps(trees,state,api,showMap){
     c.beginPath();path(c,segment);c.lineWidth=2;c.strokeStyle='#863f31';c.stroke()
   }
   area(gate,'#ae4f37')
+  c.fillStyle='#e6dec6';c.fillRect(gateway.x-7.39,gateway.top,14.78,gateway.d)
+  c.fillStyle='#555e61';c.fillRect(gateIsland.x-gateIsland.half,gateIsland.z-gateIsland.depth,2*gateIsland.half,2*gateIsland.depth)
+  c.fillStyle='#b86851'
+  for(const r of gateRails)c.fillRect(r.x-.35,r.z-r.depth,.7,2*r.depth)
   area(plaza,'#e6dec6')
   area(brickPlaza,'#cf9d87')
   for(const [index,f] of [zijing.lower,zijing.upper].entries()){

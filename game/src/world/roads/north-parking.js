@@ -89,7 +89,7 @@ for(const x of [209.8,227,244.2])bed(x,-43.73,x===227?15.5:10.1,1.75,true)
 for(const x of [210,227,244])bed(x,-87.93,12.6,.52)
 
 // The gate forecourt is separate from the lot at the north end of West Square.
-// DJI_0844 and DJI_0849 show two rows of short-stay spaces facing the central drive.
+// The two strips of short-stay parking sit on the outer edges of the paved square.
 const forecourtCars=[[-1,1,0],[-1,7,2],[1,4,1],[1,10,3]].map(([side,index,model])=>({
   id:`gate-${side<0?'e':'w'}-${index}`,x:1.885+side*23.1,z:14.4+index*2.76,yaw:side<0?0:pi,model,color:palette[model],glass:true,green:false
 }))
@@ -447,9 +447,11 @@ export function gateParking(k){
   k.local(0,0,1,1,1,()=>{
     for(const s of [-1,1]){
       const x=1.885+s*23.1
-      k.box(0x858988,x,-.041,29.58,5.3,.053,33.25,null,false)
-      for(let j=0;j<=12;j++)k.box(0xf4f1e2,x,-.009,13.02+j*2.76,5.26,.012,.095,null,false)
-      for(let j=0;j<12;j++)k.box(0x676968,x+s*1.83,.065,14.4+j*2.76,.19,.13,1.52,null,false)
+      for(let j=0;j<=12;j++){
+        const z=13.02+j*2.76
+        for(const end of [-1,1])k.box(0xf4f1e2,x+end*2.18,.002,z,.78,.008,.095,null,false)
+        if(j<12)k.box(0x676968,x+s*1.83,.065,z+1.38,.19,.13,1.52,null,false)
+      }
     }
     if(k.dynamicFleet)return
     coachwork(k,forecourtCars)

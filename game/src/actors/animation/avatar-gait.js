@@ -2,7 +2,7 @@ import {MathUtils,Vector3,Quaternion,Euler,Matrix4} from 'three'
 import {solveLeg,thigh,shin,soleOffset} from '../../vehicles/bicycle/cycling.js'
 import {gaitSpeeds} from '../../physics/movement/motion.js'
 import {poseRotation} from './avatar-poses.js'
-import {readFoot,rollOver,bendFor,heelPad,toePad} from './stride-data.js'
+import {readFoot,rollOver,bendFor,heelPad,toePad,hinge} from './stride-data.js'
 
 export {heelPad,toePad}
 const {clamp,lerp,smoothstep,euclideanModulo}=MathUtils
@@ -30,6 +30,25 @@ const wrap=a=>Math.atan2(sin(a),cos(a))
 // A shoe in full stance never points more than this far off the ground plane
 // because of noise in the recording.
 const settle=pitch=>pitch*smoothstep(Math.abs(pitch),.03,.15)
+
+// When only the curved toe or heel would catch the next riser, tuck the shoe
+// back onto the tread before planting it. Never move a loaded footprint.
+function fitTread(goal,floor,bearing,scale){
+  const s=sin(bearing),c=cos(bearing),base=floor(goal.x,goal.z)
+  const at=(z,x=0)=>floor(goal.x+scale*(s*z+c*x),goal.z+scale*(c*z-s*x))
+  for(const end of [-.198,.088]){
+    const pad=end<0?hinge.z:.03
+    if(at(pad)>base+.09)continue
+    const clear=z=>Math.max(at(z),at(z,-.062),at(z,.062))<base+.09
+    if(clear(end)||!clear(pad))continue
+    let lo=pad,hi=end
+    for(let i=0;i<5;i++){
+      const mid=(lo+hi)/2
+      if(clear(mid))lo=mid;else hi=mid
+    }
+    goal.x+=scale*s*(lo-end);goal.z+=scale*c*(lo-end)
+  }
+}
 
 function foot(side,at){
   const prefix=side>0?'R':'L',leg=at(prefix+'Thigh'),knee=at(prefix+'Shin'),ankle=at(prefix+'Ankle')
@@ -112,7 +131,8 @@ export function footwork(root,at,player){
       }
     }
     if(pivoting){
-      if(!lifted){
+      // A second solve of the landing frame must not start the opposite step.
+      if(!lifted&&dt>0){
         const l=Math.abs(wrap(yaw+feet[0].heading-feet[0].bearing)),r=Math.abs(wrap(yaw+feet[1].heading-feet[1].bearing))
         if(Math.max(l,r)>.008){lifted=feet[l>r||l===r&&delta>0?0:1];turnTime=0}
       }
@@ -134,6 +154,7 @@ export function footwork(root,at,player){
       goal.set(p.x+horizontal*(c*r.x+s*r.z),p.y,p.z+horizontal*(c*r.z-s*r.x))
       if(support&&!discontinuity&&f.cycle!==n&&!air&&speed>.08&&weight>.2)onStep?.(f.side)
       const landing=!pivoting&&(discontinuity||support&&f.cycle!==n||!weight)
+      if(stairs&&floor&&landing&&support)fitTread(goal,floor,turned,horizontal)
       if(landing){f.lock.copy(goal);f.bearing=turned;f.cycle=n;f.last.setScalar(0)}
       // A change of direction can make a previous foothold unreachable. Lift
       // and collect the foot rather than pulling the pelvis through the floor.
@@ -191,12 +212,15 @@ export function footwork(root,at,player){
       const worldX=(goal.x-p.x)/horizontal,worldZ=(goal.z-p.z)/horizontal
       goal.set(c*worldX-s*worldZ,level,s*worldX+c*worldZ).add(pad)
       if(pivoting){if(f===lifted)goal.y+=.061*sin(PI*turnTime)**2}
-      else if(!support)goal.y+=r.h*lerp(Math.min(1,.45+.55*warp),1,run)+f.recovery*weight*Math.min(.115,Math.abs(rise)*.64)
+      else if(!support){
+        const clearance=r.h*lerp(Math.min(1,.45+.55*warp),1,run)+f.recovery*weight*Math.min(.115,Math.abs(rise)*.64)
+        goal.y+=clearance
+        // The rocker assumes a bent toe. Only uncurl the free toe as far as its clearance allows.
+        f.bend-=Math.min(.75*f.bend*smoothstep(sw,.04,.34),clearance/(hinge.z-toePad))
+      }
       if(collect*f.side>0)goal.y+=.051*Math.abs(collect)
       if(support&&!pivoting)goal.y+=.036*release*(1-release)*4
-      // The toes relax once the shoe has left the ground.
-      if(!support)f.bend*=1-.75*smoothstep(sw,.04,.34)
-      if(recorded&&!pivoting&&!air&&(landing||!support)){
+      if(recorded&&!pivoting&&!air&&(!support||landing&&!stairs)){
         // The leg decides how far ahead the shoe can land. The hips do not dive for it.
         offset.copy(f.leg.position).applyQuaternion(pelvis.quaternion).add(pelvis.position);offset.y+=ride
         const dx=goal.x-offset.x,dz=goal.z-offset.z,span=Math.hypot(dx,dz)
@@ -204,6 +228,17 @@ export function footwork(root,at,player){
         if(span>far){
           const shift=far/span-1,sx=dx*shift,sz=dz*shift
           goal.x+=sx;goal.z+=sz
+          // A shortened stride on a slope must follow the same contact plane.
+          if(slope||bank){
+            const normal=axis.set(0,1,0).applyQuaternion(f.ground)
+            goal.y-=(normal.x*sx+normal.z*sz)/normal.y
+          }
+          // On descent, drawing the free heel back can put it over the higher tread again.
+          if(stairs&&floor){
+            const x=p.x+horizontal*(c*goal.x+s*goal.z),z=p.z+horizontal*(c*goal.z-s*goal.x)
+            const step=Math.max(floor(x-.198*horizontal*bs,z-.198*horizontal*bc),floor(x+.088*horizontal*bs,z+.088*horizontal*bc))
+            goal.y+=Math.max(0,step-elevation)/scale
+          }
           if(landing){f.lock.x+=horizontal*(c*sx+s*sz);f.lock.z+=horizontal*(c*sz-s*sx)}
         }
       }
@@ -224,7 +259,7 @@ export function footwork(root,at,player){
     ride=lastPhase===undefined?wanted:MathUtils.damp(ride,wanted,2+20*Math.min(1,load),dt)
     pelvis.position.y+=ride*(1-air)
     for(const f of feet){
-      if(!f.load)continue
+      if(!f.load&&!f.planted)continue
       // Never beyond the reach of a leg that stands on the ground.
       offset.copy(f.leg.position).applyQuaternion(pelvis.quaternion)
       pelvis.position.y=Math.min(pelvis.position.y,f.goal.y-offset.y+Math.sqrt(Math.max(.04,reach*reach-f.away)))

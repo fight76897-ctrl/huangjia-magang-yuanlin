@@ -1,5 +1,7 @@
 # MGCollege 第三輪：校園成長、角色委託與駕駛
 
+> 本文保留第三輪交付時的狀態。後續北門整合與 15 項失敗的修復、複測和實機畫面，另見[北門整合報告](../verification/north-gate/regressions.md)。
+
 `feat/gta-phase3` 從第二輪 `87e9114` 開出。因 `main` 尚未包含 #7，本次以 `feat/gta-phase2` 為合併目標，只比較第三輪，**不自動合併或發布**。北門工程獨立保留，不在本次差異內。
 
 **候選頁可離線單人遊玩。** `game/dist/index.html` 為唯一建置產物，56,386,288 bytes，SHA-256 `b5dd7cb371dd9a7bab2752331bb84b956c9441321e6770dfb1d650ddf1cb9fa0`。沒有新增 npm 依賴、執行 `release:offline` 或更新根目錄的 `MGCollege.html`、`MGCollege.zip`。已知限制集中在音源缺口、純軟體渲染和 15 份兩版都未通過的舊檢查。

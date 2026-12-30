@@ -9,6 +9,7 @@ import {levelShoulders,shoulderRest} from '../animation/shoulder-line.js'
 import {prepareFingers,fingerPose} from '../rig/fingers.js'
 import {tuckArms} from '../rig/sleeves.js'
 import {matchSkinTone} from '../wardrobe/skin-tone.js'
+import {prepareEyelids} from '../animation/eyelids.js'
 import {stepSurface,gaitBlend,speeds} from '../../physics/movement/motion.js'
 import {canSwim} from '../../physics/movement/lake-entry.js'
 import {actorBytes} from '../assets/actor-data.js'
@@ -63,6 +64,7 @@ export async function prepareAvatar(){
       o.boundingSphere=new T.Sphere(new T.Vector3(0,.9,0),1.55)
     })
     matchSkinTone(asset.scene)
+    prepareEyelids(asset.scene)
     prepareFingers(asset.scene)
     tuckArms(asset.scene)
     levelShoulders(asset.scene,asset.animations)

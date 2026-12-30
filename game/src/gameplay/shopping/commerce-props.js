@@ -69,6 +69,7 @@ export function commerceProps(state,audio,carts){
   function attach(hero){
     const {root}=hero,at=name=>root.getObjectByName(name)
     rig={root,avatar:hero.avatar,umbrella:at('Umbrella'),body:at('Torso'),skirts:['PleatsM','PleatsF'].map(at),
+      armsF:at('ArmsF'),
       right:at('RightShoulder'),left:at('LeftShoulder'),elbow:at('RightElbow'),
       hand:at('RightHand'),other:at('LeftHand'),head:at('Head'),palm:at('RPalm'),otherPalm:at('LPalm')}
   }
@@ -134,7 +135,7 @@ export function commerceProps(state,audio,carts){
     rig.root.worldToLocal(cash.position)
     rig.hand.rotation.set(Math.PI/2,-Math.PI/2,0);orient(rig.hand)
     rig.avatar?.sync(true)
-    anchor(v,rig.palm,rig.hand,-.075*(rig.avatar?.model.scale.x??1),.105)
+    anchor(v,rig.palm,rig.hand,(rig.armsF?.visible?-.066:-.073)*(rig.avatar?.model.scale.x??1),.105)
     cash.position.lerp(v,smoothstep(u,.89,1.22))
     cash.scale.setScalar(out*(1-smoothstep(u,1.94,2.22)))
     if(!tx.rustled&&age>.78){audio.event('page');tx.rustled=true}
@@ -155,7 +156,8 @@ export function commerceProps(state,audio,carts){
         const book=rig.book??=rig.body.getObjectByName('PoseBook')
         if(!book?.visible)return
         const pen=prop('pens',book)
-        pen.rotation.set(2.35,0,-.3+.035*Math.sin(9*t))
+        // Pivot at the nib so the barrel clears the cuff while writing.
+        pen.rotation.set(2.23,0,-.24+.035*Math.sin(9*t))
         pen.position.set(0,.062,0).applyQuaternion(pen.quaternion).add(v.set(.16,.018,.04))
       }
       return
@@ -183,12 +185,17 @@ export function commerceProps(state,audio,carts){
       orient(rig.hand)
     }
     hero.avatar?.sync(true)
+    // Short sleeves use a different palm mesh with a shallower grip.
+    const slim=rig.armsF?.visible
     if(basket){
       const handle=prop('basket')
-      anchor(handle.position,rig.otherPalm,rig.other,.069,.069)
+      anchor(handle.position,rig.otherPalm,rig.other,slim?.062:.069,.069)
       if(Object.keys(cart).length)prop('groceries').position.copy(handle.position)
     }
-    if(gear)anchor(prop(held.item.id).position,rig.palm,rig.hand,ball?-.162:-.071,ball?.033:.069)
+    if(gear){
+      const grip=ball?(slim?-.157:-.162):(slim?-.063:-.071)
+      anchor(prop(held.item.id).position,rig.palm,rig.hand,grip,ball?.033:.069)
+    }
   }
   return {tick,transfer,equip,equipped,putAway,syncHands}
 }

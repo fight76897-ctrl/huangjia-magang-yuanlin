@@ -42,7 +42,8 @@ import {campusTank} from '../car/campus-tank.js'
 const cells=new Map(),cell=(x,z)=>x*10000+z
 for(const lane of lanes)for(let i=1;i<lane.points.length;i++){
   const a=lane.points[i-1],b=lane.points[i],r=lane.width/2
-  const part={a,b,r,kind:lane.wetland?'wood':lane.foot||lane.steps?'stone':'asphalt'}
+  const part={a,b,r,kind:lane.wetland?'wood':lane.foot||lane.steps?'stone':'asphalt',
+    maxZ:lane.id===441600829?b[1]+.12:Infinity}
   for(let x=Math.floor((Math.min(a[0],b[0])-r)/20);x<=Math.floor((Math.max(a[0],b[0])+r)/20);x++){
     for(let z=Math.floor((Math.min(a[1],b[1])-r)/20);z<=Math.floor((Math.max(a[1],b[1])+r)/20);z++){
       const id=cell(x,z)
@@ -57,8 +58,8 @@ export function surfaceAt({inside,boat,deck,pos:{x,z}},sites){
   if(inside)return inside.surface==='wood'?'wood':'stone'
   if(deck?.roof)return 'wood'
   if(deck||onLakeSteps(x,z))return 'stone'
-  for(const {a,b,r,kind} of cells.get(cell(Math.floor(x/20),Math.floor(z/20)))||[]){
-    if(segmentDistance(x,z,a,b)<=r)return kind
+  for(const {a,b,r,kind,maxZ} of cells.get(cell(Math.floor(x/20),Math.floor(z/20)))||[]){
+    if(z<=maxZ&&segmentDistance(x,z,a,b)<=r)return kind
   }
   if(contains(plaza,x,z))return 'stone'
   if(paving.some(([a,b,w,d])=>Math.abs(x-a)<w/2&&Math.abs(z-b)<d/2)||sites.some(s=>Math.hypot(x-s.x,z-s.z)<7))return 'stone'

@@ -350,7 +350,7 @@ function walkingCouple(parent,world,roam=0){
     const turn=smoothstep(kiss,0,1),lean=turn*beat(time,10.25,13.7,1.24)
     phase=split||q.spread?'apart':cover>0?'umbrella':lean>.94?'kiss':turn?'turn':'walk'
     umbrella.visible=cover>.04
-    const floor=ground(x,z),spacing=.33-.004*together-.105*turn-.04*lean
+    const floor=ground(x,z),spacing=.33-.004*together-.105*turn
     umbrella.rotation.y=yaw
     umbrella.position.set(x+.18*cos(yaw)-.26*sin(yaw),floor+2.006+.016*sin(5*t)+.43*(1-together),z-.18*sin(yaw)-.26*cos(yaw))
     umbrella.scale.x=1.14*together;umbrella.scale.z=1.06*together
@@ -390,8 +390,10 @@ function walkingCouple(parent,world,roam=0){
     }
     if(turn){
       // The shorter one stands on tiptoe, the taller one bends down for the rest.
-      const rise=lipGap(people).y,low=people[rise>0?0:1]
+      const rise=lipGap(people).y,low=people[rise>0?0:1],high=people[rise>0?1:0]
       tiptoe(low,Math.min(.05,Math.abs(rise)*.5)*lean)
+      // Share the remaining height difference with the neck before bending the torso.
+      high.head.rotateX(-Math.min(.93,Math.max(0,Math.abs(rise)-.04)*5.25)*lean)
       stoop(people,lean)
       const [a0,a1]=lipPlaces
       for(const [i,p] of people.entries()){
