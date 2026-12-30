@@ -191,7 +191,7 @@ export function gridSlot(slot,mode){
 
 // A shared seed and fixed clock give each friend the same computer finish times,
 // including when the host leaves or the local driver finishes before the field.
-export function computerField(race,players,seed=0,wins=0){
+export function computerField(race,players,seed=0,wins=0,decide){
   const c=course(race.track??race.id),total=c.length*race.laps,{max:top,accel}=speeds[race.mode]
   const names=[...new Set([race,...races].flatMap(r=>r.rivals.map(([name])=>name)))]
   const drivers=players.map((p,slot)=>({...p,slot})).filter(p=>p.bot).map((p,i)=>{
@@ -217,7 +217,7 @@ export function computerField(race,players,seed=0,wins=0){
         for(const q of drivers){
           const gap=q.s-r.s
           if(q===r||q.done!=null||gap<=0||gap>spacing+6||Math.abs(q.lane-r.lane)>=width)continue
-          if(r.s>0&&r.want===r.lane&&r.v>q.v+.2&&!drivers.some(b=>b!==r&&b.done==null&&
+          if(r.s>0&&r.want===r.lane&&r.v>q.v+.2&&(!decide||decide(r.slot,frame))&&!drivers.some(b=>b!==r&&b.done==null&&
             Math.abs(b.s-r.s)<spacing+2&&(Math.abs(b.lane+r.want)<width||b.want===-r.want)))r.want=-r.want
           if(gap<spacing)r.v=Math.min(r.v,q.v)
         }
@@ -258,7 +258,8 @@ export function racing(kit){
     state.crowdDensity=Math.min(crowd,.28);state.trafficDensity=0;state.run=state.racing=true
     const factory=race.mode==='car'&&kit.garage.previewCar?.()
     const car=race.mode==='car'&&(factory||hero.root.getObjectByName('PlayerCar'))
-    const ai=versus?.ai??computerField(race,Array.from({length:seats-1},()=>({bot:true})),Math.floor(Math.random()*1009),book.data[race.id].wins)
+    const road=versus?.road??options.road,seed=versus?0:Math.floor(Math.random()*1009)
+    const ai=versus?.ai??computerField(race,Array.from({length:seats-1},()=>({bot:true})),seed,book.data[race.id].wins,road?.decisions(seed))
     const field=ai.drivers
     for(const [i,r] of field.entries()){
       r.model=car?paintedCar(scene,car,r.color,factory?0x25b8a0:kit.garage.active?.color,r.profile):rider(scene,2*(i%4)+(race.mode==='bike'?1:0),who(r.profile))
@@ -288,6 +289,7 @@ export function racing(kit){
     }
     showGates()
     const mission={id:'race',icon:'Trophy',title:race.name,color:0xffd27a,course:c,
+      roadPaused:road?.tick,
       get progress(){return T.MathUtils.clamp(progress,0,total)},
       get goal(){c.at(distanceAt(next),o);return {x:o.x,z:o.z}},
       get goalLabel(){return `第 ${place} / ${versus?versus.size():field.length+1} 名`},
@@ -382,6 +384,7 @@ export function racing(kit){
       }
     }
     function end(){
+      road?.stop()
       state.hold=state.run=state.racing=false;if(state.hull)state.hull.others=null;state.crowdDensity=crowd;state.trafficDensity=cars
       for(const r of field)r.model.root.removeFromParent()
       kit.gates.hide();kit.clear(mission)
@@ -400,7 +403,7 @@ export function racing(kit){
       const fresh=!race.custom&&book.add(race.id,result,rank),prize=race.prize[rank-1]??0
       if(prize)kit.account.earn(`${race.name} · 第 ${rank} 名`,prize)
       memory.set('race:runs',(memory.get('race:runs')||0)+1);if(rank===1)memory.set('race:wins',(memory.get('race:wins')||0)+1)
-      state.progress?.award('race',{won:rank===1})
+      const xp=state.progress?.award('race',{won:rank===1})??0
       end();ui.chime(rank===1?1319:784,.5,.12);if(rank===1)kit.celebrate()
       ui.panel('race','Trophy',race.name,`<p class="speech">${rank===1?'冲线第一！':rank===2?'就差一点点，第二名。':rank===3?'站上领奖台了，不过……':'这回没进前三。'}</p>${rank>1?`<p class="mi-tease"><b>${table[0].name}</b>${raceTaunt(table[0].name,memory.get('race:runs'))}</p>`:''}
         <table class="mi-bill">${table.map((r,i)=>`<tr${r.me?' class="me"':''}><td>${i+1}. ${r.name}</td><td>${clockText(r.time)}</td></tr>`).join('')}${penalty?`<tr><td>含加时</td><td>${penalty} 秒</td></tr>`:''}<tr><th>奖金</th><th>¥${prize}</th></tr></table>
@@ -408,10 +411,15 @@ export function racing(kit){
       document.querySelector('#overlay').className='compact'
       document.querySelector('#mi-stop').onclick=ui.close
       document.querySelector('#mi-next').onclick=()=>{ui.close();begin(base,null,options)}
+      if(road){
+        const buttons=document.querySelector('#mi-next').parentElement
+        road.result({place:rank,seconds:result,xp,root:buttons.parentElement,buttons})
+      }
       if(!race.custom&&race.id==='ring'&&rank===1)kit.tell({from:'车队阿凯',icon:'Trophy',text:'可以啊。晚上十点以后敢不敢再来一圈？灯一开，才叫比赛。',action:'races',label:'看看赛事'},'race:night')
     }
     rivals(0,0)
     kit.begin(mission)
+    road?.start(()=>mission.cancel())
     return true
   }
   return {book,begin,open,why}

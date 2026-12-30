@@ -873,7 +873,7 @@ async function boot(){
   }
   state.progress=createProgress({state,memory,notice:ui.notice,sound:ui.sound})
   mp=createMultiplayer({scene,world,hero,state,look,ui,bridge,getLift:()=>lift})
-  party=createParty({mp,progress:state.progress,account:ui.commerce.account,onInvite:box=>quests?.phone.invite(box),notice:ui.notice,chime:ui.chime,
+  party=createParty({mp,memory,progress:state.progress,account:ui.commerce.account,onInvite:box=>quests?.phone.invite(box),notice:ui.notice,chime:ui.chime,
     launch:partyLaunch,compete:contestLaunch,drive:raceLaunch,finish,ready:game=>partyReady()&&!quests?.current?.fps&&!(game?.race&&quests?.current),
     look:()=>({...look(),female:!!memory.get('female')}),name:()=>mp.room.name})
   mp.session.party=()=>{ui.close();party.open()}
@@ -1636,7 +1636,7 @@ async function boot(){
     if(!load.hidden&&load.classList.contains('ready')){prev=now;return}
     const elapsed=clamp((now-prev)*.001,.001,.12),dt=elapsed*(state.wheelOpen?.18:1);prev=now
     if(quests.story.film.render(now,renderer))return
-    if(state.paused||document.hidden)return
+    if(state.paused||document.hidden||quests.current?.roadPaused?.(dt))return
     ui.soundtrack(session?.mode)
     adaptQuality(elapsed)
     t+=dt

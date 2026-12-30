@@ -20,7 +20,7 @@ export function friendRace({kit,id,config,net,done,chime}){
     s:gridSlot(slot,race.mode).s,time:null,left:false}]))
   const self=rows.get(me)
   if(!self||self.bot||rows.size!==config.players.length)return null
-  const ai=computerField(race,config.players,config.seed)
+  const ai=computerField(race,config.players,config.seed,0,done.road?.decisions(config.seed))
   const others=()=>[...rows.values()].filter(r=>r.id!==me&&!r.left)
   const peers=()=>others().filter(r=>!r.bot)
   const tell=data=>{for(const r of peers())net.send({...data,sid:config.sid},r.id)}
@@ -64,6 +64,7 @@ export function friendRace({kit,id,config,net,done,chime}){
       node('div',{},...[again,back].filter(Boolean)),
       ...(host?[]:[node('p',{textContent:'房主可以再开一局'})]))
     result.hidden=false
+    if(self.time!=null)done.road?.result({place:at+1,seconds:self.time,xp:done.xp,root:result,buttons:back.parentElement})
   }
 
   function signal(){
@@ -112,6 +113,7 @@ export function friendRace({kit,id,config,net,done,chime}){
 
   // What the race itself asks of the friends, every frame.
   const versus={
+    road:done.road,
     slot:self.slot,ai,elapsed,
     go:()=>go,
     report(s){
@@ -141,6 +143,7 @@ export function friendRace({kit,id,config,net,done,chime}){
   function close(){
     if(closed)return
     closed=true;clearInterval(timer);clearTimeout(expiry)
+    done.road?.stop()
     board.remove();result.remove()
     // Closed from outside while still driving: the race goes with the board.
     if(!over&&rows.get(me).time==null)mine()?.timeUp?.()

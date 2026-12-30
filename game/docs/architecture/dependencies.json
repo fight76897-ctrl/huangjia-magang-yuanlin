@@ -699,7 +699,9 @@
   ],
   "src/gameplay/party/contest.css": [],
   "src/gameplay/party/contest.js": [
-    "src/gameplay/party/contest.css"
+    "src/gameplay/party/contest.css",
+    "src/gameplay/party/tour-ui.js",
+    "src/gameplay/party/tour.js"
   ],
   "src/gameplay/party/games/bomb-tag.js": [
     "src/gameplay/party/arena.js",
@@ -820,7 +822,9 @@
     "src/gameplay/party/stage.js",
     "src/gameplay/party/stakes.css",
     "src/gameplay/party/stakes.js",
-    "src/gameplay/party/table.js"
+    "src/gameplay/party/table.js",
+    "src/gameplay/party/tour-ui.js",
+    "src/gameplay/party/tour.js"
   ],
   "src/gameplay/party/race-preview.js": [
     "src/gameplay/missions/race.js",
@@ -833,13 +837,18 @@
     "src/gameplay/multiplayer/remote-players.js",
     "src/gameplay/party/arena.js",
     "src/gameplay/party/party.css",
+    "src/gameplay/party/tour-ui.js",
+    "src/gameplay/party/tour.js",
     "src/gameplay/sports/court/court-pad.js"
   ],
   "src/gameplay/party/stakes.css": [],
   "src/gameplay/party/stakes.js": [],
   "src/gameplay/party/table.css": [],
   "src/gameplay/party/table.js": [
-    "src/gameplay/party/table.css"
+    "src/gameplay/party/arena.js",
+    "src/gameplay/party/table.css",
+    "src/gameplay/party/tour-ui.js",
+    "src/gameplay/party/tour.js"
   ],
   "src/gameplay/party/tables/gomoku.js": [],
   "src/gameplay/party/tables/landlord.js": [
@@ -848,6 +857,14 @@
   "src/gameplay/party/tables/rps.js": [],
   "src/gameplay/party/tables/uno.js": [
     "src/gameplay/party/arena.js"
+  ],
+  "src/gameplay/party/tour-ui.js": [
+    "src/gameplay/party/tour.css",
+    "src/gameplay/party/tour.js"
+  ],
+  "src/gameplay/party/tour.css": [],
+  "src/gameplay/party/tour.js": [
+    "src/shared/utils/random.js"
   ],
   "src/gameplay/photography/album.js": [],
   "src/gameplay/photography/photography.css": [],
