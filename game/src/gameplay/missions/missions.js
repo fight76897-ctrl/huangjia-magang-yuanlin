@@ -138,7 +138,8 @@ export function missions({scene,world,state,hero,camera,named,actors,ui,api,gara
     if(!goal||state.inside&&Math.abs((goal.y??state.pos.y)-state.pos.y)>6){light.hide();arrows.hide();lastRoute=null;return null}
     if(Math.hypot(goal.x-target.x,goal.z-target.z)>3||!lastRoute){target.x=goal.x;target.z=goal.z;routeAt=-Infinity}
     if(state.inside)return light.hide(),arrows.hide(),{remaining:Math.hypot(goal.x-state.pos.x,goal.z-state.pos.z)}
-    if(current.path){light.hide();if(current.path.length<2)arrows.hide();else arrows.lay(current.path,t,current.color);return {remaining:Math.hypot(goal.x-state.pos.x,goal.z-state.pos.z)}}
+    const path=current.path
+    if(path){light.hide();if(path.length<2)arrows.hide();else arrows.lay(path,t,current.color);return {path,remaining:Math.hypot(goal.x-state.pos.x,goal.z-state.pos.z)}}
     light.show(goal.x,goal.z,current.color)
     if(t-routeAt>.35){
       routeAt=t
@@ -147,7 +148,7 @@ export function missions({scene,world,state,hero,camera,named,actors,ui,api,gara
       lastRoute=route(state.pos,hooked)
     }
     if(lastRoute)arrows.lay([[state.pos.x,state.pos.z],...lastRoute.path.slice(1)],t,current.color);else arrows.hide()
-    return {remaining:lastRoute?.remaining??Math.hypot(goal.x-state.pos.x,goal.z-state.pos.z)}
+    return {path:lastRoute?.path,remaining:lastRoute?.remaining??Math.hypot(goal.x-state.pos.x,goal.z-state.pos.z)}
   }
   let way=null,drawAt=-1
   function draw(){
@@ -175,6 +176,7 @@ export function missions({scene,world,state,hero,camera,named,actors,ui,api,gara
     current?.update(t,dt,speed)
     way=guide(t)
     const at=current?.goal;state.goalMark=at?{x:at.x,z:at.z}:null
+    state.goalPath=way?.path
     if(carrying)bag.update(state)
     light.update(t,camera.position);dust.update(dt);show.update(t,dt)
     ribbon.update(t,state.pos,-hero.root.rotation.y,speed,gear.has('trail')&&!state.inside&&state.mode!=='walk'&&!state.tank)

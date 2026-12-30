@@ -62,7 +62,7 @@ export function interfaceFor(trees,state,api){
   function soundtrack(phase){audio.select(trackFor(state,focused,phase))}
   const close=()=>dialog.close()
   const cmd=(id,i,label,primary=false)=>`<button id="${id}" class="cmd ${primary?'primary':''}">${i?`<i data-i="${i}"></i>`:''}${label}</button>`
-  let focused='',clearPanel,atlas
+  let focused='',clearPanel
   function panel(id,i,title,body,back){
     clearPanel?.();clearPanel=null
     api.clear();state.paused=true;focused=id;soundtrack()
@@ -288,8 +288,7 @@ export function interfaceFor(trees,state,api){
     $('#sites').onclick=buildings
     $('#sites').insertAdjacentHTML('beforebegin',cmd('open3D','Orbit','上帝视角'));decorate()
     $('#open3D').onclick=()=>{close();api.overview()}
-    atlas??=maps(trees,state)
-    clearPanel=atlas.full($('#bigmap'),goToGuide);decorate()
+    clearPanel=atlas.full($('#bigmap'),goToGuide,close);decorate()
     $('#book').onclick=journal
   }
   function goToGuide(p){api.travel(p);cameraLabel();close()}
@@ -634,6 +633,7 @@ export function interfaceFor(trees,state,api){
   }
   for(const [id,fn] of Object.entries(actions))$('#'+id).onclick=()=>{fn();document.activeElement?.blur()}
   const hudControls=hud({state,api,actions})
+  const atlas=maps(trees,state,api,campus,notice)
   const fireButton=$('#tankFire')
   const alert=document.createElement('div'),alertText=document.createElement('span')
   alert.id='securityStatus';alert.hidden=true;alert.append(icon('ShieldAlert'),alertText);$('#game').append(alert)
@@ -643,6 +643,7 @@ export function interfaceFor(trees,state,api){
   }
   function update(t,speed){
     const {inside,near,boat,hour}=state
+    atlas.update()
     fireButton.hidden=!state.tank
     fireButton.disabled=!state.saluteReady
     alert.hidden=!state.securityLabel

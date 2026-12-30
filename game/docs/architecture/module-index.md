@@ -26,6 +26,7 @@
 | 更換房間配色與擺設 | [配色與地面](../../src/world/interiors/room-themes.js)、[擺設](../../src/world/interiors/room-decor.js) | 按樓、樓層和名稱分配，保留門、座位與互動點的位置 |
 | 增加商店商品 | [商品表](../../src/gameplay/shopping/commerce-catalog.js)、[錢包](../../src/gameplay/economy/commerce-wallet.js) | 追加穩定 ID、分類和整數金額，檢查架位、結帳、餘額及物品持久化。 |
 | 修改建築 | [建築組裝](../../src/world/buildings/architecture.js)、[校園座標](../../src/world/map/layout.js)、[校園考證](../campus/Campus-evidence.md) | 從專屬建築檔調整外觀。核對入口、樓層、道路與可行走區。 |
+| 修改室內房型 | [房型註冊表](../../src/world/interiors/rooms/registry.js)、[樓層與尺寸](../../src/world/interiors/rooms/profile.js)、[宿舍範例](../../src/world/interiors/rooms/dorm.js) | 依順序選用 `builder(k,ctx)`，只有明確回傳 `false` 才繼續匹配。共用外殼與釋放仍在 [interior](../../src/world/interiors/interior.js)。用 `node tests/world/interior-snapshot.mjs` 與重構前的[原版快照](../../tests/world/interior-snapshot.json)比對，再跑 `npm run test:teaching` 及 `npm run test:offline`。 |
 | 優化遊戲幀率 | [主循環](../../src/core/main.js)、[人流](../../src/actors/npc/crowds.js)、[角色陰影](../../src/presentation/lighting/character-shadows.js) | 在相同相機、天氣、人口及畫質下量測 `frame`、`resize` 和自動畫質，記錄裝置與解析度。 |
 
 ## 模組責任
