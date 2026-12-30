@@ -1,0 +1,66 @@
+#dm-case-open,#dm-cases{pointer-events:auto;font-variant-numeric:tabular-nums;box-sizing:border-box}
+#demolitionHud #dm-case-open{
+  position:absolute;left:var(--dm-pad,14px);top:calc(max(14px,env(safe-area-inset-top)) + 123px);
+  display:grid;grid-template-columns:20px 1fr;grid-template-rows:17px 16px;gap:0 8px;
+  align-items:center;text-align:left;height:46px;padding:5px 12px;color:#fff;
+  background:#092b2df2;border:1px solid #ceeadd59;border-radius:7px;box-shadow:0 3px 12px #09212730;
+  font-size:13px;font-weight:700;line-height:1.2;white-space:nowrap
+}
+#dm-case-open svg{grid-row:1/3;width:20px;height:20px;color:#85e4cc}
+#dm-case-open strong{font-size:13px;line-height:17px}
+#dm-case-open span{color:#b6e2d8;font-size:12px;line-height:16px;font-weight:500}
+#dm-case-open[data-state=active]{min-width:148px}
+#dm-case-open[data-state=closed] :is(svg,span){color:#ffdd87}
+#demolitionHud #dm-case-open:hover{background:#174d48}
+#demolitionHud:has(.dm-end:not([hidden])) #dm-case-open{display:none}
+/* On tall phones the charge strip already occupies the line below the header. */
+@media(max-width:900px) and (min-height:501px){
+  #demolitionHud #dm-case-open{top:calc(max(14px,env(safe-area-inset-top)) + 160px)}
+}
+@media(max-width:900px) and (max-height:500px){
+  #demolitionHud #dm-case-open{top:calc(max(14px,env(safe-area-inset-top)) + 110px);padding-inline:9px}
+}
+
+#dm-cases{
+  width:min(434px,calc(100vw - 24px));margin:auto;padding:10px 18px 16px;
+  max-height:calc(100dvh - max(12px,env(safe-area-inset-top)) - max(12px,env(safe-area-inset-bottom)));
+  overflow:auto;overscroll-behavior:contain;touch-action:pan-y;line-height:1.45;
+  background:#0d3032;border:1px solid #85b5ac;border-radius:8px;color:#f4fffc;
+  box-shadow:0 16px 52px #031c2373;font-size:14px
+}
+#dm-cases::backdrop{background:#051b22a6}
+#dm-cases button{display:flex;align-items:center;gap:10px;min-height:44px;font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
+#dm-cases button:focus-visible,#dm-case-open:focus-visible{outline:3px solid #ffda77;outline-offset:2px}
+#dm-cases .dc-heading,#dm-cases .dc-actions{display:flex;align-items:center;gap:10px}
+#dm-cases h3{font-size:18px;margin:0;color:#ffdf8d}
+#dm-cases .dc-heading span{font-size:12px;color:#bcdfd9}
+#dm-cases .dc-heading button{width:44px;justify-content:center;margin-left:auto;border-radius:6px}
+#dm-cases .dc-files{border-bottom:1px solid #92c6bd40}
+#dm-cases .dc-files button{width:100%;text-align:left;padding:12px 6px;justify-content:flex-start;border-top:1px solid #92c6bd40;touch-action:pan-y}
+#dm-cases .dc-files svg{color:#86e1c6;flex:none;width:21px;height:21px}
+#dm-cases .dc-files strong{font-size:15px;font-weight:700}
+#dm-cases .dc-files span span{display:block;font-size:13px;color:#c2dedb;margin-top:2px}
+#dm-cases .dc-files em{display:flex;align-items:center;gap:4px;margin-left:auto;flex:none;font:inherit;font-size:13px;font-weight:700;color:#ffdf8d}
+#dm-cases .dc-files em svg{width:16px;height:16px}
+#dm-cases .dc-files [aria-current=true]{background:#1c514c}
+#dm-cases .dc-files button:disabled{cursor:default;color:#bcd5ce}
+#dm-cases .dc-files button:disabled em{color:#91e3cb}
+#dm-cases .dc-heading button:hover,#dm-cases .dc-files button:enabled:hover{background:#23605a}
+#dm-cases p{font-size:13px;color:#ffdf8d;margin:10px 0 0}
+#dm-cases p:empty{display:none}
+#dm-cases .dc-actions{margin-top:12px;justify-content:flex-end}
+#dm-cases .dc-actions button{justify-content:center;padding:0 14px;border-radius:6px;font-weight:700;background:#24544f}
+#dm-cases .dc-actions .dc-drop{margin-right:auto;background:none;color:#ffc2aa}
+#dm-cases .dc-actions .dc-confirm{background:#ffda77;color:#172f30}
+@media(max-width:380px){
+  #dm-cases{padding-inline:12px}
+  #dm-cases .dc-files button{gap:7px;padding-inline:2px}
+  #dm-cases .dc-files em svg{display:none}
+  #dm-cases .dc-actions button{padding-inline:10px}
+}
+@media(max-height:460px){
+  #dm-cases{width:min(540px,calc(100vw - 32px));padding-block:4px 8px}
+  #dm-cases .dc-files button{padding-block:6px}
+  #dm-cases .dc-files span span{margin-top:0;font-size:12px}
+  #dm-cases .dc-actions,#dm-cases p{margin-top:6px}
+}

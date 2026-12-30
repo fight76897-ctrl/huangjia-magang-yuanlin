@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {joint,part} from '../../actors/avatar/avatar-mesh.js'
 import {boundary,contains,ground,segmentDistance} from '../../world/map/layout.js'
+import {gearHeight,parkedPitch,touchdown} from './landing.js'
 
 const {clamp,damp}=T.MathUtils
 const radius=6.5,ceiling=115
@@ -290,29 +291,35 @@ function clearance(map){
   }
 }
 
-export function createJet({group,map,camera,small}){
+export function createJet({group,map,camera,small,garage}){
   const {root,body,main,tail,chin,muzzle,pods,glow}=airframe(group)
   const position=root.position,velocity=new T.Vector3(),eye=new T.Vector3(),origin=new T.Vector3()
   let nextPod=0
   const saved={eye:new T.Vector3(),rotation:new T.Quaternion()}
   let active=false,disposed=false,time=0,heading=0,follow=0,tilt=0,thrust=0,raise=0,viewStep=0,floor
+  const site=touchdown(map,garage,radius)
+  let settled=false,automatic=false,blocked=false,padHeight=null,lastProbe=-1,spin=1
+  const parked=()=>!active&&root.visible
+  const near=pos=>parked()&&Math.hypot(pos.x-position.x,pos.z-position.z)<5.6
   root.visible=false
 
   function launch(pos,yaw){
     if(disposed||active)return false
-    position.copy(pos)
+    const point=pos.clone()
     // A walker can be closer to the fence than the rotor tips allow.
     if(!inside(pos.x,pos.z)){
       let found=false
       for(let r=2;r<=24&&!found;r+=2)for(let i=0;i<16;i++){
         const x=pos.x+r*Math.sin(i*Math.PI/8),z=pos.z-r*Math.cos(i*Math.PI/8)
-        if(inside(x,z)){position.set(x,pos.y,z);found=true;break}
+        if(inside(x,z)){point.set(x,pos.y,z);found=true;break}
       }
       if(!found)return false
     }
-    floor=clearance(map)
-    position.y=Math.max(pos.y+17,floor(position.x,position.z)+4)
-    if(position.y>ceiling)return false
+    const test=clearance(map)
+    point.y=Math.max(pos.y+17,test(point.x,point.z)+4)
+    if(point.y>ceiling)return false
+    position.copy(point);floor=test
+    settled=automatic=blocked=false;lastProbe=-1;padHeight=null;spin=1
     saved.eye.copy(camera.position);saved.rotation.copy(camera.quaternion);saved.fov=camera.fov
     time=tilt=thrust=raise=0;heading=follow=yaw;velocity.setScalar(0);viewStep=null
     root.rotation.y=-yaw;body.rotation.set(0,0,0);body.position.y=0;nextPod=0
@@ -322,18 +329,66 @@ export function createJet({group,map,camera,small}){
     return true
   }
 
+  function land(){
+    if(!active||settled)return false
+    automatic=!automatic;blocked=false
+    if(!automatic)velocity.y=0
+    return automatic
+  }
+  function dismount(pos){
+    if(!active||!settled)return false
+    const spot=site.exit(position,heading)
+    if(!spot)return false
+    pos.copy(spot);active=false;spin=0;restoreCamera()
+    return true
+  }
+  function board(pos){
+    if(!near(pos))return false
+    saved.eye.copy(camera.position);saved.rotation.copy(camera.quaternion);saved.fov=camera.fov
+    active=true;follow=heading;viewStep=null;tilt=raise=0;view()
+    return true
+  }
+  function blocks(x,z){
+    if(!parked())return false
+    const c=Math.cos(heading),s=Math.sin(heading),dx=x-position.x,dz=z-position.z
+    const u=Math.abs(dx*c+dz*s),v=dz*c-dx*s
+    return u<1.19&&v>-4.6&&v<5.7||u<3.22&&v>-2.46&&v<1.62
+  }
+
   function update(dt,stick,yaw,elevation=0,boost=false,vertical=0){
     if(!active||dt<=0)return
     dt=Math.min(.1,dt);time+=dt;viewStep=dt
+    const moving=Math.hypot(stick.x,stick.z)>.05
+    if(vertical>0||moving)automatic=false
+    if(vertical>0)settled=false
+    if(automatic)vertical=-1
+    if(settled){
+      follow+=angle(follow,yaw)*(1-Math.exp(-9*dt))
+      spin=Math.max(0,spin-dt);main.rotation.y+=14*dt*spin;tail.rotation.x-=25*dt*spin
+      return
+    }
+    spin=1
     const turn=angle(heading,yaw),change=clamp(turn*(1-Math.exp(-10*dt)),-4.4*dt,4.4*dt)
     heading+=change;follow+=angle(follow,heading)*(1-Math.exp(-9*dt))
     tilt=damp(tilt,clamp(elevation,-1.05,.85),16,dt)
     const c=Math.cos(heading),s=Math.sin(heading),speed=boost?43:25
-    const scale=speed/Math.max(1,Math.hypot(stick.x,stick.z))
+    const scale=padHeight!=null?0:speed/Math.max(1,Math.hypot(stick.x,stick.z))
     velocity.x=damp(velocity.x,(c*stick.x-s*stick.z)*scale,8,dt)
     velocity.z=damp(velocity.z,(s*stick.x+c*stick.z)*scale,8,dt)
-    velocity.y=damp(velocity.y,clamp(vertical,-1,1)*(boost?21:14),9,dt)
     const v=Math.hypot(velocity.x,velocity.z),p=position
+    const here=floor(p.x,p.z)
+    if(moving||vertical>=0)blocked=false
+    if(vertical<0&&!moving&&v<.35&&padHeight==null&&here<=10.01&&time-lastProbe>.25){
+      lastProbe=time;padHeight=site.inspect(p.x,p.z);blocked=padHeight==null
+      if(!blocked)velocity.x=velocity.z=0
+    }
+    if(vertical<0&&here>10.01&&!moving)blocked=true
+    if(automatic&&blocked){automatic=false;velocity.y=0;vertical=0}
+    // Lock lateral travel below the cruise floor; lifting away must never snap
+    // the helicopter back to ten metres in one frame.
+    if(padHeight!=null&&moving)vertical=1
+    velocity.y=damp(velocity.y,clamp(vertical,-1,1)*(boost?21:14),9,dt)
+    if(padHeight!=null)velocity.y=Math.max(velocity.y,-Math.min(14,1.1+1.9*(p.y-padHeight)))
     const dx=velocity.x*dt,dz=velocity.z*dt
     let x=p.x+dx,z=p.z+dz
     if(!inside(x,z)){
@@ -341,22 +396,34 @@ export function createJet({group,map,camera,small}){
       else if(inside(p.x,z)){x=p.x;velocity.x=0}
       else{x=p.x;z=p.z;velocity.x=velocity.z=0}
     }
-    const here=floor(p.x,p.z),next=floor(x,z)
+    const next=floor(x,z)
     let avoid=next
     // Ease up before crossing a roof. A sudden turn may still require a brief hover.
     if(v>1)for(let d=5;d<=v*.9+5;d+=5){
       const ahead=floor(x+velocity.x*d/v,z+velocity.z*d/v)
       avoid=Math.max(avoid,ahead-.38*d)
     }
-    const wanted=clamp(p.y+velocity.y*dt,here,ceiling)
-    p.y=Math.min(ceiling,Math.max(wanted,Math.min(avoid,p.y+24*dt)))
-    if(p.y>=next){p.x=x;p.z=z}
-    if(p.y>=ceiling&&velocity.y>0||p.y<=here&&velocity.y<0)velocity.y=0
+    const wanted=clamp(p.y+velocity.y*dt,padHeight??here,ceiling)
+    if(padHeight!=null){
+      p.y=wanted
+      if(p.y<=padHeight){settled=true;automatic=false;velocity.setScalar(0);tilt=thrust=0}
+      if(p.y>=here&&vertical>=0)padHeight=null
+    }else{
+      p.y=Math.min(ceiling,Math.max(wanted,Math.min(avoid,p.y+24*dt)))
+      if(p.y>=next){p.x=x;p.z=z}
+      if(p.y<=here&&velocity.y<0)velocity.y=0
+    }
+    if(p.y>=ceiling&&velocity.y>0)velocity.y=0
     thrust=damp(thrust,Math.min(1,(v+Math.abs(velocity.y)*.55)/43),6,dt)
     root.rotation.y=-heading
     body.rotation.z=damp(body.rotation.z,clamp(-change/dt*.19-stick.x*.3,-.69,.69),6,dt)
     body.rotation.x=damp(body.rotation.x,tilt*.11+velocity.y*.006+stick.z*.16,6,dt)
     body.position.y=.105*Math.sin(time*2.8)*(1-thrust)
+    if(padHeight!=null){
+      const airborne=T.MathUtils.smoothstep(p.y-padHeight,0,3.5)
+      body.rotation.x=T.MathUtils.lerp(parkedPitch,body.rotation.x,airborne)
+      body.rotation.z*=airborne;body.position.y*=airborne
+    }
     main.rotation.y+=dt*(14+thrust*5);tail.rotation.x-=dt*(25+thrust*8)
   }
 
@@ -381,7 +448,8 @@ export function createJet({group,map,camera,small}){
     viewStep=0
     const a=Math.min(1.44,pitch+raise),distance=range*Math.cos(a)
     eye.set(p.x-s*distance,p.y+range*Math.sin(a),p.z+c*distance)
-    camera.position.copy(eye);camera.rotation.set(-angle,-follow,0,'YXZ');camera.updateMatrixWorld()
+    const low=1-T.MathUtils.smoothstep(p.y-ground(p.x,p.z),gearHeight,10)
+    camera.position.copy(eye);camera.rotation.set(-angle-low*(a-angle-.1),-follow,0,'YXZ');camera.updateMatrixWorld()
     chin.rotation.x=-angle-body.rotation.x;chin.rotation.y=heading-follow
   }
 
@@ -391,16 +459,20 @@ export function createJet({group,map,camera,small}){
     const depth=origin.subVectors(position,camera.position).dot(ray.direction)
     ray.origin.copy(camera.position).addScaledVector(ray.direction,depth)
   }
-  function reset(){
-    if(!active)return
-    active=root.visible=false;floor=null
+  function restoreCamera(){
     camera.position.copy(saved.eye);camera.quaternion.copy(saved.rotation);camera.fov=saved.fov
     camera.updateProjectionMatrix();camera.updateMatrixWorld()
+  }
+  function reset(){
+    if(active)restoreCamera()
+    active=root.visible=settled=automatic=blocked=false;floor=padHeight=null
   }
   function dispose(){
     if(disposed)return
     reset();disposed=true;root.removeFromParent();glow.dispose()
   }
-  return {launch,update,view,aim,muzzle,reset,dispose,get rocketMuzzle(){return pods[nextPod]},
+  return {launch,land,dismount,board,near,blocks,update,view,aim,muzzle,reset,dispose,get rocketMuzzle(){return pods[nextPod]},
+    get landed(){return settled},get landing(){return automatic},get blocked(){return blocked},get heading(){return heading},
+    get parked(){return parked()},get altitude(){return Math.max(0,position.y-ground(position.x,position.z)-gearHeight)},
     cyclePod(){nextPod=1-nextPod},get active(){return active},get position(){return position}}
 }

@@ -16,6 +16,12 @@
 #demolitionHud button{pointer-events:auto;touch-action:manipulation;min-height:44px;font-weight:700}
 #demolitionHud nav button{width:44px}
 #demolitionHud nav button:hover{background:#20625b}
+#demolitionHud #dm-open-pause{display:inline-flex;align-items:center;gap:6px;font:inherit;color:inherit;background:none;min-height:26px;padding:0}
+#dm-open-pause svg{width:19px;height:19px}
+#demolitionHud #dm-leave{font-size:14px;color:#ffdf8d;padding:0}
+#demolitionHud #dm-leave[data-action]:not([data-action='返回步行']){display:grid;place-content:center;gap:1px}
+#demolitionHud #dm-leave[hidden]{display:none!important}
+@media(pointer:fine){#dm-leave:not([data-action='返回步行']):after{content:'F';font-size:10px;color:#ceeadd}}
 .dm-charge{align-items:center;top:max(14px,env(safe-area-inset-top));left:50%;translate:-50%;padding:10px 13px;white-space:nowrap}
 .dm-charge b{color:#ffdf8d}.dm-charge progress{width:74px;height:10px;accent-color:#6dd5ba}.dm-charge span:empty{display:none}
 .dm-sight{position:absolute;left:50%;top:50%;translate:-50% -50%;width:34px;height:34px;filter:drop-shadow(0 1px 2px #061311)}
@@ -38,6 +44,7 @@
 #courtPad.rotorcraft .cp-actions{display:grid;grid-template-columns:repeat(2,74px);justify-items:center;gap:6px}
 #courtPad.rotorcraft button{width:68px;height:68px}
 #courtPad.rotorcraft button:nth-child(n+3){grid-row:1;height:52px;width:60px;border-radius:8px}
+#courtPad.rotorcraft button:nth-child(5){grid-row:3;grid-column:1/-1;width:100%;height:44px;display:flex;align-items:center;gap:6px}
 @media(max-height:500px){#courtPad.rotorcraft .cp-actions{grid-template-columns:repeat(2,54px)}#courtPad.rotorcraft button{width:52px;height:52px}#courtPad.rotorcraft button:nth-child(n+3){height:44px;width:52px}}
 @media(max-width:900px){
   #demolitionHud header{font-size:12px;padding:7px 9px;gap:2px}#demolitionHud header b{font-size:14px}
@@ -65,7 +72,7 @@
 }
 @media(max-width:720px) and (min-height:501px){
   #demolitionHud nav{gap:4px;display:grid;grid-template-columns:repeat(2,44px)}
-  #demolitionHud nav button[aria-label='返回步行']{position:absolute;top:96px;right:0}
+  #demolitionHud nav #dm-leave{position:absolute;top:96px;right:0}
   .dm-charge{top:calc(max(14px,env(safe-area-inset-top)) + 101px)}
   #courtPad.demolition .cp-actions,#courtPad.demolition .cp-stick{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 59px)}
 }
@@ -75,6 +82,21 @@
   #courtPad.demolition button{width:58px;height:58px}
 }
 @media(max-width:375px){#demolitionHud header{max-width:calc(100% - 130px);font-size:11px}.dm-charge progress{width:48px}}
+@media(max-width:720px) and (min-height:501px){
+  #demolitionHud .dm-charge{top:calc(max(14px,env(safe-area-inset-top)) + 108px);left:var(--dm-pad);translate:none;max-width:calc(100vw - 82px);white-space:normal}
+  #demolitionHud .dm-charge b{white-space:nowrap}
+  #demolitionHud .dm-charge progress{width:46px;flex:none}
+  #demolitionHud .dm-charge span{overflow-wrap:anywhere}
+}
+@media(max-height:500px){
+  #demolitionHud #dm-open-pause{min-height:20px}
+  #courtPad.rotorcraft .cp-actions{bottom:max(12px,env(safe-area-inset-bottom))}
+  #courtPad.rotorcraft button:nth-child(5){height:44px}
+}
+@media(max-width:375px) and (min-height:501px){
+  #demolitionHud .dm-charge{top:calc(max(14px,env(safe-area-inset-top)) + 114px);padding-block:4px}
+  #demolitionHud .dm-charge progress{width:34px}
+}
 #dm-console{pointer-events:auto;padding:18px;width:min(360px,94%);max-height:90dvh;overflow:auto;touch-action:pan-y;background:#102f30;color:#f7fffc;border:1px solid #94c1b1;border-radius:8px;margin:auto}
 #dm-console::backdrop{background:#04191d80}
 #dm-console h2,#dm-console form,#dm-console div button{display:flex;align-items:center;gap:9px;justify-content:space-between}
