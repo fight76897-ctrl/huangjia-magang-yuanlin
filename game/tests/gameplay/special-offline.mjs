@@ -14,7 +14,8 @@ const legacy=sha256==='c3dbd933326e8a12b9de8b5bf176b455f4e004c40eb1647cd1d5c8cff
 const mounted=legacy||sha256==='47ebe808b9820508db4be8513a02efa254fa06b36685bb8c58159fbffd72f5fd'
 const initial=mounted?0:2
 const previousCode='unaaaaaaxie'
-const code=mounted||sha256==='e1f98f019614f3e2d65d7cc7750b48a7d10b7979b53ed558a1b937d169e2d6d3'?previousCode:specialCode
+const archived=mounted||sha256==='e1f98f019614f3e2d65d7cc7750b48a7d10b7979b53ed558a1b937d169e2d6d3'
+const code=archived?previousCode:specialCode
 const weapons=['坦克炮','火箭弹','速射炮','弹跳球炮','脉冲炮','分裂弹'].slice(0,legacy?3:6)
 const saves={
   'smu:commerce:v1':JSON.stringify({bank:1867,cash:263,card:70,bag:{water:1},carts:{},history:[]}),
@@ -93,6 +94,13 @@ async function play(browser,row){
   page.on('request',r=>{if(/^https?:/.test(r.url()))errors.push(r.url())})
   await page.addInitScript(observe,{mobile,saves})
   const press=button=>mobile?page.tap(button):page.click(button)
+  async function confirm(name,label){
+    await press(`#demolitionHud nav [aria-label="${name}"]`)
+    if(archived)return
+    assert.equal(await page.innerText('#dm-pause:modal #dm-confirm-action'),label)
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'dm-resume')
+    await press('#dm-confirm-action')
+  }
   const cdp=mobile?await page.context().newCDPSession(page):null
   // Chromium applies the extra touch session's network state on navigation too.
   if(cdp)await cdp.send('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0})
@@ -286,14 +294,14 @@ async function play(browser,row){
       await command('JUMPJET');assert.equal(await page.getAttribute('#demolitionHud','data-mode'),'jet')
       await scene('jet');await checkSaves('jet')
     }
-    await press('#demolitionHud [aria-label="重新开始"]');await tick()
+    await confirm('重新开始','确认重新开始');await tick()
     row.reset={camera:await camera(),score:await score(),weapon:await page.innerText('.dm-charge b')}
     assert(distance(row.start.camera,row.reset.camera)<.1,'reset did not return to the original view')
     assert.equal(row.reset.score,row.start.score);assert.equal(row.reset.weapon,weapons[initial])
     assert.equal(await page.innerText('#demolitionHud header small'),'模拟中')
     assert.equal(await page.locator('.dm-charge progress').evaluate(p=>p.position),1)
     await selected(initial);await scene('reset');await checkSaves('reset')
-    await press('#demolitionHud [aria-label="退出特殊模式"]');await page.waitForSelector('#demolitionHud',{state:'detached'})
+    await confirm('退出特殊模式','确认退出');await page.waitForSelector('#demolitionHud',{state:'detached'})
     await page.waitForSelector('#pause');await tick()
     assert.equal(await page.locator('#courtPad,body.playing,#overlay[open]').count(),0)
     assert.equal(await page.getAttribute('#transport','data-mode'),'walk')

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {Body,Box,Plane,Vec3,World} from 'cannon-es'
-import {footprints,ground,insideBlock} from '../../world/map/layout.js'
+import {footprints,ground,insideBlock,wet} from '../../world/map/layout.js'
+import {waterSpray} from './splash.js'
 import {paint} from '../../shared/utils/draw.js'
 import {fractureMaps} from './surfaces.js'
 
@@ -154,6 +155,7 @@ export function debris(group,small){
   const embers=batch('Sparks',new T.OctahedronGeometry(.5),new T.MeshBasicMaterial(),fireLimit*8)
   const dust=batch('Masonry dust',new T.PlaneGeometry(),new T.MeshBasicMaterial({map:dustMap(),transparent:true,opacity:.74,depthWrite:false}),budget.clouds*detail[0].plumes)
   const fires=[],pits=[],pieces=[],clouds=[],chips=[]
+  const splash=waterSpray({batch,add,commit,model},small)
   const chipPool=Array.from({length:flakes.instanceMatrix.count},()=>({position:new T.Vector3(),velocity:new T.Vector3(),scale:new T.Vector3(),age:0,ground:0,life:0,spin:0,tint:0}))
   const pitPool=Array.from({length:marks.instanceMatrix.count},()=>({x:0,z:0,r:0}))
   const plume=()=>({p:new T.Vector3(),age:0,base:0,id:null,scale:1,priority:0})
@@ -312,7 +314,7 @@ export function debris(group,small){
     for(const f of fires)if(f.id===id)f.p.y=Math.max(.12,f.base-amount)
   }
   function impact(p,{wood=false,road=false,water=false,power=1,id}={}){
-    if(water)return
+    if(water){splash.emit(p,power);return}
     const roof=typeof id==='string'&&(id.startsWith('pavilion:')||id==='gallery:medicine')
     scatter(p,(small?7:13)*power,roof?lumber:wood?timber:road?asphalt:stone);ignite(p,power>=2?1.38:1,id)
     if(road){
@@ -332,7 +334,15 @@ export function debris(group,small){
   }
   function collapse(b){
     for(const f of fires)if(f.id===b.id)f.age=6
-    if(b.span){b.ruins=null;return}
+    if(b.span){
+      const points=b.span.points
+      for(const t of [.3,.5,.7]){
+        const i=Math.min(points.length-2,Math.floor(t*(points.length-1))),u=t*(points.length-1)-i
+        const x=T.MathUtils.lerp(points[i][0],points[i+1][0],u),z=T.MathUtils.lerp(points[i][1],points[i+1][1],u)
+        if(wet(x,z))splash.emit(origin.set(x,0,z),2)
+      }
+      b.ruins=null;return
+    }
     const p=origin.copy(b.last);p.y=ground(p.x,p.z)+.45
     const block=bySite.get(b.id),zones=b.ruins,wood=b.wood,light=zones?.[0]?.depth!=null
     const width=block?.box.w??Math.min(b.size.x,42),depth=block?.box.d??b.size.z
@@ -389,6 +399,7 @@ export function debris(group,small){
   function update(dt,camera){
     eye=camera?.position
     if(dt>0)adapt(dt)
+    splash.update(dt,tier)
     if(pieces.length){
       // Render the current pose directly. Cannon's elapsed-time overload also
       // interpolates every body into a second pose that these batches never use.
@@ -453,6 +464,7 @@ export function debris(group,small){
     if(embers.count)commit(embers)
   }
   function reset(){
+    splash.reset()
     while(pieces.length)retire(pieces.length-1)
     while(fires.length)release(fires,firePool,fires.length-1)
     while(clouds.length)release(clouds,cloudPool,clouds.length-1)

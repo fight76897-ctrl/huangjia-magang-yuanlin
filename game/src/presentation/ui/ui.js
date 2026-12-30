@@ -326,10 +326,12 @@ export function interfaceFor(trees,state,api){
   function specialWarning(){
     panel('demolition','ShieldAlert','特殊模式 · 进入警告',`
       <section id="demolitionWarning" aria-labelledby="demolitionTitle">
+        <strong>虚构模拟 · 请勿模仿</strong>
         <h3 id="demolitionTitle">安全提示与免责声明</h3>
         <p>本游戏为个人创作，与学校无隶属关系。场景取材于现实，人物、爆炸、倒塌与追逐均属虚构，不代表真实事件或校方立场。</p>
         <p>请勿模仿危险行为、伤害他人或破坏公共设施。分享时请标明游戏画面，不得冒充校园实况或用于威胁、骚扰。</p>
         <p>仅限单人体验。被保安拦下后本局结束，重开或退出会恢复场景和人物。</p>
+        <p>本局进度不会保存。暂停时可再次查看本声明。</p>
         <p id="demolitionStatus" role="status"></p>
       </section>${cmd('cancelDemolition','ChevronLeft','取消')}${cmd('startDemolition','Check','已阅读，进入特殊模式',true)}`,secret)
     dialog.className='compact'

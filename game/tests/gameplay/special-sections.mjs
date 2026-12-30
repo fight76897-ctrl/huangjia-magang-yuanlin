@@ -26,7 +26,7 @@ async function check(browser,mobile){
   await page.waitForSelector('#load[hidden]',{state:'attached',timeout:90000})
   await page.keyboard.type(specialCode);await page.click('#startDemolition')
   await page.waitForSelector('#demolitionHud')
-  await page.addStyleTag({content:'#demolitionHud,#courtPad{display:none}'})
+  const hideHud=await page.addStyleTag({content:'#demolitionHud,#courtPad{display:none}'})
   const block=footprints.find(b=>b.site===2)
   const metrics=await page.evaluate(({site,box})=>{
     const {T,scene,camera,renderer,stage}=inspect,{map,effects}=stage
@@ -168,7 +168,11 @@ async function check(browser,mobile){
     for(let i=1;i<b.limit;i++)map.strike(b.id,section.p,1)
     section.run(24);window.partial=b
   })
+  await hideHud.evaluate(style=>style.remove())
   await page.keyboard.press('Escape')
+  await page.click('#dm-pause:modal #dm-request-exit')
+  assert(await page.evaluate(()=>inspect.stage?.map.falling.has(partial)),'scene restored before confirmation')
+  await page.click('#dm-confirm-action')
   await page.waitForSelector('#demolitionHud',{state:'detached'})
   assert(await page.evaluate(()=>!inspect.stage&&!inspect.scene.getObjectByName('DemolitionRound')&&!inspect.scene.getObjectByName('ExposedInterior')&&
     [partial,link].every(record=>record.saved.every(s=>s.mesh.material===s.original&&s.mesh.visible===s.visible&&s.mesh.matrix.equals(s.matrix)&&s.mesh.matrixAutoUpdate===s.auto))))

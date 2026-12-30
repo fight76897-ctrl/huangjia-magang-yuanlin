@@ -4,12 +4,16 @@ import {chromium} from 'playwright'
 import {PNG} from 'pngjs'
 import {createServer} from 'vite'
 
-mkdirSync('local/renders/deep',{recursive:true})
+const out=process.env.OVERVIEW_SHOTS||'local/test-output/flight-controls/overview'
+mkdirSync(out,{recursive:true})
 const probe={name:'overview-test',enforce:'pre',transform(code,id){
   if(!id.endsWith('/src/core/main.js'))return
-  return code.replace('openStop(firstStop)','window.campus={state,camera,hero,sites,world,openStop};openStop(firstStop)')
+  const anchor='openStop(firstStop)'
+  assert.equal(code.split(anchor).length,2,'Review overview boot hook')
+  return code.replace(anchor,`window.campus={state,camera,hero,sites,world,openStop,keys,lens,
+    get jumping(){return !!(lift||vertical||state.air)}};openStop(firstStop)`)
 }}
-const server=await createServer({configFile:false,plugins:[probe],server:{host:'127.0.0.1',port:0,watch:null,forwardConsole:false},logLevel:'error'})
+const server=await createServer({configFile:false,cacheDir:out+'/vite',plugins:[probe],server:{host:'127.0.0.1',port:0,watch:null,forwardConsole:false},logLevel:'error'})
 let browser
 try{
   await server.listen()
@@ -20,13 +24,15 @@ try{
     p.setDefaultTimeout(45000)
     p.on('pageerror',err=>{if(!errors.includes(err.message)){errors.push(err.message);console.error(err)}})
     p.on('console',m=>{if(m.type()==='error')console.error(m.text())})
-    await p.goto(server.resolvedUrls.local[0]);await p.waitForSelector('#load[hidden]',{state:'attached'})
+    await p.goto(server.resolvedUrls.local[0]);await p.waitForSelector('#enterCampus:enabled,#load[hidden]',{state:'attached'})
+    if(await p.isVisible('#load'))await p.locator('#enterCampus')[mobile?'tap':'click']()
+    await p.waitForSelector('#load[hidden]',{state:'attached'})
     const position=()=>p.evaluate(()=>campus.state.pos.toArray())
     const camera=()=>p.evaluate(()=>campus.camera.position.toArray())
     const tick=(n=2)=>p.evaluate(async count=>{for(let i=0;i<count;i++)await new Promise(requestAnimationFrame)},n)
     const click=id=>mobile?p.tap('#ov-'+id):p.click('#ov-'+id)
     async function shot(name){
-      const png=PNG.sync.read(await p.screenshot({path:`local/renders/deep/overview-${width}-${name}.png`}))
+      const png=PNG.sync.read(await p.screenshot({path:`${out}/overview-${width}-${name}.png`}))
       const colors=new Set()
       for(let i=0;i<png.data.length;i+=164)colors.add(png.data.readUInt32BE(i))
       assert(colors.size>140,`${name} blank`)
@@ -76,17 +82,42 @@ try{
     await p.keyboard.down('w');await tick(4);await p.keyboard.up('w')
     const moved=await camera();assert(Math.hypot(launch[0]-moved[0],launch[2]-moved[2])>.05)
     assert(Math.abs(moved[1]-launch[1])<.001,'pitch should not change cruising altitude')
-    await p.keyboard.down('e');await tick(4);await p.keyboard.up('e');assert((await camera())[1]>moved[1])
+    await p.keyboard.down('Space');await p.keyboard.down('b');await tick(4)
+    const raised=await camera();assert(raised[1]>moved[1])
+    assert(await p.evaluate(()=>!campus.jumping&&!campus.state.wheelOpen&&campus.state.mode==='walk'&&
+      !campus.keys.has('Space')&&!campus.keys.has('KeyB')&&campus.lens.mode==='flight'))
+    await p.keyboard.up('b');await p.keyboard.up('Space')
+    assert(!await p.isVisible('#ph-review'));assert(!await p.isVisible('#rideWheel'))
+    assert.deepEqual(await position(),initial)
+    await p.keyboard.down('ShiftRight')
+    await p.waitForFunction(y=>campus.camera.position.y<y,raised[1])
+    await p.keyboard.up('ShiftRight')
+    const lowered=await camera()
+    await p.keyboard.down('e');await p.waitForFunction(y=>campus.camera.position.y>y+.1,lowered[1]);await p.keyboard.up('e')
+    assert((await camera())[1]>lowered[1])
     await shot('drone');await p.keyboard.press('Escape');await tick()
     await p.keyboard.press('h');await click('search');await p.fill('#ov-query','凌云塔')
     await p.locator('#ov-results button').first().click();await click('orbit');await tick()
     assert.equal(await p.getAttribute('#ph-orbit','aria-pressed'),'true')
     const startOrbit=await camera();await tick(6)
     const endOrbit=await camera();assert(Math.hypot(endOrbit[0]-startOrbit[0],endOrbit[2]-startOrbit[2])>.1)
+    await p.keyboard.down('Space');await tick(3);await p.keyboard.up('Space')
+    assert((await camera())[1]>endOrbit[1]);assert(!await p.isVisible('#ph-review'))
     await shot('tower-orbit')
     if(mobile)await p.tap('#ph-orbit');else await p.keyboard.press('r')
     assert.equal(await p.getAttribute('#ph-orbit','aria-pressed'),'false')
     await p.keyboard.press('Escape');await tick();assert.deepEqual(await position(),initial)
+    // Also use the direct shortcut. Closing while the controls are held must not
+    // pass a brake, jump, steering key or bicycle toggle back to the walker.
+    await p.keyboard.press('z');await p.waitForSelector('#photography[data-mode=flight]')
+    for(const key of ['w','b','Space'])await p.keyboard.down(key)
+    await tick(3);await p.keyboard.press('Escape')
+    for(const key of ['Space','b','w'])await p.keyboard.up(key)
+    await tick();assert.deepEqual(await position(),initial)
+    assert(await p.evaluate(()=>!campus.jumping&&!campus.state.wheelOpen&&campus.state.mode==='walk'&&!campus.lens.active))
+    await p.keyboard.press('Space');await p.waitForFunction(()=>campus.jumping)
+    await p.waitForFunction(()=>!campus.jumping)
+    console.log(width,'overview to flight, orbit, direct entry, held-key exit and walk jump passed')
     await p.evaluate(()=>campus.openStop('lecture'));await tick();const inside=await position()
     await p.keyboard.press('h');await p.waitForSelector('#ov-home');await p.keyboard.press('Escape');await tick()
     assert.deepEqual(await position(),inside);assert(await p.evaluate(()=>!!campus.state.inside))

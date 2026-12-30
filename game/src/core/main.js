@@ -999,7 +999,13 @@ async function boot(){
     }
     if(session){
       // Party games read their own keys.
-      if(session.own){if(e.code==='Escape'){e.preventDefault();if(!e.repeat)finish()}return}
+      if(session.own){
+        if(e.code==='Escape'){
+          e.preventDefault()
+          if(!e.repeat){if(session.simulation)session.pause();else finish()}
+        }
+        return
+      }
       if(e.code==='Escape'||e.code==='KeyE'||e.code==='Space'){
         e.preventDefault();if(!e.repeat){if(e.code==='Escape')finish();else session.press()}
       }

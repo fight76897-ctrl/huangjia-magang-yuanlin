@@ -120,6 +120,25 @@ try{
     await page.route('**/*',r=>r.fulfill({contentType:'text/html',body:html}))
     const click=selector=>touch?page.tap(selector):page.click(selector)
     const nav=name=>click(`#demolitionHud nav [aria-label="${name}"]`)
+    async function checkHeader(){
+      const gaps=await page.evaluate(()=>{
+        const box=s=>document.querySelector(s).getBoundingClientRect(),header=box('#demolitionHud header')
+        return {notice:box('#demolitionHud header span').height,nav:box('#demolitionHud nav').left-header.right,
+          below:box(innerWidth<=900?'.dm-charge':'#dm-case-open').top-header.bottom}
+      })
+      assert(gaps.notice>0&&gaps.nav>=0&&gaps.below>=0,`hidden warning or overlapping HUD: ${JSON.stringify(gaps)}`)
+      return gaps
+    }
+    async function confirm(name){
+      await nav(name)
+      assert.equal(await page.innerText('#dm-pause:modal #dm-confirm-action'),name==='重新开始'?'确认重新开始':'确认退出')
+      assert(await page.evaluate(()=>{
+        const guard=campus.pursuit.guards[0],elapsed=guard.flight?.elapsed
+        test.run(10)
+        return campus.state.specialRound&&guard.flight?.elapsed===elapsed
+      }),'round advanced before confirmation')
+      await click('#dm-confirm-action')
+    }
     async function shot(name){
       const file=`${label}-${name}.png`,image=PNG.sync.read(await page.screenshot({path:`${out}/${file}`})),colors=new Set()
       for(let i=0;i<image.data.length;i+=192)colors.add(image.data.readUInt32BE(i))
@@ -152,6 +171,16 @@ try{
       const before=await ordinary()
       await click('#pause');await click('#secret');await page.fill('#secretCode',specialCode);await click('#applyCode');await click('#startDemolition')
       await page.waitForSelector('#demolitionHud[data-mode="foot"]');await page.evaluate(prepare)
+      row.header=await checkHeader()
+      if(touch){await page.setViewportSize({width:320,height:640});row.narrow=await checkHeader()}
+      await click('#dm-open-pause')
+      assert(await page.locator('#dm-pause:modal #dm-resume:focus').count())
+      await click('#dm-request-restart')
+      assert(await page.locator('#dm-pause:modal #dm-resume:focus').count())
+      await page.evaluate(()=>campus.draw());await shot('confirm')
+      await page.keyboard.press('Escape')
+      assert(await page.evaluate(()=>!campus.state.paused&&campus.state.specialRound&&!document.querySelector('dialog[open]')),'Escape leaked out of confirmation')
+      if(touch)await page.setViewportSize(viewport)
       row.guard=await alert();await shot('chase');row.launch=await fire();await shot('airborne')
       row.pelvis=await page.evaluate(()=>test.closeup());await shot('closeup')
       row.landing=await page.evaluate(()=>test.land());await shot('landed')
@@ -165,10 +194,10 @@ try{
       assert(await page.evaluate(()=>{test.run(310);return test.clean()}),'clear alert did not persist')
       assert.equal(await page.innerText('#demolitionHud header small'),'模拟中')
       row.cleared=true
-      await nav('重新开始');await alert();await fire(true);await nav('重新开始')
+      await confirm('重新开始');await alert();await fire(true);await confirm('重新开始')
       assert(await page.evaluate(()=>{test.run(10);return test.clean()&&campus.pursuit.root.scale.equals(test.standing)&&!campus.s.flight.shots.some(q=>q.body.visible)}),'restart during flight')
       row.restarted=true
-      await alert();await fire();await nav('退出特殊模式')
+      await alert();await fire();await confirm('退出特殊模式')
       row.exit=await page.evaluate(()=>test.exitState())
       assert(await page.evaluate(()=>!campus.s&&!campus.state.specialRound&&campus.hero.root.visible&&test.clean()&&!document.querySelector('#demolitionHud,#courtPad')),'exit during flight')
       assert.deepEqual(row.exit,{wanted:false,damage:0,noContact:true,scaleRestored:true,noFixtures:true,noGroup:true})

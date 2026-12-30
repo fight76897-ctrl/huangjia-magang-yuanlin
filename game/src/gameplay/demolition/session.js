@@ -1,7 +1,7 @@
 // Round-local vehicles, visual masks and damage never write to parked vehicles or the wallet.
 import * as T from 'three'
 import {Capsule} from 'three/addons/math/Capsule.js'
-import {createElement,RotateCcw,LogOut,ShieldAlert,Keyboard,Smartphone,Footprints} from 'lucide'
+import {createElement,RotateCcw,LogOut,Pause,Keyboard,Smartphone,Footprints} from 'lucide'
 import {gaitPhase} from '../../actors/animation/avatar-gait.js'
 import {campusTank} from '../../vehicles/car/campus-tank.js'
 import {vehicleHull} from '../../physics/collision/vehicle-hull.js'
@@ -15,7 +15,11 @@ import {scenery} from './scenery.js'
 import {handheld,tankTrim} from './handheld.js'
 import {createJet} from './jet.js'
 import {roundConsole} from './console.js'
+import {roundConfirm} from './round-confirm.js'
+import {roundCases} from './round-cases.js'
+import {bridgeRecovery} from './bridge-recovery.js'
 import './session.css'
+import './round-cases.css'
 
 export const rounds=[
   {name:'坦克炮',kind:'shell',power:1,speed:69,wait:.92,color:0xe1b576,kick:.24,tail:3.4,width:1.15},
@@ -39,17 +43,18 @@ export function demolition({state,hero,camera,scene,world,finish,sound,bystander
   const group=new T.Group();group.name='DemolitionRound';scene.add(group)
   const tank=campusTank(group),effects=debris(group,small),map=structures(scene,world,effects,structureSound)
   const cannonRecoil=tankTrim(tank)
-  const props=scenery(scene,map,effects,garage,group),hand=handheld(group,hero,rounds),jet=createJet({group,map,camera,small})
+  const props=scenery(scene,map,effects,garage,group),hand=handheld(group,hero,rounds),jet=createJet({group,map,camera,small,garage})
   // The parked one is still owned by free roam. Never count it as a wreck or move its saved position.
   if(parkedTank)map.collision.hiddenVehicles={has:id=>id==='panzer'||props.hidden.has(id)}
   state.brokenFixtures=map.fallen
   const start=state.pos.clone(),initial=state.yaw,pos=state.pos,velocity=new T.Vector3(),hull=vehicleHull()
+  const shore=bridgeRecovery(map,start)
   const canvas=document.querySelector('#scene'),events=new AbortController(),keys=new Set()
   const on=(target,event,fn,capture=false)=>target.addEventListener(event,fn,{signal:events.signal,capture})
   const panel=document.createElement('section');panel.id='demolitionHud'
-  panel.innerHTML=`<header><div><b>特殊模式</b><span>虚拟模拟</span></div><output></output><small></small></header>
+  panel.innerHTML=`<header><div><b>特殊模式</b><span>虚构模拟 · 请勿模仿</span></div><output></output><small></small></header>
     <nav><button title='重新开始' aria-label='重新开始'></button><button title='医学题库 (U)' aria-label='医学题库'></button>
-      <button title='神秘代码 (Enter)' aria-label='神秘代码'></button><button title='返回步行 (F)' aria-label='返回步行' hidden></button>
+      <button title='神秘代码 (Enter)' aria-label='神秘代码'></button><button id='dm-leave' title='返回步行 (F)' aria-label='返回步行' hidden></button>
       <button title='退出特殊模式' aria-label='退出特殊模式'></button></nav>
     <div class='dm-sight'><i></i><i></i><i></i><i></i></div>
     <div class='dm-hit' hidden></div><div class='dm-integrity' hidden><i></i></div>
@@ -60,12 +65,16 @@ export function demolition({state,hero,camera,scene,world,finish,sound,bystander
   const [again,study,consoleButton,leave,exit,retry,back]=panel.querySelectorAll('button')
   study.append(createElement(Smartphone));consoleButton.append(createElement(Keyboard));leave.append(createElement(Footprints))
   study.hidden=!phone
-  again.append(createElement(RotateCcw));exit.append(createElement(LogOut));el('header b').prepend(createElement(ShieldAlert))
+  again.append(createElement(RotateCcw));exit.append(createElement(LogOut))
+  const pauseButton=document.createElement('button')
+  pauseButton.id='dm-open-pause';pauseButton.title='暂停 (Esc)';pauseButton.setAttribute('aria-label','暂停')
+  pauseButton.append(createElement(Pause),'特殊模式');el('header b').replaceChildren(pauseButton)
   const fireKeys=['KeyX','Space']
   const pad=courtPad([{id:'fire',name:'发射',key:'X',code:fireKeys,main:true},
     {id:'swap',name:'切换',key:'R',code:['KeyR']},
     {id:'ascend',name:'上升',key:'Space',code:['Space']},
-    {id:'descend',name:'下降',key:'Shift',code:['ShiftLeft','ShiftRight','KeyC']}],{hint:{keys:'',touch:''}})
+    {id:'descend',name:'下降',key:'Shift',code:['ShiftLeft','ShiftRight','KeyC']},
+    {id:'boost',name:'加速',key:'B',code:['KeyB']}],{hint:{keys:'',touch:''}})
   const controls=document.querySelector('#courtPad')
   controls.classList.add('demolition')
   const flight=projectiles(group,map,trees,detonate,bystanders?.contact,props),{trace}=flight
@@ -109,9 +118,19 @@ export function demolition({state,hero,camera,scene,world,finish,sound,bystander
     return `受损 ${map.damage.size-fallen}　倒塌 ${fallen}　倒树 ${map.timber.size}　物件 ${props.broken.size+props.hidden.size}`
   }
   function clearInput(){keys.clear();drag=thumb=null;mouseHeld=focus=false;cancelFire();blockHeld=false;pad.show(false)}
-  function change(next){
-    if(next==='jet'&&!jet.launch(pos,yaw)){note('此处无法起飞');return false}
-    if(next!=='jet')jet.reset()
+  function access(){
+    const label=jet.active?(jet.landed?'下机':jet.landing?'取消降落':'降落'):vehicle==='tank'?'返回步行':jet.near(pos)?'登机':''
+    if(leave.dataset.action===label)return
+    leave.dataset.action=label;leave.hidden=!label
+    leave.title=label+' (F)';leave.setAttribute('aria-label',label)
+    if(label==='返回步行')leave.replaceChildren(createElement(Footprints))
+    else leave.textContent=label==='取消降落'?'取消':label
+  }
+  function change(next,board=false){
+    if(next==='jet'){
+      if(!(board?jet.board(pos):jet.launch(pos,yaw))){note('此处无法起飞');return false}
+      yaw=state.yaw=jet.heading
+    }else if(next!=='foot'||!jet.parked)jet.reset()
     vehicle=panel.dataset.mode=next
     if(jet.active)state.flightPosition=jet.position
     else delete state.flightPosition
@@ -119,13 +138,13 @@ export function demolition({state,hero,camera,scene,world,finish,sound,bystander
     reload=recoil=shock=hitUntil=stagger=0;flashAt=-1;guide.revision=-1
     marker.hidden=integrity.hidden=true
     tank.root.visible=next==='tank';hero.root.visible=next==='foot'
-    leave.hidden=next==='foot';fireKeys.length=jet.active?1:2
+    access();fireKeys.length=jet.active?1:2
     if(!jet.active)fireKeys[1]='Space'
     panel.dataset.unlocked=String(unlocked)
     const primary=next==='jet'?'开火':next==='tank'?'开炮':'发射',secondary='切换'
     pad.label('fire',primary);pad.label('swap',secondary)
-    const [a,b,ascend,descend]=controls.querySelectorAll('.cp-actions button')
-    ascend.hidden=descend.hidden=!jet.active;controls.classList.toggle('rotorcraft',jet.active)
+    const [a,b,ascend,descend,boost]=controls.querySelectorAll('.cp-actions button')
+    ascend.hidden=descend.hidden=boost.hidden=!jet.active;controls.classList.toggle('rotorcraft',jet.active)
     a.setAttribute('aria-label',primary);b.setAttribute('aria-label',secondary);b.hidden=next==='tank'
     if(next==='jet'){
       elevation=0;select(1)
@@ -137,6 +156,7 @@ export function demolition({state,hero,camera,scene,world,finish,sound,bystander
   }
   function execute(code){
     if(code==='PANZER'){
+      if(jet.active){note('请先降落并下机');return}
       if(change('tank'))note('坦克已就位')
     }else if(code==='JUMPJET'){
       if(!jet.active&&change('jet'))note('武装直升机已起飞')
@@ -155,6 +175,14 @@ export function demolition({state,hero,camera,scene,world,finish,sound,bystander
     if(!suspended||disposed)return
     suspended=state.paused=false;pad.show(!over);document.activeElement?.blur()
   }
+  function pause(){
+    if(suspended||over||disposed)return false
+    clearInput();suspended=state.paused=true;look.unlock();return true
+  }
+  const confirmation=roundConfirm(panel,{resume,finish,restart(){resume();restart()}})
+  const cases=roundCases(panel,{pause,resume,launch:()=>jet.active||change('jet')})
+  function request(action){if(pause())confirmation.open(action)}
+  pauseButton.onclick=()=>request('pause')
   const showConsole=roundConsole(panel,execute,resume)
   function openMenu(medical){
     if(suspended||over||disposed||medical&&!phone)return
@@ -165,22 +193,34 @@ export function demolition({state,hero,camera,scene,world,finish,sound,bystander
     }else{state.paused=true;showConsole()}
   }
   consoleButton.onclick=()=>openMenu(false);study.onclick=()=>openMenu(true)
-  leave.onclick=()=>{if(!over&&vehicle!=='foot'){change('foot');note('已返回步行')}}
+  leave.onclick=()=>{
+    if(over||suspended||disposed)return
+    if(jet.active){
+      if(!jet.landed){note(jet.land()?'正在寻找落点':'已取消降落',.8);access();return}
+      if(!jet.dismount(pos)){note('舱门外有障碍');return}
+      yaw=state.yaw=Math.atan2(jet.position.x-pos.x,pos.z-jet.position.z)
+      elevation=-.07;phase=0;change('foot');note('已下机');return
+    }
+    if(vehicle==='tank'){change('foot');note('已返回步行')}
+    else if(jet.near(pos)&&change('jet',true))note('已登机')
+  }
   function stop(reason){
     if(over)return
     over=true;clearInput();look.unlock();end.hidden=false
-    text(el('h2'),reason);text(el('.dm-end p'),score());retry.focus({preventScroll:true})
+    text(el('.dm-end h2'),reason);text(el('.dm-end p'),score());retry.focus({preventScroll:true})
   }
   function restart(){
+    sound?.stop?.();cases.reset();shore.reset();jet.reset()
     props.reset(start);map.reset();effects.reset();pursuit.reset();bystanders?.reset();keys.clear();drag=null
     flight.reset();guide.revision=-1;pad.show(false)
     pos.copy(start);velocity.setScalar(0);yaw=heading=state.yaw=initial;elevation=.1
     time=reload=recoil=distance=damage=expires=0;over=pending=false;alertAt=Infinity
     unlocked=false;lastHand=2;phase=0;end.hidden=true;change('foot')
   }
-  again.onclick=retry.onclick=restart;back.onclick=exit.onclick=finish
+  again.onclick=()=>request('restart');exit.onclick=()=>request('exit')
+  retry.onclick=restart;back.onclick=finish
   pad.listen(id=>{
-    if(over||suspended||id==='ascend'||id==='descend')return
+    if(over||suspended||id==='ascend'||id==='descend'||id==='boost')return
     if(id==='swap'){
       if(jet.active)select(3-mode)
       if(vehicle==='foot'){if(unlocked)select(mode%5+1);else openMenu(false)}
@@ -193,10 +233,11 @@ export function demolition({state,hero,camera,scene,world,finish,sound,bystander
   },true)
   on(window,'keydown',e=>{
     if(over||suspended||e.altKey||e.ctrlKey||e.metaKey||e.isComposing)return
-    keys.add(e.code)
     if(e.repeat)return
+    keys.add(e.code)
     if(e.code==='Enter'||e.code==='Backquote'){e.preventDefault();openMenu(false)}
     else if(e.code==='KeyU')openMenu(true)
+    else if(e.code==='KeyK'){e.preventDefault();cases.open()}
     else if(e.code==='KeyF')leave.onclick()
     else if(/^Digit[1-5]$/.test(e.code))select(Number(e.code.at(-1)))
   })
@@ -334,7 +375,7 @@ export function demolition({state,hero,camera,scene,world,finish,sound,bystander
     obstacle.radius=foot?.335:1.1
     for(let i=0;i<n;i++){
       let x=pos.x+velocity.x*dt/n,z=pos.z+velocity.z*dt/n
-      if(!canStep(pos.x,pos.z,x,z))break
+      if(!canStep(pos.x,pos.z,x,z)||jet.blocks(x,z)||map.flooded(x,z))break
       const y=ground(x,z)
       if(foot){
         obstacle.start.set(x,y+.36,z);obstacle.end.set(x,y+1.38,z)
@@ -344,10 +385,9 @@ export function demolition({state,hero,camera,scene,world,finish,sound,bystander
       }
       const hit=map.collision.capsuleIntersect(obstacle)
       if(hit){x+=hit.normal.x*hit.depth;z+=hit.normal.z*hit.depth}
-      if(!canStep(pos.x,pos.z,x,z))break
+      if(!canStep(pos.x,pos.z,x,z)||jet.blocks(x,z)||map.flooded(x,z))break
       pos.set(x,ground(x,z),z)
     }
-    if(map.flooded(pos.x,pos.z)){stop('桥面坍塌，本局结束');return}
     const moved=Math.hypot(pos.x-ox,pos.z-oz)
     if(foot){
       const speed=dt?moved/dt:0
@@ -364,6 +404,7 @@ export function demolition({state,hero,camera,scene,world,finish,sound,bystander
     hull.set('tank',pos,heading,velocity)
   }
   function view(){
+    access()
     text(el('output'),score())
     text(el('header small'),alertAt===Infinity?'模拟中':time<alertAt?`保安将在 ${Math.ceil(alertAt-time)} 秒后出动`:jet.active?'空中避险中':'保安追捕中')
     if(guide.revision!==map.fallen.size||map.falling.size||!guide.ray.equals(ray)){
@@ -381,8 +422,9 @@ export function demolition({state,hero,camera,scene,world,finish,sound,bystander
       integrity.firstChild.style.width=damage+'%';integrity.classList.toggle('critical',damage>=75)
     }
     sight.style.scale=String(1+recoil*.88)
-    const caption=structure?`受损 ${percent(structure)}%`:jet.active?`高度 ${Math.round(jet.position.y)} m`:locked?'已锁定':direct&&guide.land?'地面':''
-    text(el('.dm-charge span'),charging!=null?`蓄力 ${Math.round(chargeLevel()*100)}%`:time<expires?report:caption)
+    const caption=jet.active?jet.landed?'已着陆':jet.blocked?'请移至空地':`${jet.landing?'降落中':'离地'} ${Math.ceil(jet.altitude)} m`:
+      structure?`受损 ${percent(structure)}%`:locked?'已锁定':direct&&guide.land?'地面':''
+    text(el('.dm-charge span'),charging!=null?`蓄力 ${Math.round(chargeLevel()*100)}%`:jet.active&&(jet.landed||jet.blocked)?caption:time<expires?report:caption)
     charge.value=charging!=null?charge.max*chargeLevel():Math.max(0,charge.max-reload)
   }
   function update(t,elapsed){
@@ -395,14 +437,21 @@ export function demolition({state,hero,camera,scene,world,finish,sound,bystander
     elevation=clamp(elevation+(+keys.has('PageUp')-+keys.has('PageDown'))*dt*.75,-1.05,1.16)
     state.yaw=yaw
     if(jet.active){
-      jet.update(dt,pad.stick,yaw,elevation,keys.has('KeyB'),+pad.held('ascend')-+pad.held('descend'))
+      const down=pad.held('descend')||running()||keys.has('KeyC')
+      const approach=jet.landing
+      jet.update(dt,pad.stick,yaw,elevation,pad.held('boost'),+pad.held('ascend')-Number(down))
+      if(approach&&jet.blocked)note('无法降落，请移至空地')
       jet.view();jet.aim(ray)
     }
     else{
+      if(shore.recover(pos,vehicle==='tank',heading)){
+        velocity.setScalar(0);clearInput();pad.show(true);hull.clear();note('桥面中断，已返回岸边',3)
+      }
       drive(dt);if(over)return
       if(vehicle==='tank')tank.animate(time)
       aim()
     }
+    cases.update(dt,vehicle,jet.active?jet.position:pos,jet.active&&jet.landed,jet.active?jet.altitude:0)
     map.update(dt);flight.update(dt)
     if(!reload){
       const held=!blockHeld&&(mouseHeld||pad.held('fire'))
@@ -420,7 +469,7 @@ export function demolition({state,hero,camera,scene,world,finish,sound,bystander
   function dispose(){
     if(disposed)return
     alertAt=Infinity;damage=0
-    disposed=true;look.dispose();events.abort();pad.dispose();panel.remove();pursuit.reset();bystanders?.dispose()
+    disposed=true;confirmation.dispose();cases.dispose();look.dispose();events.abort();pad.dispose();panel.remove();pursuit.reset();bystanders?.dispose()
     if(suspended){phone?.close();state.paused=false}
     delete state.specialRound;delete state.brokenFixtures;delete state.flightPosition
     props.dispose(start);map.reset();effects.dispose();jet.dispose();hand.dispose()
@@ -429,6 +478,6 @@ export function demolition({state,hero,camera,scene,world,finish,sound,bystander
     flight.dispose()
   }
   restart();aim();view()
-  return {own:true,get skyPosition(){return jet.active?jet.position:pos},
+  return {own:true,pause:()=>request('pause'),get skyPosition(){return jet.active?jet.position:pos},
     stage:{map,effects,tank,rounds,airWeapons,jet,hand,props,get phase(){return over?'over':'play'}},update,dispose}
 }

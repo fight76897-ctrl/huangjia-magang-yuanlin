@@ -95,10 +95,13 @@ for(const small of [true,false]){
 }
 
 // A real collision tree separates the impact from a walker and blocks the escape path.
-const walls=kit(new Scene());walls.wall(-.3,36,8,.35,6)
+// The gate now has a central island. Centre the cover test on the plaza lane.
+const lane=gateway.x+3.6,walls=kit(new Scene());walls.wall(lane,36,8,.35,6)
+walls.wall(-.3,36,8,.35,6)
 const barrier=walls.finish(),protectedGroup=fixture(true,barrier)
-const person=protectedGroup.live().find(p=>Math.abs(p.position.x)<2&&p.position.z>36)
+const person=protectedGroup.live().find(p=>Math.abs(p.position.x-lane)<2&&p.position.z>36.45&&p.position.z<40)
 assert(person)
+assert(barrier.rayIntersect(new Ray(new Vector3(person.position.x,.16,34),new Vector3(0,0,1))).distance<person.position.z-34)
 protectedGroup.api.impact(new Vector3(person.position.x,0,34),3)
 for(let i=0;i<180;i++){
   protectedGroup.step();assert(person.visible&&person.position.z>36.45);assert.equal(person.position.y,0)

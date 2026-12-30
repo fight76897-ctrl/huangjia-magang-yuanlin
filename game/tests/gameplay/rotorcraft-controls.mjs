@@ -48,6 +48,7 @@ async function setup(small){
   const world=k.finish(),hero=student(scene,0xfffbef,0x22475b,true),pos=hero.root.position
   pos.set(gateway.x,ground(gateway.x,46),46)
   const state={pos,yaw:0,hour:11,quality:1,season:1},start=pos.clone()
+  const flightBase=start.clone()
   const pursuit={guards:[],reset(){},update:()=>({caught:false})}
   const storage=()=>JSON.stringify(Object.entries(localStorage).sort()),initialStorage=storage()
   const shots=[],impacts=[],signals=[],touches=[],held=new Map()
@@ -102,7 +103,7 @@ async function setup(small){
       session.update(time+=1/60,1/60);frame++
       if(jet.active){
         check(state.flightPosition===jet.position&&session.skyPosition===jet.position,'wrong airborne focus')
-        check(pos.equals(start)&&pos!==jet.position,'flight moved ground player')
+        check(pos.equals(flightBase)&&pos!==jet.position,'flight moved ground player')
         check(!hero.root.visible&&!s.hand.root.visible&&!s.tank.root.visible&&root.visible,'ground model in flight')
         check(camera.getWorldDirection(dir).angleTo(s.ray.direction)<1e-5,'aim and camera diverged')
         if(samples)samples.push(clearance())
@@ -129,21 +130,30 @@ async function setup(small){
   function snapshot(){
     const hit=s.trace(s.ray,true)
     return {frame,active:jet.active,mode:hud.dataset.mode,weapon:hud.dataset.weapon,ground:pos.toArray(),position:jet.position.toArray(),
+      landing:jet.landing,landed:jet.landed,parked:jet.parked,blocked:jet.blocked,height:jet.altitude,
       heading:state.yaw,altitude:jet.position.y,rotors:[main.rotation.y,tail.rotation.x],shots:shots.length,impacts:impacts.length,
       airborne:active().length,nextPod:Math.sign(jet.rocketMuzzle.position.x),reload:s.reload,target:hit.id,range:hit.length,
       structural:map.parts.has(hit.id),direction:s.ray.direction.toArray(),
       hits:[...map.damage].map(([id,b])=>[id,b.hits,b.limit]),falling:map.falling.size,fallen:map.fallen.size,held:[...held.values()]}
   }
   function foot(clean){
-    check(!jet.active&&!root.visible&&hero.root.visible&&s.hand.root.visible&&!s.tank.root.visible,'wrong return visibility')
-    check(!('flightPosition' in state)&&session.skyPosition===pos&&pos.equals(start),'ground position or focus not restored')
+    check(!jet.active&&hero.root.visible&&s.hand.root.visible&&!s.tank.root.visible,'wrong return visibility')
+    check(!('flightPosition' in state)&&session.skyPosition===pos,'ground focus not restored')
     check(hud.dataset.mode==='foot'&&hud.dataset.weapon==='2'&&!document.querySelector('#courtPad.rotorcraft'),'ground controls not restored')
     if(clean){
+      check(!root.visible&&!jet.parked&&pos.equals(start),'restart did not restore the ground position and hide the helicopter')
       check(!map.damage.size&&!map.falling.size&&!map.fallen.size&&!s.props.broken.size&&!map.timber.size,'damage survived restart')
       check(!effects.fires.length&&!effects.pits.length&&!effects.chunks.count&&!effects.activeBodies,'effects survived restart')
       check(!active().length&&flight.shots.every(q=>!q.trail.visible)&&!s.reload,'in-flight shot, trail or reload survived restart')
       check(hud.dataset.unlocked==='false'&&state.yaw===0&&s.phase==='play','round state survived restart')
+    }else{
+      check(root.visible&&jet.parked&&jet.landed&&jet.near(pos),'helicopter not parked within boarding range')
+      check(!pos.equals(start)&&pos.y===ground(pos.x,pos.z)&&pos.distanceTo(jet.position)<5&&!jet.blocks(pos.x,pos.z),'bad dismount position')
+      const center=jet.position.clone().project(camera)
+      check(center.toArray().every(n=>Math.abs(n)<1),'parked helicopter out of view after dismount')
     }
+    // The hidden player stays at the last boarding point, not necessarily the round origin.
+    flightBase.copy(pos)
     check(storage()===initialStorage,'storage changed')
     return snapshot()
   }
@@ -284,11 +294,22 @@ async function exercise(browser,small,report){
     const first=await run(2)
     assert(first.active&&first.mode==='jet'&&first.altitude>first.ground[1]+8,'failed to launch')
     await selected(cannon)
-    for(const name of ['上升','下降','开火','切换'])await center(action(name),1)
+    for(const name of ['上升','下降','开火','切换','加速'])await center(action(name),1)
+    assert.equal(await page.locator('#courtPad .cp-actions button:visible').count(),5)
     return first
   }
+  async function confirm(name,label){
+    const before=await now()
+    await click(nav(name))
+    assert.equal(await page.innerText('#dm-pause:modal #dm-confirm-action'),label)
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'dm-resume')
+    assert.equal(await page.isVisible('#courtPad'),false)
+    assert.deepEqual(await now(),before,`${name} changed the round before confirmation`)
+    await click('#dm-confirm-action')
+    assert.equal(await page.locator('#dm-pause[open]').count(),0)
+  }
   async function restart(){
-    await click(nav('重新开始'));await run(3)
+    await confirm('重新开始','确认重新开始');await run(3)
     await page.evaluate(()=>qa.foot(true))
     assert.equal(await page.locator('.dm-arsenal button:visible:disabled').count(),4)
     assert.equal(await page.locator('#courtPad .cp-actions button:visible').count(),2)
@@ -351,6 +372,64 @@ async function exercise(browser,small,report){
     if(small)await touch('touchStart',await center(action('开火'),3));else await page.keyboard.down('x')
     try{return await run(frames)}finally{if(small)await touch('touchEnd');else await page.keyboard.up('x')}
   }
+  async function access(label){
+    assert.equal(await page.getAttribute('#dm-leave','aria-label'),label)
+    if(small)await click('#dm-leave');else await page.keyboard.press('f')
+  }
+  async function landing(){
+    const hover=await run(90)
+    await access('降落')
+    const approach=await run(4)
+    assert(approach.active&&approach.landing&&!approach.landed&&approach.altitude<hover.altitude,'F did not start a gradual descent')
+    await access('取消降落')
+    const hold=await run(12)
+    assert(hold.active&&!hold.landing&&!hold.landed&&hold.altitude===approach.altitude,'cancel did not hold altitude')
+    await access('降落')
+    const landed=await run(210)
+    assert(landed.active&&landed.landed&&!landed.landing&&!landed.blocked&&landed.height===0,'did not land: '+JSON.stringify(landed))
+    assert.deepEqual(landed.ground,hover.ground);assert.deepEqual((await run(12)).position,landed.position)
+    await access('下机');await run(4)
+    const foot=await page.evaluate(()=>qa.foot(false))
+    assert.deepEqual(foot.position,landed.position);await shot('dismounted')
+    await access('登机')
+    const boarded=await run(2)
+    assert(boarded.active&&boarded.landed&&!boarded.parked&&boarded.mode==='jet','reboarding did not retain the parked aircraft')
+    assert.deepEqual(boarded.position,landed.position);assert.deepEqual(boarded.ground,foot.ground)
+    await selected(cannon)
+    if(small)await touch('touchStart',await center(action('上升'),2));else await page.keyboard.down('Space')
+    let lifted
+    try{lifted=await run(60)}finally{if(small)await touch('touchEnd');else await page.keyboard.up('Space')}
+    assert(lifted.active&&!lifted.landed&&lifted.height>10&&lifted.shots===hover.shots,'takeoff after reboarding failed or fired')
+    row.landing={hover:hover.position,landed:landed.position,foot:foot.ground,boarded:boarded.position,height:lifted.height}
+    row.checks.push('F descent, cancel, land, dismount beside parked aircraft, board and take off')
+  }
+  async function acceleration(){
+    async function forward(boost){
+      await restart();const start=await launch()
+      if(small){
+        const stick=await center('.cp-stick',1)
+        stick.y-=48
+        await touch('touchStart',stick)
+        if(boost)await touch('touchStart',stick,await center(action('加速'),2))
+      }else{
+        await page.keyboard.down('w');if(boost)await page.keyboard.down('b')
+      }
+      let end
+      try{end=await run(24)}finally{
+        if(small)await touch('touchEnd')
+        else{if(boost)await page.keyboard.up('b');await page.keyboard.up('w')}
+      }
+      const rest=await run(50)
+      if(small)assert.deepEqual(end.held,boost?['cp-stick','加速']:['cp-stick'])
+      assert.equal(rest.shots,start.shots,'forward flight fired');assert.equal(rest.held.length,0)
+      return {start:start.position,distance:start.position[2]-end.position[2]}
+    }
+    const normal=await forward(false),boosted=await forward(true)
+    assert.deepEqual(boosted.start,normal.start)
+    assert(normal.distance>5&&boosted.distance>normal.distance*1.5,'boost did not increase forward travel')
+    row.boost={frames:24,normal:normal.distance,boosted:boosted.distance}
+    row.checks.push('normal versus boosted forward flight')
+  }
   async function controls(){
     const initial=await launch();await shot('hover')
     const hover=await run(24);assert.deepEqual(hover.position,initial.position)
@@ -364,8 +443,7 @@ async function exercise(browser,small,report){
     assert(series.every(e=>e.kind==='rocket'&&e.side!==0))
     assert.deepEqual(series.map(e=>e.side),[before.nextPod,-before.nextPod,before.nextPod])
     row.rocketSides=series.map(e=>e.side)
-    if(small)await click(nav('返回步行'));else await page.keyboard.press('f')
-    await run(4);await page.evaluate(()=>qa.foot(false))
+    await landing()
     row.checks.push('alternating hardpoints and return to foot')
   }
   async function closeups(){
@@ -471,7 +549,7 @@ async function exercise(browser,small,report){
     const again=await launch();assert.equal(again.nextPod,initial.nextPod)
     assert.deepEqual(again.position,initial.position);assert.deepEqual(again.direction,initial.direction)
     assert.deepEqual(again.target,initial.target);assert.equal(again.range,initial.range)
-    await restart();await click(nav('退出特殊模式'));await page.waitForSelector('#demolitionHud',{state:'detached'})
+    await restart();await confirm('退出特殊模式','确认退出');await page.waitForSelector('#demolitionHud',{state:'detached'})
     await page.evaluate(()=>qa.cleanup());row.checks.push('airborne collapse, collision, reset while firing, relaunch and exit')
   }
   try{
@@ -479,7 +557,7 @@ async function exercise(browser,small,report){
     row.campus=await page.evaluate(setup,small);console.log(label,'campus ready',row.campus)
     assert(row.campus.structures>40&&row.campus.trees>100)
     const cases=small?[]:[['photos',closeups]]
-    if(!photoOnly)cases.push(['controls',controls],['sight',sightSweep],['destruction',destruction])
+    if(!photoOnly)cases.push(['controls',controls],['boost',acceleration],['sight',sightSweep],['destruction',destruction])
     for(const [name,fn] of cases){
       try{await fn();console.log(label,name,'PASS')}
       catch(e){

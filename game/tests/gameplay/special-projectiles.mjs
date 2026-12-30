@@ -78,7 +78,13 @@ function setup(small){
   let t=0
   const run=(frames,dt=1/60)=>{for(let i=0;i<frames;i++)session.update(t+=dt,dt)}
   const active=()=>s.flight.shots.filter(q=>q.body.visible)
-  const reset=()=>{document.querySelector('#demolitionHud nav button').click();s.execute('THUGSTOOLS');s.point(0,5,-42);run(1)}
+  function confirm(name){
+    document.querySelector(`#demolitionHud nav [aria-label="${name}"]`).click()
+    const action=document.querySelector('#dm-pause:modal #dm-confirm-action')
+    check(action&&document.activeElement.id==='dm-resume'&&state.specialRound,'missing round confirmation: '+name)
+    action.click()
+  }
+  const reset=()=>{confirm('重新开始');s.execute('THUGSTOOLS');s.point(0,5,-42);run(1)}
   const render=()=>{
     renderer.render(scene,camera)
     const c=document.createElement('canvas');c.width=canvas.width;c.height=canvas.height
@@ -89,7 +95,7 @@ function setup(small){
     for(const p of pixels)if(Math.abs((p&255)-rgb[0])+Math.abs((p>>8&255)-rgb[1])+Math.abs((p>>16&255)-rgb[2])<8)count++
     return {colors:new Set(pixels).size,count,kind:body.geometry.type,z:body.position.z}
   }
-  window.test={s,session,log,actors,tree,neighbor,run,active,reset,render,scene,hero,camera,state,farReads:()=>farReads}
+  window.test={s,session,log,actors,tree,neighbor,run,active,reset,confirm,render,scene,hero,camera,state,farReads:()=>farReads}
   s.point(0,5,-42);run(1,.2)
   check(log.last[0]===.2&&log.last[1]===.08,'NPC clock or frame clamp')
 }
@@ -180,10 +186,19 @@ function lifecycle(){
   run(121);check(caption()===`受损 ${Math.round(300/b.limit)}%`,'sight denominator')
   reset();s.point(tree[0],2,tree[1]);tap('Digit2');tap('Space');run(22)
   check(map.timber.has(tree)&&map.timber.has(neighbor)&&log.sounds.at(-1)[0]==='wood','tree or nearby wood feedback')
-  const beforeWater=log.impact.length
+  const beforeWater=log.impact.length,pits=s.effects.pits.length
+  const spray=scene.getObjectByName('Water spray'),ripples=scene.getObjectByName('Water ripples')
   s.detonate({end:new T.Vector3(70,modules.waterLevel,-460),line:new T.Vector3(0,-1,0),land:true,power:2})
   check(log.sounds.at(-1)[0]==='water'&&log.impact.length===beforeWater,'water triggered an NPC impact')
+  run(1)
+  check(spray.count>0&&ripples.count>0&&s.effects.pits.length===pits,'missing splash or crater on water')
+  const {hong,wet}=modules,[[x,z],[u,v]]=hong.points,{pos}=test.state
+  pos.set((x+u)/2,0,(z+v)/2);map.fallen.add('bridge:'+hong.id)
+  check(map.flooded(pos.x,pos.z),'broken bridge fixture is dry')
+  run(1)
+  check(!wet(pos.x,pos.z)&&s.phase==='play'&&caption().includes('已返回岸边'),'broken bridge did not return player to shore')
   reset();const beforePool=log.alarm.length,signals=log.sounds.length
+  check(!spray.count&&!ripples.count&&!map.fallen.size,'stale water or bridge state after restart')
   for(let i=0;i<4;i++)check(flight.launch(s.ray,s.tank.muzzle,rounds[5]),'fill pool')
   tap('KeyX');run(1)
   check(log.alarm.length===beforePool&&log.sounds.length===signals&&!s.reload,'rejected launch emitted feedback')
@@ -203,7 +218,8 @@ function lifecycle(){
   const updates=log.updates;s.stop('test');run(4);check(log.updates===updates,'NPC updated after end')
   document.querySelector('.dm-end button').click();run(1)
   check(log.updates===updates+1&&log.resets===beforeReset+2&&s.phase==='play','retry lifecycle')
-  document.querySelector('#demolitionHud nav button:last-child').click();session.dispose();run(1)
+  test.confirm('退出特殊模式');check(log.dispose===1&&!document.querySelector('#dm-pause'),'confirmed exit did not dispose')
+  session.dispose();run(1)
   check(log.dispose===1&&log.updates===updates+1&&!scene.getObjectByName('DemolitionRound')&&hero.root.visible,'dispose lifecycle')
   check(actors[0].root.visible&&!actors[1].root.visible&&actors[2].root.visible,'parked actor restoration')
   check(!document.querySelector('#demolitionHud,#courtPad'),'orphaned HUD')

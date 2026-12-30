@@ -33,7 +33,7 @@ export function soundForRound(audio,state){
     else{
       if(now-lastImpact<90)return
       lastImpact=now
-      if(kind==='water')play('page',0,.45,.69,.58)
+      if(kind==='water')audio.sound('spray',{bus:'effects',rate:.77,volume:.74*attenuation,pan,signal:controller.signal})
       else if(kind==='wood')play('chairs',.145,.42,.92,.78)
       else{
         play('seat',0,.41,value>1?.32:.46,.82,0,value>1)
@@ -76,8 +76,6 @@ export function mountArsenal(session,sound){
   })
   const observer=new MutationObserver(sync)
   observer.observe(panel,{attributes:true,attributeFilter:['data-weapon','data-mode','data-unlocked']});sync()
-  panel.querySelector('nav button').addEventListener('click',sound.stop)
-  panel.querySelector('.dm-end button').addEventListener('click',sound.stop)
   const dispose=session.dispose
   session.dispose=()=>{observer.disconnect();sound.stop();dispose()}
   return session

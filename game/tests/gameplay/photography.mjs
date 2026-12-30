@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict'
+import {mkdirSync,writeFileSync} from 'node:fs'
 import {createServer} from 'vite'
 import {chromium} from 'playwright'
 import {PNG} from 'pngjs'
 
+const out=process.env.PHOTO_SHOTS||'local/test-output/flight-controls/photography'
+mkdirSync(out,{recursive:true})
 // A small scene exercises the real camera, character and pose interface without booting the campus.
 const fixture=`
 import * as T from 'three'
@@ -22,18 +25,20 @@ const floor=new T.GridHelper(24,24,0x467856,0x295462);scene.add(floor)
 camera.position.set(0,1.5,4);camera.lookAt(0,1,0)
 const resize=()=>{camera.aspect=innerWidth/innerHeight;camera.fov=54;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight,false)}
 resize();addEventListener('resize',resize)
-const photos=photography({renderer,camera,scene,state,hero,npcs:()=>[friend],poses,getPose:()=>state.pose,setPose:wheel.select})
-window.game={state,hero,friend,camera,renderer,photos,leaks:0}
+const photos=photography({renderer,camera,scene,state,hero,npcs:()=>[friend],poses,getPose:()=>state.pose,setPose:wheel.select,onCapture:()=>game.captures++})
+window.game={state,hero,friend,camera,renderer,photos,leaks:0,captures:0,manual:false}
 addEventListener('keydown',()=>game.leaks++);canvas.onpointerdown=canvas.onwheel=()=>game.leaks++
 scene.onBeforeRender=()=>game.visible=[hero.root.visible,friend.root.visible]
 const tick=()=>{
-  if(photos.active)photos.render(1/60)
-  else renderer.render(scene,camera)
+  if(!game.manual){
+    if(photos.active)photos.render(1/60)
+    else renderer.render(scene,camera)
+  }
   requestAnimationFrame(tick)
 }
 photos.open('flight');tick()
 `
-const server=await createServer({configFile:false,logLevel:'error',server:{host:'127.0.0.1',port:0,forwardConsole:false},
+const server=await createServer({configFile:false,cacheDir:out+'/vite',logLevel:'error',server:{host:'127.0.0.1',port:0,watch:null,forwardConsole:false},
   optimizeDeps:{include:['three','lucide','three/addons/postprocessing/Pass.js']},
   plugins:[{name:'photo-fixture',resolveId(id){if(id==='/photography-test.js')return id},load(id){if(id==='/photography-test.js')return fixture},
     configureServer(dev){
@@ -44,6 +49,105 @@ const server=await createServer({configFile:false,logLevel:'error',server:{host:
       })
     }}]
 })
+
+// Advance equal intervals after real key/pointer events, independent of browser frame rate.
+async function flightControls(p,mobile){
+  const down=k=>p.keyboard.down(k),up=k=>p.keyboard.up(k),press=k=>p.keyboard.press(k)
+  const step=(n=3)=>p.evaluate(n=>{
+    for(let i=0;i<n;i++)game.photos.render(.05)
+    return game.camera.position.toArray()
+  },n)
+  const reset=async()=>{
+    await p.locator('#ph-home')[mobile?'tap':'click']()
+    await p.evaluate(()=>{game.camera.position.y=10;game.camera.rotation.set(0,0,0)})
+  }
+  const near=(a,b)=>assert(Math.abs(a-b)<1e-6,`${a} != ${b}`)
+  const held=id=>p.locator('#ph-'+id).evaluate(b=>b.classList.contains('ph-held'))
+  await p.evaluate(()=>{game.manual=true})
+  await reset()
+  for(const [id,label] of [['up','上升 · 空格 / E'],['down','下降 · Shift / Q'],['boost','加速 · B']]){
+    assert.equal(await p.getAttribute('#ph-'+id,'title'),label)
+    assert.equal(await p.getAttribute('#ph-'+id,'aria-label'),label)
+  }
+  if(mobile){
+    const cdp=await p.context().newCDPSession(p)
+    const touch=(type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints})
+    async function finger(key,id){
+      const r=await p.locator('#ph-'+key).boundingBox()
+      return {id,x:r.x+r.width/2,y:r.y+r.height/2}
+    }
+    const a=await finger('up',1),b=await finger('down',2),boost=await finger('boost',3),stick=await finger('stick',4)
+    await touch('touchStart',a,b);near((await step())[1],10)
+    await touch('touchEnd');assert(!await held('up')&&!await held('down'))
+    await touch('touchStart',b);const drop=10-(await step())[1];assert(drop>0)
+    await touch('touchEnd');await reset()
+    await touch('touchStart',b,boost);near(10-(await step())[1],drop*3)
+    await touch('touchCancel');assert(!await held('down')&&!await held('boost'))
+    await reset();await touch('touchStart',a,stick)
+    await touch('touchMove',a,{...stick,y:stick.y-33});const [,y,z]=await step();assert(y>10&&z<4)
+    await touch('touchCancel');assert(!await held('up'))
+    assert.equal(await p.locator('#ph-stick span').evaluate(s=>s.style.transform),'')
+    await reset();await touch('touchStart',a);await p.keyboard.press('z');await touch('touchEnd')
+    assert(!await held('up'));near((await step())[1],10)
+    await p.tap('#ph-flight');await cdp.detach()
+    console.log('Touch: opposite directions, 3x boost, stick, cancellation and mode reset passed')
+  }else{
+    const chord=async(...codes)=>{
+      await reset()
+      for(const code of codes)await down(code)
+      const [x,y,z]=await step()
+      for(const code of codes.reverse())await up(code)
+      return [x,y-10,z-4]
+    }
+    const distance=-(await chord('w'))[2];assert(distance>0)
+    near((await chord('s'))[2],distance);near((await chord('d'))[0],distance);near((await chord('a'))[0],-distance)
+    near((await chord('w','b'))[2],-3*distance)
+    near((await chord('Space'))[1],distance);near((await chord('e'))[1],distance)
+    for(const code of ['ShiftLeft','ShiftRight','q'])near((await chord(code))[1],-distance)
+    near((await chord('Space','ShiftRight'))[1],0)
+    near((await chord('Space','e','q'))[1],0)
+    const diagonal=await chord('ShiftLeft','ShiftRight','w');near(diagonal[1],diagonal[2]);near(Math.hypot(...diagonal),distance)
+    await reset();await down('ShiftLeft');await down('ShiftRight');await up('ShiftLeft')
+    assert(await held('down'));near((await step())[1],10-distance);await up('ShiftRight');assert(!await held('down'))
+    await reset();await p.locator('#ph-shutter').focus();await down('Space');await down('Space')
+    assert(await held('up'));near((await step())[1],10+distance)
+    await down('b');assert(await held('boost'));await up('b');assert(!await held('boost'))
+    await up('Space');assert(!await held('up'))
+    const coast=await step(10);assert(Math.abs((await step())[1]-coast[1])<.005)
+    assert.equal(await p.getAttribute('#ph-shutter','title'),'拍照 · P')
+    await reset();await down('w');await down('Space');await down('b');await step()
+    await p.evaluate(()=>window.dispatchEvent(new Event('blur')))
+    const still=await step(0);await down('w');await down('Space');assert.deepEqual(await step(),still)
+    await up('Space');await up('w');await up('b')
+    await reset();await down('ShiftLeft');await down('w');await press('z')
+    assert.equal(await p.getAttribute('#photography','data-mode'),'photo')
+    assert.match(await p.getAttribute('#ph-boost','title'),/Shift/)
+    await down('w');assert.deepEqual(await step(),[0,10,4]);await up('w');await up('ShiftLeft')
+    const normal=-(await chord('w'))[2];near((await chord('w','ShiftRight'))[2],-normal*3)
+    near((await chord('w','b'))[2],-normal);near((await chord('e'))[1],normal);near((await chord('q'))[1],-normal)
+    await press('f');await reset();await down('Space');await down('b');await press('z')
+    await down('Space');await up('Space');await up('b');assert.deepEqual(await step(),[0,10,4])
+    await press('z');assert.equal(await p.getAttribute('#photography','data-mode'),'flight')
+    console.log('Desktop: WASD, Space, both Shifts, aliases, 3x boost, key repeat, release, blur, photo and mode reset passed',distance)
+  }
+  assert.equal(await p.evaluate(()=>game.captures),0);assert(!await p.isVisible('#ph-review'))
+  await p.locator('#ph-home')[mobile?'tap':'click']()
+  await p.evaluate(()=>{game.manual=false})
+  if(!mobile){
+    await press('p');await p.waitForSelector('#ph-review img')
+    assert.equal(await p.evaluate(()=>game.captures),1)
+    await press('Escape');assert(!await p.isVisible('#ph-review'))
+    await press('z');await p.click('#ph-settings');await p.selectOption('#ph-timer','3')
+    await p.click('#ph-settings');await p.click('#scene');await press('Space')
+    assert.equal(await p.getAttribute('#ph-shutter','title'),'取消定时')
+    await press('Escape');assert.equal(await p.getAttribute('#ph-shutter','title'),'拍照 · P')
+    await press('z');await press('p');await down('Space');await step(1);await up('Space')
+    assert.equal(await p.getAttribute('#ph-shutter','title'),'取消定时')
+    await press('Escape');await p.click('#ph-settings');await p.selectOption('#ph-timer','0');await p.click('#ph-settings')
+    await p.click('#ph-home');assert.equal(await p.evaluate(()=>game.captures),1)
+  }
+}
+
 let browser
 try{
   await server.listen()
@@ -63,7 +167,7 @@ try{
     async function pixels(name){
       await tick()
       const image=await p.screenshot(),{data}=PNG.sync.read(image)
-      if(process.env.PHOTO_SHOTS)await (await import('node:fs/promises')).writeFile(`${process.env.PHOTO_SHOTS}/photography-${width}-${name}.png`,image)
+      writeFileSync(`${out}/photography-${width}-${name}.png`,image)
       const colors=new Set()
       for(let i=0;i<data.length;i+=124)colors.add(data.readUInt32BE(i))
       assert(colors.size>75,`${name} unexpectedly blank`)
@@ -85,6 +189,7 @@ try{
       assert.deepEqual(conflicts,[])
     }
     assert(!await p.isVisible('#hud'));await layout();await pixels('flight')
+    await flightControls(p,mobile)
     if(mobile){
       const cdp=await p.context().newCDPSession(p)
       const touch=(type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints})
@@ -95,7 +200,7 @@ try{
       await touch('touchStart',{x:120,y:220},{x:220,y:220});await touch('touchMove',{x:90,y:220},{x:250,y:220});await touch('touchEnd')
       assert(await p.evaluate(()=>game.camera.fov<50))
     }else{
-      await p.keyboard.down('w');await p.keyboard.down('Shift');await tick();await p.keyboard.up('w');await p.keyboard.up('Shift')
+      await p.keyboard.down('w');await p.keyboard.down('b');await tick();await p.keyboard.up('w');await p.keyboard.up('b')
       assert((await pos())[2]<4)
       await p.mouse.move(300,300);await p.mouse.down();await p.mouse.move(340,350);await p.mouse.up();await p.mouse.wheel(0,100);await tick()
       assert(await p.evaluate(()=>game.camera.rotation.y<0&&game.camera.fov>54))
