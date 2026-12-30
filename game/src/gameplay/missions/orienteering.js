@@ -159,8 +159,8 @@ export function orienteering(kit){
       update(t,dt,speed){
         if(phase==='count'){
           timer-=dt;const n=Math.ceil(timer-.6)
-          if(n<spoken&&n>=1){spoken=n;kit.call(String(n),c.text);ui.chime(520,.16,.1)}
-          if(timer<=.6){phase='run';state.hold=false;kit.call('出发！',hunt?'先选一个点':list[0][2],2);ui.chime(1040,.4,.12);if(hunt)choose()}
+          if(n<spoken&&n>=1){spoken=n;kit.call(String(n),c.text);ui.sound?.('notify')}
+          if(timer<=.6){phase='run';state.hold=false;kit.call('出发！',hunt?'先选一个点':list[0][2],2);ui.sound?.('whistle');if(hunt)choose()}
         }else time+=dt
         rush=Math.max(0,rush-dt)
         const {pos}=state
@@ -169,7 +169,7 @@ export function orienteering(kit){
             if(f.done||!hunt&&i!==next)continue
             if(Math.hypot(list[i][0]-pos.x,list[i][1]-pos.z)>2.3)continue
             f.done=true;got++;score+=list[i][3]??0;next=hunt?next:next+1;rush=3.2
-            ui.chime(1568,.1,.1);ui.chime(1568,.1,.1);kit.pop(list[i][0],f.root.position.y+1.2,list[i][1],[0xff8a3c,0xffffff,0x2fae6a])
+            ui.sound?.('confirm');kit.pop(list[i][0],f.root.position.y+1.2,list[i][1],[0xff8a3c,0xffffff,0x2fae6a])
             if(hunt){focus=null;if(flags.some(f=>!f.done)&&time<c.limit-8)choose();kit.call(`+${list[i][3]} 分`,'点标给了口气，冲三秒',1.4)}
             else kit.call(`打卡 ${next}/${list.length}`,next<list.length?list[next][2]:'最后一段，冲刺回起点！',2.4)
             show()
@@ -224,11 +224,12 @@ export function orienteering(kit){
       const count=id=>memory.get('clubTrail'+id)||0,points=hunt?mine:Math.max(10,Math.round(400-time))
       memory.set('clubTrail',points);memory.set('clubTrailPlays',count('Plays')+1);if(won)memory.set('clubTrailWins',count('Wins')+1);else memory.set('clubTrailLosses',count('Losses')+1)
       memory.set('clubTrailBest',Math.max(points,count('Best')))
+      state.progress?.award('trail',{won})
       let gift=''
       if(won&&!kit.gear.data.owned.shoes){kit.gear.add('shoes');gift='黄子轩把一双定向跑鞋塞给你：步行和跑步快 8%，已经穿上了。'}
       else if(won&&c.night&&!kit.gear.data.owned.torch){kit.gear.add('torch');gift='夜跑阿飞把头灯送给你：晚上自动亮起。'}
       else if(won){kit.gear.add('coffee');gift='奖品：一杯冰美式，喝了能多跑一阵。'}
-      end();ui.chime(won?1319:784,.5,.12);if(won)kit.celebrate();onEnd?.({kind:'clubTrail',won,score:points})
+      end();ui.sound?.(won?'reward':'notify');if(won)kit.celebrate();onEnd?.({kind:'clubTrail',won,score:points})
       const loser=!won&&taunt('clubTrail',count('Losses'))
       ui.panel('orient','Flag',c.name,`<p class="speech">${won?'第一个冲过终点！':hunt?`打了 ${got} 个点，${mine} 分${late?`（迟到扣 ${late*2} 分）`:''}。`:`第 ${rank} 名完赛。`}</p>${loser?`<p class="mi-tease"><b>${table[0].name}</b>${loser}</p>`:''}
         <table class="mi-bill">${table.map((r,i)=>`<tr${r.me?' class="me"':''}><td>${i+1}. ${r.name}</td><td>${text(r.value)}</td></tr>`).join('')}<tr><th>奖金</th><th>¥${prize}</th></tr></table>

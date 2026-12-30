@@ -77,7 +77,7 @@ export function createDrift({scene,state,hero,ui,flames}){
         held+=dt
         charge+=dt*Math.min(1.25,Math.abs(state.drift.slip)/.42)*Math.min(1,speed/8)/FILL
         if(charge>=1){
-          if(stock<HOLD){stock++;charge-=1;ui.chime(880,.2,.08,1320)}else charge=1
+          if(stock<HOLD){stock++;charge-=1;ui.sound?.('reward')}else charge=1
         }
       }
       if(on){
@@ -88,7 +88,7 @@ export function createDrift({scene,state,hero,ui,flames}){
         ui.audio.squeal?.(Math.min(1,Math.abs(state.drift.slip)*speed/5.5))
       }else{
         if(wasDrifting){
-          if(state.racing&&held>=KICK_AFTER&&riding()&&speed>3){kick=.8;ui.chime(520,.22,.08,940)}
+          if(state.racing&&held>=KICK_AFTER&&riding()&&speed>3){kick=.8;ui.sound?.('confirm')}
           held=0;marks.cut('self')
         }
       }

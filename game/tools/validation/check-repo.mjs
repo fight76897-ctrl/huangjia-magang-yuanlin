@@ -176,12 +176,16 @@ export function checkRepository(root){
     for(const entry of readdirSync(join(root,dir),{withFileTypes:true})){
       const file=posix.join(dir,entry.name)
       if(privateConfig(file))continue
+      if(file==='game/.audio-candidates'&&entry.isDirectory()){
+        if(tracked)for(const path of tracked)if(path.startsWith(file+'/'))errors.push('tracked audio candidate: '+path)
+        continue
+      }
       if(dir==='.'||dir==='game'){
         if((privateDirs.includes(entry.name)&&entry.isDirectory())||(file==='.git'&&(entry.isDirectory()||entry.isFile()))){
           if(trackedDocs.has(file))errors.push(`tracked Markdown in generated or private directory: ${file}`)
           else continue
         }
-        const allowed=dir==='.'?(entry.isDirectory()?rootDirs:[...rootFiles,...communityFiles]):(entry.isDirectory()?gameDirs:gameFiles)
+        const allowed=dir==='.'?(entry.isDirectory()?rootDirs:[...rootFiles,...communityFiles]):(entry.isDirectory()?[...gameDirs,'scripts']:gameFiles)
         if(!allowed.includes(entry.name)){
           errors.push(`unexpected ${dir==='.'?'root':'game'} entry: ${file}`)
           if(entry.isDirectory()&&!trackedDocs.has(file))continue

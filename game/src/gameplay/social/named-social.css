@@ -22,3 +22,31 @@ body:is(.photographing,.aerial) #named-companion{display:none}
 
 .named-code{display:grid;gap:7px;margin:4px 0 10px}
 .named-code .cmd{width:100%;justify-content:flex-start;text-align:left;min-height:44px;white-space:normal}
+.named-bond{display:flex;align-items:center;gap:10px;margin-top:9px;color:#215e50;font-size:13px;font-weight:600}
+.named-bond progress{flex:1;min-width:0;height:9px;border:0;accent-color:var(--accent)}
+.named-bond progress::-webkit-progress-bar{background:#dcebe3;border-radius:5px}
+.named-bond progress::-webkit-progress-value{background:var(--accent);border-radius:5px}
+.named-dialog .named-memory{font-size:14px;line-height:1.5;color:#8c4628;margin-top:8px}
+.named-dialog .named-story{border-top:1px solid #d1e1d9;margin-top:14px;padding-top:12px}
+.named-story h3{font-size:16px;margin:0;color:var(--accent)}
+.named-story .speech{min-height:0;margin:10px 0 14px}
+.named-story .named-gain{color:#24664c;font-weight:600;font-size:14px;margin:10px 0}
+#overlay .named-story .cmd{white-space:normal;min-height:44px;line-height:1.45;text-align:left;justify-content:flex-start;gap:8px;margin:7px 0 0;padding:10px 12px}
+#overlay .named-story .cmd svg{flex:none}
+#overlay .named-story .named-back{background:transparent;justify-content:center}
+#overlay .named-actions .cmd{white-space:normal;line-height:1.35;overflow-wrap:anywhere}
+#overlay .named-actions .cmd svg{flex:none}
+.named-dialog.reading-story :is(.named-actions,.named-code,.named-place,#named-reply,.named-memory){display:none}
+@media(max-height:480px){
+  .named-dialog #modal{padding:12px 16px}
+  .named-dialog .named-role{display:none}
+  .named-dialog .named-story{margin-top:8px;padding-top:8px}
+  .named-dialog .named-story .speech{margin:6px 0;line-height:1.5}
+}
+@media(min-width:640px) and (max-height:480px){
+  #overlay.named-dialog.reading-story{width:min(680px,94vw)}
+  .named-dialog .named-story{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px}
+  .named-story :is(h3,p,.named-back){grid-column:1/-1}
+  #overlay .named-story .cmd{margin:0;font-size:14px;padding:8px 10px}
+  .named-dialog .named-story .speech,.named-story .named-gain{margin:0}
+}

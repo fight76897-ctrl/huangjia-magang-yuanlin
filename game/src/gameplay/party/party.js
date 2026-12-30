@@ -10,6 +10,8 @@ import {createTable} from './table.js'
 import {createContest} from './contest.js'
 import {games,partyGames,tableGames,contests,raceGames} from './games/index.js'
 import {racePreview} from './race-preview.js'
+import {eligible,cupGames,journal,startCup,validCup,sameCup} from './tour.js'
+import {tourLobby,roundUI,roadTour} from './tour-ui.js'
 
 const botNames=['小马','阿岗','陈同学','李学长','王学姐','张胖子','林小花','黄大强','周学霸','吴小满']
 const uid=()=>Math.random().toString(36).slice(2,10)
@@ -19,7 +21,8 @@ const WAIT=20
 // compete(sport,versus) goes to where a sport is held and starts it there.
 // drive(game,config,net,done) takes the player to a start line; without a
 // config it is the ordinary race against computer drivers.
-export function createParty({mp,account,onInvite,notice,chime,launch,compete,drive,finish,look,name,ready}){
+export function createParty({mp,account,progress,memory=progress?.memory,onInvite,notice,chime,launch,compete,drive,finish,look,name,ready}){
+  const book=journal(memory)
   let current=null,waiting=null,offer=null,joined=null,tickTimer=0
   const choices=new Map()
   const friends=()=>mp?.active?mp.friends():[]
@@ -63,6 +66,17 @@ export function createParty({mp,account,onInvite,notice,chime,launch,compete,dri
     for(const [i,button] of [...nav.children].entries())button.setAttribute('aria-current',String(i===active))
   }
   body.addEventListener('scroll',highlight,{passive:true})
+  const canHost=()=>!mp?.active||mp.room.role!=='guest'
+  const ownsCup=from=>mp?.room?.peers?.some(p=>p.host&&p.id===from)===true
+  const tour=tourLobby({body,nav,games,book,canHost,refresh:list,available:g=>!current&&!waiting&&ready(g),
+    play(game,options){
+      if(!game||current||waiting||!ready(game)||options?.cup&&!canHost())return
+      const opts=options??{...settings(game),stake:0}
+      const ids=friends().map(p=>p.id)
+      if(ids.length)ask(game,opts,ids)
+      else if(options?.cup)deal(uid(),game,opts,[])
+      else solo(game)
+    }})
 
   function sizeOf(game,options){
     if(options.seats)return options.seats
@@ -72,7 +86,7 @@ export function createParty({mp,account,onInvite,notice,chime,launch,compete,dri
   }
   function settings(game){
     const options=optionsOf(game)
-    return {...options,seats:sizeOf(game,options)}
+    return {...options,seats:sizeOf(game,options),...(eligible(game.id)&&{level:tour.level})}
   }
   const isTeam=(game,options)=>!!(game.teams||game.teamsFor?.(options))
   function optionsOf(game){
@@ -119,6 +133,7 @@ export function createParty({mp,account,onInvite,notice,chime,launch,compete,dri
       node('p',{textContent:game.brief}),node('div',{className:'pl-options'},...options),buttons)
     item.dataset.game=game.id
     if(game.race)item.querySelector('h3').after(racePreview(game))
+    tour.decorate(item,game)
     return item
   }
   function list(){
@@ -127,7 +142,7 @@ export function createParty({mp,account,onInvite,notice,chime,launch,compete,dri
     nav.hidden=roomButton.hidden=false
     sub.textContent=n?`${n} 位好友在线 · 空位由 AI 补齐`:'2 至 8 人 · AI 补位'
     const scroll=body.scrollTop
-    body.replaceChildren(...sections.flatMap(([,items],i)=>[headings[i],...items.map(card)]))
+    tour.draw(()=>sections.flatMap(([,items],i)=>[headings[i],...items.map(card)]),card)
     body.scrollTop=scroll
     highlight()
   }
@@ -139,6 +154,7 @@ export function createParty({mp,account,onInvite,notice,chime,launch,compete,dri
   function open(gameId){
     tidy()
     if(current){notice('这局还没结束。');return}
+    tour.reset()
     list()
     if(!dialog.open)dialog.showModal()
     document.activeElement?.blur()
@@ -182,9 +198,10 @@ export function createParty({mp,account,onInvite,notice,chime,launch,compete,dri
   const states={wait:'等待中…',yes:'已加入 ✓',no:'不参加',busy:'在忙'}
   function lobby(){
     if(!waiting)return
+    tour.hide()
     nav.hidden=roomButton.hidden=true
     const left=Math.max(0,Math.ceil((waiting.until-Date.now())/1000))
-    sub.textContent=`邀请好友玩「${waiting.game.name}」`
+    sub.textContent=waiting.options.cup?`派对杯 · ${waiting.options.cup.order.length} 站`:`邀请好友玩「${waiting.game.name}」`
     const listing=node('ul',{},...[...waiting.invited].map(([id,state])=>node('li',{textContent:`${mp.name(id)}　${states[state]}`})))
     body.replaceChildren(node('div',{className:'pl-wait'},
       node('h3',{textContent:`${waiting.game.name} · ${left} 秒后${waiting.options.stake?'邀请失效':'自动开始'}`}),listing,
@@ -251,7 +268,19 @@ export function createParty({mp,account,onInvite,notice,chime,launch,compete,dri
     cancel()
     const options={...settings(game),stake:0}
     if(dialog.open)dialog.close()
-    if(game.race){tidy();if(!current)drive(game,null,null,null,options);return}
+    if(game.race){
+      tidy()
+      if(!current&&ready(game)){
+        const next=()=>{
+          document.getElementById('overlay')?.close()
+          const pool=tableGames.filter(g=>ready(g))
+          if(pool.length)solo(pool[Math.floor(Math.random()*pool.length)])
+        }
+        options.road=roadTour(game,book,options.level,next)
+        drive(game,null,null,null,options);book.start(game.id)
+      }
+      return
+    }
     deal(uid(),game,options,[])
   }
 
@@ -260,6 +289,9 @@ export function createParty({mp,account,onInvite,notice,chime,launch,compete,dri
     const game=games.find(g=>g.id===config.game)
     if(!game||config.players.length<2||config.players.length>8||config.players.some(p=>!p?.id)||!config.players.some(p=>p.id===selfId()))return false
     const local={...config,selfId:selfId()}
+    if(local.options?.cup&&(!validCup(local.options.cup,game.id,local.options)||config.players.length!==local.options.seats||
+      new Set(config.players.map(p=>p.id)).size!==config.players.length||
+      (local.selfId===local.authority?!canHost():!ownsCup(local.authority))))return false
     const people=config.players.filter(p=>!p.bot&&p.id!==local.selfId).map(p=>p.id)
     const net={
       send:(data,id)=>send(data,id),
@@ -277,10 +309,18 @@ export function createParty({mp,account,onInvite,notice,chime,launch,compete,dri
     stake?.onChange(text=>{receipt.textContent=text})
     const done={
       receipt,
-      result:win=>stake?.result(win)??'',
+      result(win,completed=true){
+        if(completed&&game.id!=='shootout'&&round.xp===undefined){
+          round.xp=progress?.award(game.race?'race':'party',{id:game.id,won:win>0,wager:!!stake})??0
+        }
+        return stake?.result(win)??''
+      },
+      get xp(){return round.xp??0},
       again:()=>rematch(round),
       closed:()=>{stake?.cancel();if(current===round){current=null;mp?.remotes.setHidden([])}}
     }
+    if(eligible(game.id))roundUI(round,book,done,changeGame)
+    if(game.race)done.road=roadTour(game,book,local.options.level,()=>changeGame(round),{online:true,host:local.authority===local.selfId})
     if(dialog.open)dialog.close()
     dismiss()
     // A board still up from the last contest or race gives way to this round.
@@ -302,11 +342,43 @@ export function createParty({mp,account,onInvite,notice,chime,launch,compete,dri
       round.session=session;current=round
       mp?.remotes.setHidden(people)
     }
+    if(eligible(game.id))book.start(game.id)
     return true
+  }
+  function advance(round,game,options){
+    if(current!==round||round.config.selfId!==round.config.authority||round.session.stage.phase!=='over')return
+    const {config,left}=round,here=new Set(friends().map(p=>p.id))
+    const players=config.players.map((p,i)=>{
+      const lost=!p.bot&&p.id!==config.selfId&&(!here.has(p.id)||left.has(p.id))
+      const next={...p,bot:p.bot||lost}
+      if(lost){next.name=p.name+'（AI）';delete next.look}
+      if(isTeam(game,options))next.team=i%2
+      else delete next.team
+      return next
+    })
+    const sid=uid(),next={sid,options,game:game.id,authority:config.selfId,players,seed:Math.floor(Math.random()*2**31)}
+    if(round.game.race||round.game.contest)round.session.stage.close()
+    if(!round.game.race)finish()
+    if(!run(next)){notice('暂时无法开始下一局。');return}
+    for(const p of players)if(!p.bot&&p.id!==config.selfId)send({t:'start',sid,config:next,again:config.sid,switchGame:true},p.id)
+  }
+  function changeGame(round){
+    if(round.config.options.cup||!eligible(round.game.id))return
+    const pool=games.filter(g=>eligible(g.id)&&g.id!==round.game.id&&!g.race&&!g.contest)
+    const game=pool[Math.floor(Math.random()*pool.length)]
+    advance(round,game,{...settings(game),level:round.config.options.level,stake:0,seats:round.config.players.length})
   }
   function rematch(round){
     if(current!==round||round.config.authority!==round.config.selfId)return
     const {config,game,left}=round
+    if(config.options.cup){
+      if(!canHost()||!round.cupResult)return
+      const {next,final}=round.cupResult
+      const cup=final?startCup(Math.floor(Math.random()*2**31),next.order.length,config.players.length):next
+      const target=games.find(g=>g.id===cup.order[cup.index])
+      advance(round,target,{cup,seats:config.players.length,level:config.options.level,stake:0,side:'against'})
+      return
+    }
     const here=new Set(friends().map(f=>f.id))
     const humans=config.players.filter(p=>!p.bot&&p.id!==config.selfId&&here.has(p.id)&&!left.has(p.id))
       .map(p=>({id:p.id,name:p.name,bot:false,look:p.look}))
@@ -334,6 +406,9 @@ export function createParty({mp,account,onInvite,notice,chime,launch,compete,dri
     tidy()
     if(current||offer||joined||waiting||stakes.confirming||!ready(game)){send({t:'reply',sid:d.sid,ok:false,busy:true},from);return}
     const offered={...d.options},amount=offered.stake??0
+    if(offered.cup&&(!ownsCup(from)||offered.cup.index!==0||!validCup(offered.cup,game.id,offered))){
+      send({t:'reply',sid:d.sid,ok:false},from);return
+    }
     if(amount!==0&&!stakes.available(from,offered)){
       send({t:'reply',sid:d.sid,ok:false},from);notice('无法参加这场彩头约战，请检查校园钱包余额。');return
     }
@@ -345,10 +420,11 @@ export function createParty({mp,account,onInvite,notice,chime,launch,compete,dri
       if(amount&&!agreement){refuse();notice('彩头未确认，未扣游戏币。');return}
       dismiss()
       joined={sid:d.sid,from,game:game.id,agreement,box:toast(`已加入「${game.name}」`,amount?`已同意 ${amount} 游戏币，等待开局`:'等房主开始…',[['取消',refuse,true]]),timer:setTimeout(refuse,45000)}
+      joined.cup=offered.cup
       onInvite?.(joined.box)
       send({t:'reply',sid:d.sid,ok:true,look:look(),stake:amount,ticket:agreement?.ticket},from)
     }
-    const venue=game.venue?.(offered)
+    const venue=offered.cup?`派对杯 ${offered.cup.order.length} 站：${offered.cup.order.map(id=>games.find(g=>g.id===id).name).join('、')}`:game.venue?.(offered)
     const note=(venue?venue+' · ':'')+(amount?terms(amount):offered.seats?`${offered.seats} 人局 · ${game.brief}`:game.brief)
     offer={sid:d.sid,from,box:toast(`${mp.name(from)} 邀请你玩「${game.name}」`,note,[[amount?`同意 ${amount} 游戏币并加入`:'加入',accept],['不了',refuse,true]]),timer:setTimeout(refuse,(WAIT-2)*1000)}
     if(amount)offer.box.classList.add('with-stake')
@@ -381,12 +457,25 @@ export function createParty({mp,account,onInvite,notice,chime,launch,compete,dri
       const config=d.config
       if(!config||config.sid!==d.sid||!Array.isArray(config.players)||config.authority!==from)return true
       if(current?.config.sid===d.sid)return true
-      const next=d.again&&current?.config.sid===d.again&&current.config.authority===from&&current.game.id===config.game
+      const linked=d.again&&current?.config.sid===d.again&&current.config.authority===from
+      const cup=config.options?.cup,prior=linked&&current.config.options.cup
+      if(cup||prior||joined?.cup){
+        const advance=linked&&prior&&current.cupResult
+        const match=linked?advance&&(advance.final?cup?.index===0&&cup?.order?.length===prior.order.length:sameCup(cup,advance.next)):
+          joined?.sid===d.sid&&joined.from===from&&sameCup(cup,joined.cup)
+        if(!match||!ownsCup(from)||!validCup(cup,config.game,config.options)||config.players.length!==config.options.seats||
+          linked&&(current.config.players.some((p,i)=>config.players[i]?.id!==p.id)||current.config.options.level!==config.options.level))return true
+      }
+      const switched=linked&&d.switchGame===true&&current.session.stage.phase==='over'&&eligible(current.game.id)&&
+        games.some(g=>g.id===config.game&&eligible(g.id)&&!g.race&&!g.contest)&&!config.options?.stake
+      const next=linked&&(switched||current.game.id===config.game&&(!prior||cupGames.includes(config.game)))
       const freeRematch=next&&!!current.stake
       const agreement=next?null:joined?.agreement
       if(next&&!config.options?.stake){
         current.stake?.cancel()
-        finish()
+        const road=current.game.race
+        if(road||current.game.contest)current.session.stage.close()
+        if(!road)finish()
       }else if(next||!(joined?.sid===d.sid&&joined.from===from&&joined.game===config.game)){send({t:'leave',sid:d.sid},from);return true}
       dismiss()
       if(!run(config,agreement))send({t:'leave',sid:d.sid},from)

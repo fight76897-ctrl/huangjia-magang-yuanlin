@@ -6,13 +6,24 @@ import {chromium} from 'playwright'
 const out='local/test-output/multiplayer'
 mkdirSync(out,{recursive:true})
 
-const server=await createServer({configFile:false,logLevel:'silent',cacheDir:'node_modules/.vite-mp',server:{port:0,host:'127.0.0.1',hmr:false}})
+// Same-device integration can exercise the real UI without a public signalling broker.
+const localOnly=process.argv.includes('--local-only')
+const localRoom={name:'local-room',enforce:'pre',transform(code,id){
+  if(!id.endsWith('/src/gameplay/multiplayer/webrtc-room.js'))return
+  const defaults='iceServers=DEFAULT_ICE,signalFactory=openMqttSignal'
+  assert(code.includes(defaults));return code.replace(defaults,'iceServers=[],signalFactory=null')
+}}
+const server=await createServer({configFile:false,logLevel:'silent',cacheDir:'node_modules/.vite-mp',plugins:localOnly?[localRoom]:[],server:{port:0,host:'127.0.0.1',hmr:false}})
 let browser
 try{
   await server.listen()
   const url=server.resolvedUrls.local[0]
   browser=await chromium.launch({channel:process.env.BROWSER||'chrome',args:['--enable-unsafe-swiftshader']})
   const ctx=await browser.newContext({viewport:{width:1280,height:800},deviceScaleFactor:.75})
+  if(localOnly){
+    await ctx.routeWebSocket('**/*',socket=>socket.close())
+    await ctx.route('**/*',r=>new URL(r.request().url()).origin===new URL(url).origin?r.continue():r.abort())
+  }
   const p1=await ctx.newPage(),p2=await ctx.newPage()
   const errors=[]
   for(const [tag,p] of [['host',p1],['guest',p2]]){

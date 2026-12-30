@@ -1,0 +1,32 @@
+#overlay:has(#mgc-saves){width:min(820px,94vw)}
+#overlay:has(#mgc-review){width:min(500px,94vw)}
+#mgc-saves{display:grid;grid-template-columns:1fr 1fr;gap:0 22px;line-height:1.5;font-variant-numeric:tabular-nums}
+#mgc-saves section{min-width:0}
+.mgc-heading,.mgc-switch,.mgc-range{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.mgc-heading{min-height:40px;border-bottom:2px solid #c9dfd6;margin-bottom:12px}
+.mgc-heading h3{font-size:16px;margin:0}
+.mgc-heading>span,#mgc-reset{color:#186250;font-size:13px;font-weight:600}
+#mgc-reset{height:36px;gap:6px}
+#mgc-reset svg{width:16px;height:16px}
+.mgc-range{display:grid;grid-template-columns:auto minmax(52px,1fr) 45px;min-height:52px;font-size:14px}
+.mgc-range input,.mgc-switch input{margin:0;accent-color:var(--accent);cursor:pointer}
+.mgc-range input{width:100%;min-width:0;height:38px;touch-action:pan-y}
+.mgc-range output{text-align:right;font-size:14px;font-weight:700;color:#11604f}
+.mgc-switch{font-size:14px;min-height:46px}
+.mgc-switch input{width:22px;height:22px}
+.mgc-note,#mgc-message,#mgc-result{font-size:13px;color:#45625d;overflow-wrap:anywhere;margin:6px 0 12px}
+#mgc-saves .mgc-error,#mgc-review .mgc-error{color:#993f1d;font-weight:600}
+#mgc-message{grid-column:1/-1;margin:10px 0 0}
+#mgc-message:empty,#mgc-result:empty{display:none}
+#mgc-preference{min-height:20px;margin:0}
+.mgc-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.mgc-actions .cmd{font-size:14px;min-height:44px;padding:7px 6px;gap:6px}
+.mgc-actions .cmd:disabled,#mgc-review .cmd:disabled{opacity:.46;cursor:default}
+.mgc-copy{display:grid;border-top:1px solid #cfddd6;margin-top:16px;padding-top:14px;font-size:14px}
+#mgc-review p{line-height:1.65;font-size:15px;margin:10px 0}
+#mgc-review dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-block:1px solid #cddfd5;padding:12px 0;text-align:center}
+#mgc-review dt{font-size:13px;color:#47615a}
+#mgc-review dd{margin:0;font-size:22px;font-weight:700}
+#mgc-review dl div+div{border-left:1px solid #cddfd5}
+@media(max-width:675px){#mgc-saves{grid-template-columns:1fr;gap:5px}.mgc-range{min-height:44px}.mgc-switch{min-height:40px}.mgc-heading{margin-bottom:6px}#mgc-preference:empty{display:none}.mgc-copy{margin-top:10px;padding-top:12px}}
+@media(max-width:355px){.mgc-actions .cmd{font-size:13px;gap:4px}.mgc-actions .cmd svg{width:15px;height:15px}}

@@ -97,7 +97,7 @@ export function toys(kit){
     }
   }
   function underglow(t){
-    const on=gear.has('glow')&&state.mode!=='walk'&&!state.inside&&!state.tank&&(state.night>.2)
+    const on=gear.has('glow')&&!kit.garage?.active?.wrap?.glow&&state.mode!=='walk'&&!state.inside&&!state.tank&&(state.night>.2)
     if(!on){if(glow)glow.visible=false;return}
     if(!glow){
       const n=64,d=new Uint8Array(n*n*4);for(let i=0;i<n*n;i++){const x=(i%n+.5)/n*2-1,y=Math.floor(i/n)/n*2-1,r=Math.hypot(x,y);d.set([255,255,255,255*Math.max(0,1-r)**1.5],i*4)}
@@ -108,8 +108,8 @@ export function toys(kit){
     glow.scale.set(state.mode==='car'?4.6:2,1,state.mode==='car'?6.8:3.4);glow.material.color.setHSL(t*.09%1,1,.55);glow.material.opacity=.85*Math.min(1,state.night*1.4)
   }
   function use(id){
-    if(id==='coffee'){if(!gear.take(id))return false;coffee=75;ui.chime(660,.12,.08,990);ui.notice('冰美式下肚，心率上来了。接下来一分多钟，步行和跑步快 15%。');return true}
-    if(id==='bubble'){if(state.inside)return void ui.notice('室内别吹，地板会滑。');if(!gear.take(id))return false;bubbleTime=22;ui.chime(990,.2,.05,1480);return true}
+    if(id==='coffee'){if(!gear.take(id))return false;coffee=75;ui.sound?.('confirm');ui.notice('冰美式下肚，心率上来了。接下来一分多钟，步行和跑步快 15%。');return true}
+    if(id==='bubble'){if(state.inside)return void ui.notice('室内别吹，地板会滑。');if(!gear.take(id))return false;bubbleTime=22;ui.sound?.('confirm');return true}
     if(id==='treat'){
       if(!gear.take(id))return false
       kit.memory.set('treat:times',(kit.memory.get('treat:times')||0)+1);kit.celebrate();for(const p of kit.named.people)p.greet=true

@@ -1,3 +1,5 @@
+#modal #roomLife{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,154px),1fr));gap:7px;margin-bottom:14px}
+#modal #roomLife .cmd{min-height:44px;white-space:normal}
 #game {
   --hud-scale:1;--hud-opacity:1;--hud-alpha:var(--hud-opacity);
   --hud-bg:rgba(12,32,37,.71);--hud-panel:rgba(13,35,39,.94);--hud-line:#ffffff52;
@@ -12,6 +14,16 @@
 #securityStatus svg {width:18px;height:18px;color:#ffdb8c}
 #securityStatus.warning {color:#372b12;background:#ffe298f5}
 #securityStatus.warning svg {color:#8b4c0d}
+#securityStars {color:#ffdc7a;white-space:nowrap;font-size:15px;line-height:1}
+#securityStatus.warning #securityStars {color:#8b4c0d}
+#securityStatus:has(#securityStars:not([hidden])) svg {display:none}
+@media(max-width:1000px){
+  #game:has(#mission:not([hidden])) #securityStatus {top:calc(var(--hud-top) + 114px * var(--hud-scale))}
+}
+@media(max-width:760px){
+  #game:has(#mission:not([hidden])) #securityStatus {top:calc(var(--hud-top) + 58px + 105px * var(--hud-scale))}
+  #securityStatus {font-size:12px;gap:6px;padding:8px 10px}
+}
 #detentionScene {position:fixed;inset:0;z-index:7;color:white;touch-action:none;
   --strip:clamp(14px,5.4vh,55px);background:linear-gradient(#081411 var(--strip),#07191b66 var(--strip),transparent 22%,transparent 72%,#081311b8 calc(100% - var(--strip)),#081411 calc(100% - var(--strip)))}
 #detentionScene .sceneTitle,#skipDetention {position:absolute;top:max(env(safe-area-inset-top),calc(var(--strip) + 8px));display:flex;align-items:center;gap:9px}

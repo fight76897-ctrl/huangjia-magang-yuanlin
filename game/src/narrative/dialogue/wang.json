@@ -1,0 +1,28 @@
+{
+  "id":"wang", "title":"北门失物簿", "start":"post",
+  "recall":[
+    {"flag":"matched","text":"“那把缠蓝线的伞，失主已经领走了。”王叔翻到有蓝星的那页，“新送来的这几把，你看怎么分？”"},
+    {"flag":"careful","text":"“照你上回说的，我在簿上加了一栏，专门记捡到的时间。”王叔指着新来的几把黑伞，“还有什么好办法？”"}
+  ],
+  "nodes":{
+    "post":{"text":"你看这失物簿，一整页都写着黑伞。要是你来认领，怎么证明哪把是你的？","choices":[
+      {"label":"我会画出伞柄上的划痕","to":"scratch","effect":{"affinity":4}},
+      {"label":"把丢伞的时间和地点说清楚","to":"place","effect":{"affinity":5,"flag":"careful"}},
+      {"label":"我那把收起来总卡一下","to":"stuck","effect":{"affinity":3}},
+      {"label":"这么晚了，您还在巡逻？","to":"night","when":{"hours":[19,6]}},
+      {"label":"那回的老火汤，您趁热喝了吗？","to":"soup","when":{"flag":"unsigned:clue2"}},
+      {"label":"帮王叔核对失物簿","to":"check","when":{"affinity":40,"unless":"named:wang:story:matched"}}
+    ]},
+    "scratch":{"text":"这个办法好。划痕画在纸上就行，别为了认伞又给伞添一条。","end":true},
+    "place":{"text":"对。先问在哪儿丢的，再问伞长什么样。两样都对得上，才放心交出去。","end":true},
+    "stuck":{"text":"那你这一把好认。等找到了，来岗亭借点油，我给你上上。","end":true},
+    "night":{"text":"我沿路转一圈。夜跑的同学回去了，我还得看看哪里有路灯不亮。","end":true},
+    "soup":{"text":"喝了，盖子一揭，眼镜全是雾。那晚我值完班，连保温桶都洗了两遍。","end":true},
+    "check":{"text":"王叔指着两行字：“一行写着‘东阶捡到，伞尾缠蓝线’，另一行写着‘景湖东阶，蓝线是我自己补的’。该怎么办？”","choices":[
+      {"label":"把两行标在一起，通知失主来核对","to":"match","effect":{"affinity":8,"flag":"matched","coins":10}},
+      {"label":"直接从簿上划掉？","to":"no"}
+    ]},
+    "match":{"text":"“对喽，等人来领了才算结。”他递来一张值勤餐券。失物簿上，两行字旁边多了同一颗蓝星。","end":true},
+    "no":{"text":"先别划。人家还没来拿，明早换了班，同事上哪儿找这两条记录？","end":true}
+  }
+}

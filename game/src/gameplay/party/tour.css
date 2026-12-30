@@ -1,0 +1,94 @@
+#partyLobby .tour-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;border-bottom:1px solid #d3e4dc;background:#f7fbfa;flex:none}
+#partyLobby .tour-bar[hidden],.tour-guide[hidden],.tour-action[hidden],.tour-guide button[hidden]{display:none!important}
+.tour-tabs,.tour-cup,.tour-guide-controls{display:flex;align-items:center;gap:5px}
+.tour-action,.tour-select{display:inline-flex;justify-content:center;align-items:center;gap:5px;color:#19473e;background:white;border:1px solid #c5ddd5;border-radius:6px;font:650 13px/1.3 system-ui;min-height:34px;padding:6px 9px;white-space:nowrap;cursor:pointer;touch-action:manipulation}
+.tour-action svg{width:16px;height:16px;pointer-events:none;flex:none}
+.tour-action[aria-pressed=true],.tour-action:hover{background:#d9efe7;color:#0d6250;border-color:#92c4b5}
+.tour-begin,.tour-guide-controls button:first-child{background:#166d5d;color:white;border-color:#166d5d}
+.tour-random{background:#fbe7b4;color:#704617;border-color:#ebce87}
+.tour-bar :disabled{opacity:.53;cursor:default}
+.tour-empty{grid-column:1/-1;margin:20px 0;text-align:center;font:600 14px system-ui;color:#507066}
+#partyLobby .tour-game{position:relative;gap:7px}
+.tour-game h3{padding-right:32px}
+.tour-game .tour-meta{font-size:12px;font-weight:650;color:#276556;line-height:1.45;overflow-wrap:anywhere}
+#partyLobby .pl-card .tour-star{position:absolute;top:5px;right:6px;background:transparent;color:#467267;min-height:34px;width:34px;padding:0;display:grid;place-items:center;border-radius:6px}
+#partyLobby .pl-card .tour-star[aria-pressed=true]{color:#a76112;background:#fff1c8}
+.tour-star[aria-pressed=true] svg{fill:#ffcf59}
+#partyLobby .pl-card .tour-star:hover{background:#f3f6ed}
+#partyHud.tour-arena header small{grid-column:1/-1;font-size:12px;color:#ffdf83;font-weight:650;white-space:normal;overflow-wrap:anywhere}
+#partyHud .pt-card.tour-countdown[data-show=intro]{width:auto;max-width:56%;padding:6px 16px;top:25%;bottom:auto;translate:-50% 0;border-radius:8px}
+#partyHud .pt-card.tour-countdown[data-show=intro] :is(h3,small,p){display:none}
+#partyHud .tour-countdown[data-show=intro] em{font:750 14px system-ui}
+.tour-guide{position:fixed;z-index:27;left:50%;top:50%;translate:-50% -50%;width:min(400px,88vw);max-height:61dvh;overflow:auto;background:#f7fcfa;color:#123f39;padding:16px;border:1px solid #cedfd8;border-radius:8px;box-sizing:border-box;box-shadow:0 8px 32px #061e2444;pointer-events:auto;white-space:normal}
+.tour-guide>b{display:block;font-size:16px;line-height:1.35}
+.tour-guide>p{white-space:pre-line;font:500 14px/1.6 system-ui;margin:9px 0 14px}
+.tour-guide-controls{justify-content:flex-end}
+.tour-guide-controls button{min-height:38px}
+.tour-road{position:fixed;inset:0;pointer-events:none;z-index:14}
+.tour-road>.tour-help{position:absolute;top:calc(max(14px,env(safe-area-inset-top)) + 58px);right:max(14px,env(safe-area-inset-right));width:40px;height:40px;pointer-events:auto;background:#0b2529dc;color:#fff;border-color:#ffffff66;border-radius:50%}
+.tour-road .tour-guide{top:45dvh}
+#contestHud .tour-guide button{display:inline-flex;color:#17322f;background:white;margin:0;min-height:34px}
+#contestHud .tour-guide button:first-child{color:white;background:#166d5d}
+#contestHud .tour-help{display:grid;place-items:center;padding:4px;min-width:34px}
+#contestHud.tour-event header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 4px}
+#contestHud.tour-event header small{grid-column:1/-1;color:#c3eae0;font-size:11px}
+#contestHud.tour-event header span{min-width:4ch;text-align:right;white-space:nowrap;overflow:visible}
+/* Keep the animated start signal in the open lane beside the eight-seat board, above the guide. */
+@media(max-width:700px) and (min-height:501px){
+  #contestHud.tour-event+#contestCount{left:calc(50% + min(24vw,88px) + 6px);top:clamp(140px,22dvh,214px);font-size:30px;white-space:nowrap}
+}
+@media(max-width:360px) and (min-height:501px){
+  #contestHud.tour-event+#contestCount{font-size:26px}
+}
+#partyTable.tour-table .tour-table-tools{position:absolute;left:10px;top:54px;display:flex;flex-direction:column;gap:5px;z-index:2}
+#partyTable.tour-table .tour-table-tools .tour-help{display:none}
+#partyTable .tour-follow{outline:2px solid #ffe995;outline-offset:-2px}
+.tour-table .tb-time{font-variant-numeric:tabular-nums}
+.tour-table .tb-time[data-urgent=true]{color:#ffab86!important}
+.tour-table .tb-hand .can{outline:2px solid #ffdc7b;outline-offset:-2px}
+.tour-table .tb-actions .tour-hint{font-weight:700;color:#15463c}
+.tour-table .tb-hand .tour-pick{outline:3px solid #ffd454;translate:0 -13px}
+.tour-table .tb-actions .tour-pick{background:#ffd454}
+#partyTable.tour-table .tb-help{width:58px;padding:0 5px}
+.pt-card.tour-result,#contestResult.tour-result{width:min(420px,92vw);max-height:84dvh;pointer-events:auto;overscroll-behavior:contain;border-radius:8px}
+.tour-result ol{margin:7px 0}
+.tour-result li span{min-width:0;overflow-wrap:anywhere}
+.tour-result li em{flex:none}
+.tour-result .tour-report{display:grid;text-align:left;grid-template-columns:1fr auto;gap:4px 8px;padding:10px 0;border-top:1px solid #bcdacf;font:600 13px/1.45 system-ui}
+.tour-report>strong{grid-column:1/-1;font-size:14px}
+.tour-report .tour-xp{color:#87561c}
+.tour-report .tour-cup-title{margin-top:5px;color:#116356}
+.tour-points,.tour-podium{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.tour-points>span,.tour-podium>span{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:4px 7px;background:#e7f0ec;border-radius:4px;min-width:0}
+.tour-points b,.tour-podium b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tour-report small{color:#345952;white-space:nowrap}
+.tour-report .tour-mine{box-shadow:inset 0 0 0 2px #2a9074}
+.tour-podium{grid-template-columns:repeat(3,minmax(0,1fr));align-items:end}
+.tour-podium>span{display:grid;justify-content:center;align-content:start;text-align:center}
+.tour-podium>span:nth-child(1){grid-column:2;grid-row:1;background:#ffe09b;min-height:84px}
+.tour-podium>span:nth-child(2){grid-column:1;grid-row:1;background:#dbe3e7;min-height:70px}
+.tour-podium>span:nth-child(3){grid-column:3;grid-row:1;background:#edc7aa;min-height:56px}
+.tour-result>div:last-child{flex-wrap:wrap;gap:6px;position:sticky;bottom:0;background:#fffdf5;padding-top:6px}
+.pt-card.tour-result button,#contestResult.tour-result button{padding:9px 11px;min-height:38px;font-size:13px;border-radius:6px}
+@media(max-width:780px){
+  #partyLobby .tour-bar{padding:7px 10px;gap:6px}
+  .tour-tabs,.tour-cup{width:100%;justify-content:space-between;gap:4px}
+  .tour-tabs button,.tour-cup button,.tour-cup select{flex:1 1 auto;font-size:12px;min-height:36px;padding:5px 4px;min-width:0;gap:3px}
+  .tour-tabs .tour-action svg{width:14px;height:14px}
+  #partyHud.tour-arena header small{font-size:11px}
+  #partyHud.tour-arena .pt-roster.expanded{top:112px}
+  #partyHud.tour-arena .pt-view{top:60px;right:8px}
+  #partyTable.tour-table .tour-table-tools{top:auto;bottom:12px;left:10px;flex-direction:row}
+  .tour-guide{max-height:48dvh;font-size:13px;padding:13px}
+  .tour-guide>p{font-size:13px}
+  .tour-result .tour-report{font-size:12px}
+}
+@media(max-width:360px){.tour-tabs button svg,.tour-begin svg{display:none}.tour-cup select{font-size:11px}.tour-points{grid-template-columns:1fr}}
+@media(max-height:520px){
+  #partyLobby[open]{max-height:96dvh}
+  #partyLobby .tour-bar{padding:4px 8px;flex-wrap:nowrap}
+  #partyLobby .tour-tabs,#partyLobby .tour-cup{width:auto}
+  #partyLobby .tour-tabs button svg{display:none}
+  .tour-guide{top:50%;max-height:67dvh;width:min(360px,54vw)}
+  #partyHud .pt-card.tour-countdown[data-show=intro]{top:29%}
+}

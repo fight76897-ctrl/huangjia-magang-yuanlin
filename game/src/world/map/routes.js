@@ -2,6 +2,7 @@ import createGraph from 'ngraph.graph'
 import {aStar} from 'ngraph.path'
 import {railObstacle} from '../water/lake-railings.js'
 import {courtBarrier} from '../props/court-fencing.js'
+import {parkingBlocked} from '../roads/north-parking.js'
 import {lanes,walkable,insideBlock,footprints,tower,mixPoint,nearPath,gateway,wet,inPassage,inResidencePassage,inRuyiPassage,civicObstacle,nearFence} from './layout.js'
 
 const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])
@@ -10,9 +11,10 @@ const nodes=[]
 const graph=createGraph()
 const search=aStar(graph,{distance:length,heuristic:length})
 
-export function accessible(x,z){
+export function accessible(x,z){return passable(x,z,.59)}
+function passable(x,z,pad){
   if(courtBarrier(x,z,.48))return false
-  if(!walkable(x,z)||Math.hypot(x-tower[0],z-tower[1])<8.3||civicObstacle(x,z,.59)||nearFence(x,z)||railObstacle(x,z,.59))return false
+  if(!walkable(x,z)||Math.hypot(x-tower[0],z-tower[1])<8.3||civicObstacle(x,z,pad)||nearFence(x,z)||railObstacle(x,z,.59))return false
   if(inPassage(x,z)||inResidencePassage(x,z)||inRuyiPassage(x,z))return true
   if(Math.abs(z-gateway.z)<5.5){
     const dx=Math.abs(x-gateway.x)
@@ -25,9 +27,12 @@ export function accessible(x,z){
   }
   return true
 }
-function clearSegment(a,b){
-  const n=Math.ceil(distance(a,b)/.68)
-  for(let i=1;i<n;i++)if(!accessible(...mixPoint(a,b,i/n)))return false
+function clearSegment(a,b,departing=false){
+  const d=distance(a,b),n=Math.ceil(d/(departing?.24:.68))
+  for(let i=1;i<n;i++){
+    const [x,z]=mixPoint(a,b,i/n)
+    if(!passable(x,z,departing&&d*i/n<3&&parkingBlocked(x,z,.59)?.335:.59))return false
+  }
   return true
 }
 function network(){
@@ -58,6 +63,8 @@ function network(){
 }
 function attach(id,p){
   graph.addNode(id,p)
+  // A legal dismount is 0.42 m from a parked car, inside the usual 0.59 m planning margin.
+  const departing=id==='start'&&parkingBlocked(...p,.59)&&!parkingBlocked(...p,.335)
   const candidates=[]
   for(let i=0;i<nodes.length;i++){
     const d=distance(nodes[i],p)
@@ -67,7 +74,7 @@ function attach(id,p){
   let count=0,nearest=160
   for(const {i,d} of candidates){
     if(count>=9||d>nearest+14)break
-    if(clearSegment(p,nodes[i])){
+    if(clearSegment(p,nodes[i],departing)){
       graph.addLink(id,i);count++;nearest=Math.min(d,nearest)
     }
   }

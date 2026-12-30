@@ -23,7 +23,7 @@ export function phoneApps(kit){
   const {state,box,gear,account,ui,delivery,race,events,fight,mission}=kit
   // Actions that a message can carry
   function act(name,ctx){
-    if(['orders','races','events','shop','rush'].includes(name))return ctx.open(name)
+    if(['orders','races','events','shop','rush','today','manual'].includes(name))return ctx.open(name)
     if(name==='gift'){box.settle('gift');return delivery.gift()}
     if(eventList.some(e=>e.id===name)){
       if(!events.status(name).on)return ctx.open('events')
@@ -46,7 +46,7 @@ export function phoneApps(kit){
     return m?el('div',{class:'ph-card'},el('div',{class:'ph-row'},el('div',{},el('h3',{text:'进行中：'+m.title}),el('p',{text:m.goalLabel||''})),go('放弃',()=>{m.cancel();ctx.again()},{quiet:true}))):null
   }
   function orders(ctx){
-    const {job}=delivery,level=job.level,next=ranks[level+1],story=delivery.story(),surge=delivery.surgeText()
+    const {job}=delivery,level=job.level,next=ranks[level+1],progress=kit.story.status(),story=progress.order,surge=delivery.surgeText()
     const card=o=>el('div',{class:'ph-card'},el('div',{class:'ph-row'},el('div',{},el('h3',{text:o.dish}),
         el('p',{},kinds[o.kind].label?el('span',{class:'ph-tag',text:kinds[o.kind].label}):null,o.surge>1&&surge?el('span',{class:'ph-tag hot',text:surge}):null,`${delivery.siteName(o.kitchen)} → ${delivery.siteName(o.site)}`)),el('b',{class:'ph-pay',text:money(o.pay)})),
       el('p',{text:`${o.customer.name} · ${o.metres} 米 · ${o.limit} 秒内送到`+(o.note?` · 备注：${o.note}`:'')}),go('接单',()=>delivery.accept(o),{wide:true,disabled:!!mission()}))
@@ -55,8 +55,9 @@ export function phoneApps(kit){
         next?el('div',{class:'ph-meter'},el('i',{style:`width:${(job.data.done-ranks[level][0])/(next[0]-ranks[level][0])*100}%`})):null,next?el('p',{text:`再送 ${next[0]-job.data.done} 单升为${next[1]}`}):null),
       running(ctx),
       story?el('div',{class:'ph-card ph-letter'},el('h3',{text:`没有署名的订单 · ${story.index+1}/6`}),el('p',{text:`${story.dish} · 送给${story.name}`}),el('p',{text:`“${story.note}”`}),
-        story.ready?el('p',{text:`${story.metres} 米 · ${story.limit} 秒 · ${money(story.pay)}`}):el('p',{text:`${story.name}现在不方便收，${story.when}。`}),
-        go(story.ready?'替他送这一单':'还不到时间',()=>delivery.accept(story),{wide:true,disabled:!story.ready||!!mission()})):null,
+        el('p',{text:progress.hint}),
+        story.ready?el('p',{text:`${story.metres} 米 · ${story.limit} 秒 · ${money(story.pay)}`}):null,
+        go(progress.action,kit.story.start,{wide:true,disabled:!!mission()})):null,
       el('div',{class:'ph-h',text:surge?`附近订单 · ${surge}`:'附近订单'}),delivery.orders().map(card),
       go('换一批',()=>{delivery.orders(true);ctx.again()},{quiet:true,wide:true})])
   }
@@ -108,7 +109,7 @@ export function phoneApps(kit){
   function shop(ctx){
     const buy=(name,price,done)=>{
       if(!account.spend('商城 · '+name,price)){ui.notice('钱不够，送几单外卖就有了。');return}
-      done();ui.chime(1175,.14,.1);ctx.again()
+      done();ui.sound?.('cash');ctx.again()
     }
     const has=p=>p.use?gear.count(p.id):gear.data.owned[p.id]
     const paint=mode=>el('div',{class:'ph-card'},el('h3',{text:mode==='car'?'小汽车改色膜':'小电驴改色膜'}),el('p',{text:`每种颜色 ${money(wrapPrice)}，买过一次两辆车都能换。现在是${wraps[gear.data.wrap[mode]][0]}。`}),
@@ -123,7 +124,7 @@ export function phoneApps(kit){
     const driving=kit.garage.active?.id==='car'
     const body=m=>{
       const own=!m.price||gear.data.bodies[m.id],using=gear.data.body===m.id
-      const use=()=>{if(kit.carBody(m.id)){ui.notice(m.name+'换好了。长按 B 选车，或走到车边按 F 就能开。');ui.chime(880,.14,.1)}else ui.notice('先下车再换车型。');ctx.again()}
+      const use=()=>{if(kit.carBody(m.id)){ui.notice(m.name+'换好了。长按 B 选车，或走到车边按 F 就能开。');ui.sound?.('confirm')}else ui.notice('先下车再换车型。');ctx.again()}
       return el('div',{class:'ph-card'},el('div',{class:'ph-line'},badgeIcon('CarFront',...m.seats<4?['#e0605a','#a82f3a']:['#35a996','#1d6b60']),el('div',{},el('h3',{text:m.name}),el('p',{text:m.text}))),
         el('p',{},el('span',{class:'ph-tag',text:`坐 ${m.seats} 人`}),m.speed>1?el('span',{class:'ph-tag gold',text:`极速 +${Math.round((m.speed-1)*100)}%`}):null),
         using?go('使用中',null,{quiet:true,wide:true,disabled:true})
@@ -172,16 +173,16 @@ export function phoneApps(kit){
       over();const spent=performance.now()-started,all=got.size===4,m=state.memory,pay=got.size*12+(all?Math.max(0,Math.round(40-spent/250)):0)
       m.set('rush:day',Math.floor(m.get('days')||0));if(all)m.set('rush:best',Math.min(spent,m.get('rush:best')||Infinity))
       if(pay)account.earn('抢课大作战',pay)
-      ui.chime(all?1319:520,.3,.1);if(all)delivery.job&&state.memory.set('rush:done')
+      ui.sound?.(all?'reward':'notify');if(all)delivery.job&&state.memory.set('rush:done')
       ctx.page('抢课',[el('div',{class:'ph-hero',style:'--a:#2f7fd0;--b:#1c4c8c'},el('h3',{text:all?`四门全中，${(spent/1000).toFixed(1)} 秒！`:`抢到 ${got.size} 门`}),el('p',{text:all?'室友让你帮他也抢一下。':'剩下的只能等别人退课了。'})),el('div',{class:'ph-card'},el('p',{text:`奖学分换来 ${money(pay)}，已存进钱包。`}))])
     }
     const cells=grid.map(([name,who])=>{
       const b=el('button',{class:wanted.includes(name)?'want':null,disabled:true},el('b',{text:name}),el('small',{text:who}));let busy=wanted.includes(name)&&Math.random()<.35
       b.onclick=()=>{
         if(!started||b.disabled)return
-        if(!wanted.includes(name)){misses++;b.disabled=true;b.className='lost';b.lastChild.textContent='这门没想上';ui.chime(240,.12,.07);return}
-        if(busy){busy=false;b.lastChild.textContent='系统繁忙，再点一次';ui.chime(330,.1,.07);return}
-        got.add(name);b.disabled=true;b.className='got';b.lastChild.textContent='选课成功';ui.chime(880+got.size*110,.12,.1)
+        if(!wanted.includes(name)){misses++;b.disabled=true;b.className='lost';b.lastChild.textContent='这门没想上';ui.sound?.('error');return}
+        if(busy){busy=false;b.lastChild.textContent='系统繁忙，再点一次';ui.sound?.('error');return}
+        got.add(name);b.disabled=true;b.className='got';b.lastChild.textContent='选课成功';ui.sound?.('confirm')
         if(got.size===4)finish()
       }
       return {b,name}
@@ -190,7 +191,7 @@ export function phoneApps(kit){
     const start=go('开始',()=>{
       start.disabled=true;line.textContent='正在排队进入系统…'
       timers.push(setTimeout(()=>{
-        started=performance.now();line.textContent='开放了！快！';ui.chime(1047,.2,.12);cells.forEach(c=>c.b.disabled=false)
+        started=performance.now();line.textContent='开放了！快！';ui.sound?.('notify');cells.forEach(c=>c.b.disabled=false)
         // Seats run out one by one, wanted ones a little later.
         cells.map((c,i)=>({c,at:(wanted.includes(c.name)?2600:900)+i*430+Math.random()*2100})).forEach(({c,at})=>timers.push(setTimeout(()=>{
           if(got.has(c.name)||c.b.disabled)return
@@ -207,6 +208,7 @@ export function phoneApps(kit){
     {id:'orders',name:'马岗外卖',icon:Soup,colors:['#f08a3c','#d1492c'],dock:true,render:orders},
     {id:'races',name:'赛事',icon:Trophy,colors:['#f2b53a','#c4771c'],dock:true,render:racesApp},
     {...launch('map','地图',MapIcon,['#59a7c9','#2b6c93'],()=>ui.shortcut('map')),dock:true},
+    ...(kit.today?[{id:'today',name:'今天',icon:CalendarDays,colors:['#197b67','#135248'],badge:kit.today.badge,render:kit.today.render}]:[]),
     {id:'chat',name:'聊天',icon:MessagesSquare,colors:['#3fa7d6','#2065a8'],badge:()=>kit.chat?.unread||0,render:ctx=>kit.chat.render(ctx)},
     {id:'medical',name:'医学题库',icon:BookOpenCheck,colors:['#25a99a','#09615d'],render:medicalApp(state.memory)},
     {id:'events',name:'活动',icon:CalendarDays,colors:['#ee6a63','#b83a47'],badge:()=>eventList.filter(e=>e.id!=='surge'&&e.id!=='calm'&&e.id!=='balloons'&&events.status(e.id).on).length,render:eventsApp},

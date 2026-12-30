@@ -4,7 +4,7 @@ import {chromium} from 'playwright'
 import {PNG} from 'pngjs'
 
 // Exercise the production modules independently of the map loader and game loop.
-const server=await createServer({configFile:false,logLevel:'error',server:{host:'127.0.0.1',port:0,forwardConsole:false},
+const server=await createServer({configFile:false,logLevel:'error',server:{host:'127.0.0.1',port:0,hmr:false,watch:null,forwardConsole:false},
   optimizeDeps:{noDiscovery:true,include:['three','lucide','three/addons/objects/Reflector.js','three/addons/math/Octree.js']},
   plugins:[{name:'environment-test',configureServer(server){
     server.middlewares.use('/test.html',(req,res)=>{
@@ -88,6 +88,8 @@ try{
     await click('envQuality3');assert.equal(await page.evaluate(()=>change),'quality')
     await click('envTab2');await fits();await click('env-sound');assert(await page.evaluate(()=>audio.enabled))
     await range('volume-rain',13);await range('volume-music',0)
+    await range('volume-radio',37)
+    assert.equal(await page.evaluate(()=>env.initEnvironment({}).volumes.radio),.37)
     assert.deepEqual(await page.evaluate(()=>{const s=env.initEnvironment({});return [s.quality,s.volumes.rain,s.volumes.music,s.volumes.motor]}),[3,.13,0,.54])
     await click('env-sound');await click('envDone')
     for(const i of [0,1,2,3,4,5,6,7,8]){

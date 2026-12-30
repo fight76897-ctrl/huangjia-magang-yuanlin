@@ -13,8 +13,8 @@ import {saveKey} from '../../src/gameplay/economy/commerce-wallet.js'
 import {demand,district} from '../../src/actors/npc/crowds-routes.js'
 
 const file=process.env.NPC_HTML||'dist/index.html'
-const scratch='local/test-output/npc-qa',out=process.env.NPC_OUTPUT||`${scratch}/offline`
-mkdirSync(out,{recursive:true});mkdirSync(scratch,{recursive:true})
+const out=process.env.NPC_OUTPUT||`local/test-output/npc-qa/offline/${new Date().toISOString().replace(/[:.]/g,'-')}`
+mkdirSync(out,{recursive:true})
 const sha=data=>createHash('sha256').update(data).digest('hex')
 const html=readFileSync(file,'utf8'),bytes=Buffer.byteLength(html)
 const assets=[...html.matchAll(/data:application\/gzip;base64,([A-Za-z0-9+/=]+)/g)].map(m=>sha(gunzipSync(Buffer.from(m[1],'base64'))))
@@ -24,21 +24,22 @@ const report={file,sha256:sha(html),bytes,source,model,assets,host:{os:platform(
 assert(bytes<100_000_000,'Single-file release must be smaller than 100 MB')
 for(const name of ['hero-toon','herd','felines'])assert(assets.includes(sha(readFileSync(join(source,name+'.glb')))),`Embedded ${name} differs from source`)
 
-// Same approach as actor-benchmark. Keep the release immutable and expose
-// existing runtime objects only in a local test copy, without recompiling.
+// Wrap only the live loop call, preserving the boot guard and subsequent warm-up.
 const tail=html.slice(html.lastIndexOf('powerPreference:'))
-const hook=tail.match(/[\w$]+\.setAnimationLoop\([\w$]+\)\}/)?.[0]
+const hooks=[...tail.matchAll(/([\w$]+)\.setAnimationLoop\((?!null\))[\w$]+\)/g)]
 const context=tail.match(/([\w$]+)=[\w$]+\(\{state:([\w$]+),renderer:([\w$]+),scene:([\w$]+),camera:([\w$]+),hero:([\w$]+),world:([\w$]+),clear:[\w$]+,travel:([\w$]+),sites:([\w$]+)(?:,launch:[\w$]+\.launch)?\}\)/)
 const actors=tail.match(/npcs:\(\)=>\[\.\.\.([\w$]+)\.people,([\w$]+)\.group/)
 const shadows=tail.match(/([\w$]+)=[\w$]+\(\{renderer:[\w$]+,scene:[\w$]+,state:[\w$]+,hero:[\w$]+,floorAt:/)?.[1]
 const enter=tail.match(/overview:\(\)=>[\w$]+\.open\(\),resize:[\w$]+,enter:([\w$]+)/)?.[1]
-assert(hook&&context&&actors&&shadows&&enter,'Release probe no longer matches the entry point')
+assert(hooks.length===1&&context&&actors&&shadows&&enter,'Release probe no longer matches the entry point')
+const [hook]=hooks
+assert.equal(hook[1],context[3],'Animation loop must belong to the game renderer')
 const keys=['aerial','state','renderer','scene','camera','hero','world','travel','sites']
 const refs=keys.map((k,i)=>`${k}:${context[i+1]}`).join(',')
 const instrumentation=`window.qa={${refs},named:${actors[1]},students:${actors[2]},shadows:${shadows},enter:${enter}}`
-const probe=`${scratch}/offline-${report.sha256.slice(0,10)}.html`
-const idx=html.lastIndexOf(hook)
-writeFileSync(probe,html.slice(0,idx)+`(${instrumentation},${hook.slice(0,-1)})}`+html.slice(idx+hook.length))
+const probe=pathToFileURL(file).href+'?npc-probe'
+const idx=html.length-tail.length+hook.index
+const body=html.slice(0,idx)+`(${instrumentation},${hook[0]})`+html.slice(idx+hook[0].length)
 const browser=await chromium.launch({channel:process.env.BROWSER||'chrome',args:['--enable-unsafe-swiftshader','--enable-precise-memory-info']})
 report.browser=browser.version()
 const record=()=>writeFileSync(`${out}/regression-D.json`,JSON.stringify(report,null,2)+'\n')
@@ -56,6 +57,13 @@ async function run(width,height){
     await page.waitForSelector('#load[hidden]',{state:'attached',timeout:120000})
     assert.equal(await page.evaluate(()=>navigator.onLine),false)
     assert.deepEqual(errors,[])
+  }
+  async function loadProbe(reload=false){
+    // Each navigation gets one in-memory file: response. The original page is never intercepted.
+    await page.route(url=>url.href===probe,r=>r.fulfill({contentType:'text/html; charset=utf-8',body}),{times:1})
+    if(reload)await page.reload({timeout:120000})
+    else await page.goto(probe+'#guard',{timeout:120000})
+    await ready();await page.waitForFunction(()=>!!window.qa)
   }
   async function shot(name){
     await tick()
@@ -85,7 +93,7 @@ async function run(width,height){
     await press('#fit-reset');await press('#fit-load');assert.deepEqual(await values(),result.saved)
     await press('#fit-apply');await closed()
     console.log(mode,'release wardrobe saved, reloaded and restored')
-    await page.goto(pathToFileURL(probe).href+'#guard',{timeout:120000});await ready()
+    await loadProbe()
     await go(10.3,21.24)
     await page.waitForFunction(()=>qa.state.near?.label.includes('王叔'))
     await press('#interact');await press('#named-hello');await shot('resident')
@@ -151,11 +159,11 @@ async function run(width,height){
     await page.keyboard.down('w')
     try{await page.waitForFunction(z=>qa.state.pos.z<z-1,start)}finally{await page.keyboard.up('w')}
     result.distance=start-await page.evaluate(()=>qa.state.pos.z);await shot('roam')
-    await page.reload({timeout:120000});await ready();assert.deepEqual(await wallet(),after)
+    await loadProbe(true);assert.deepEqual(await wallet(),after)
     assert.equal(await page.evaluate(()=>qa.state.memory.get('named:wang:hello')),1)
     result.passed=true;console.log(mode,'offline regression D passed')
   }catch(error){
-    result.failure=error.message;await page.screenshot({path:`${scratch}/${mode}-failure.png`}).catch(()=>{});throw error
+    result.failure=error.message;await page.screenshot({path:`${out}/${mode}-failure.png`}).catch(()=>{});throw error
   }finally{record();await page.close()}
 }
 try{

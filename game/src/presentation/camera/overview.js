@@ -174,9 +174,13 @@ export function overview({state,renderer,scene,camera,hero,world,clear,travel,si
     showTags=!showTags;$('tags').setAttribute('aria-pressed',showTags);$('tags').replaceChildren(icon(showTags?Tags:EyeOff));dirty=true
   }
   $('light').onclick=()=>show(pane==='atmosphere'?null:'atmosphere','时间与天气')
-  $('hour').oninput=()=>{setTime($('hour').value/60)}
+  $('hour').oninput=()=>{
+    if(state.blockGuestClock?.()){
+      $('hour').value=Math.floor(state.hour*60);return
+    }
+    state.syncClock=false;state.timeScale=0;state.hour=$('hour').value/60
+  }
   $('weather').onchange=()=>setWeather(state,+$('weather').value)
-  function setTime(hour){state.syncClock=false;state.timeScale=0;state.hour=hour}
 
   function select(p){
     selected=p;show('info',p.name)
@@ -340,6 +344,8 @@ export function overview({state,renderer,scene,camera,hero,world,clear,travel,si
   function close(){
     if(!session)return
     session.abort();session=null;reset();clear();transition=null
+    // Host updates received during the flight supersede the entry snapshot.
+    if(state.isClockGuest?.())for(const key of ['hour','timeScale','syncClock','night'])delete start.environment[key]
     state.aerial=false;Object.assign(state,start.environment)
     camera.position.copy(start.pos);camera.rotation.order=start.order;camera.quaternion.copy(start.rotation)
     camera.fov=start.fov;camera.near=start.near;camera.far=start.far;camera.updateProjectionMatrix();camera.updateMatrixWorld()

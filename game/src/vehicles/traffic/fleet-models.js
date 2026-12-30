@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {geometry,part} from '../../actors/avatar/avatar-mesh.js'
-import {bodyStyle,roadster} from '../car/car-models.js'
+import {bodyStyle,roadster,carModel} from '../car/car-models.js'
+import {normalizeStyle,wrapColor} from '../car/wrap-style.js'
+import {clearFinish,fitFinish,setWrapNight} from '../car/wrap-finish.js'
 
 const names={car:'PlayerCar',bike:'Bicycle',board:'Skateboard',scooter:'CampusScooter'}
 const finishes={car:0x25b8a0,bike:0xf3aa26,board:0x13998a,scooter:0x13998a}
@@ -158,9 +160,15 @@ function distanceModel(mode,open=false){
 
 // Fit and repaint one model in place. The original geometry is kept in "skins"
 // so that a later colour or body style starts from the factory shape.
+const carSkins=new WeakMap()
 function paintRide(model,v,skins){
+  if(v.mode==='car'){
+    clearFinish(model)
+    if(!carSkins.has(model))carSkins.set(model,new Map())
+    skins=carSkins.get(model)
+  }
   dress(model,v)
-  const paint=new T.Color(finishes[v.mode]),target=new T.Color(v.color),c=new T.Color()
+  const paint=new T.Color(finishes[v.mode]),target=new T.Color(v.wrap?.color??v.color),c=new T.Color()
   model.traverse(m=>{
     if(!m.isMesh||!m.geometry.attributes.color)return
     if(!skins.has(m)){
@@ -188,6 +196,30 @@ function paintRide(model,v,skins){
     for(const i of indices)attr.setXYZ(i,target.r,target.g,target.b)
     attr.needsUpdate=true
   })
+  if(v.mode==='car'&&v.wrap)fitFinish(model,v.wrap,v.quality??2,skins)
+}
+
+// Use an unfitted clone for the preview; it never mounts a ride or touches storage.
+export function applyWrap(carRoot,style,quality=2){
+  const car=carRoot.getObjectByName('PlayerCar')
+  if(!car)throw new TypeError('Expected PlayerCar')
+  const wrap=normalizeStyle(style),{model,size:[length,width,height],radius}=carModel(wrap.body)
+  equipment(car)
+  paintRide(car,{mode:'car',id:'car',color:wrapColor(wrap),model,length,width,height,radius,wrap,quality})
+  alignAxles(car,radius)
+  return car
+}
+function alignAxles(car,r){
+  for(const wheel of car.children.filter(o=>o.name.endsWith('Axle'))){
+    wheel.position.y=r/car.scale.y;wheel.scale.set(1,r/.296/car.scale.y,r/.296/car.scale.z)
+  }
+}
+export function disposeWrap(carRoot){
+  const car=carRoot?.getObjectByName('PlayerCar')
+  if(!car)return
+  clearFinish(car)
+  for(const [m,{original}] of carSkins.get(car)??[])if(m.geometry!==original){m.geometry.dispose();m.geometry=original}
+  carSkins.delete(car)
 }
 
 // The same fittings and paint for a rider who is not in the parking lot.
@@ -225,6 +257,21 @@ export function fleetVisuals(scene,root){
     const model=root.getObjectByName(names[v.mode])
     if(model)paintRide(model,v,skins)
   }
+  const previewCar=()=>sources.get('car')?.clone()
+  let detailed=null,lastWrap=null,lastModel,night=0
+  const personal=root.getObjectByName('PlayerCar')
+  function lighting(value){
+    night=value;setWrapNight(personal,value);setWrapNight(detailed,value)
+  }
+  function showPersonal(v){
+    if(!detailed){detailed=previewCar();scene.add(detailed)}
+    if(lastWrap!==v.wrap||lastModel!==v.model){
+      paintRide(detailed,v);alignAxles(detailed,v.radius??.296)
+      lastWrap=v.wrap;lastModel=v.model
+    }
+    detailed.visible=true;detailed.position.set(v.x,v.y,v.z);detailed.rotation.y=-v.yaw
+    setWrapNight(detailed,night)
+  }
   function template(v,far){
     const open=v.mode==='car'&&v.model===roadster
     const key=far?v.mode+(open?':open':'')+':far':`${v.mode}:${v.style??v.model??'personal'}:${!!v.glass}`
@@ -232,10 +279,7 @@ export function fleetVisuals(scene,root){
       if(far)models.set(key,distanceModel(v.mode,open))
       else{
         const model=sources.get(v.mode).clone();dress(model,v)
-        if(v.mode==='car')for(const wheel of model.children.filter(o=>o.name.endsWith('Axle'))){
-          const r=v.radius??.296
-          wheel.position.y=r/model.scale.y;wheel.scale.set(1,r/.296/model.scale.y,r/.296/model.scale.z)
-        }
+        if(v.mode==='car')alignAxles(model,v.radius??.296)
         models.set(key,packed(model,v.mode))
       }
     }
@@ -245,34 +289,15 @@ export function fleetVisuals(scene,root){
   function update(pos){
     if(!dirty&&eye.distanceToSquared(pos)<9)return
     dirty=false;eye.copy(pos)
+    if(detailed)detailed.visible=false
     shadows.count=0
     for(const batch of batches.values())for(const m of batch)m.count=0
     for(const v of parked.values()){
       if(hidden?.has(v.id))continue
       if(!sources.has(v.mode))continue
       const far=v.mode!=='board'&&Math.hypot(v.x-pos.x,v.z-pos.z)>(v.mode==='car'?22:32)
-      const [key,parts]=template(v,far)
-      if(!batches.has(key)){
-        const batch=[]
-        for(const [i,g] of parts.entries())if(g){
-          const m=new T.InstancedMesh(g,materials[i],64);m.count=0
-          m.name='Fleet_'+key+'_'+i;m.castShadow=!far&&i!==2;m.receiveShadow=true
-          m.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(m);batch.push(m)
-        }
-        batches.set(key,batch)
-      }
-      scale.set(1,1,1)
-      if(far&&v.mode==='car')scale.set(v.width/1.66,v.height/1.63,v.length/3.36)
-      q.setFromAxisAngle(T.Object3D.DEFAULT_UP,-v.yaw)
-      // A ride that was knocked over rests on its handlebar and pedal.
-      if(v.tilt)q.multiply(lay.setFromAxisAngle(nose,-v.tilt))
-      matrix.compose(v,q,scale);color.set(v.color)
-      if(v.tilt)matrix.elements[13]+=.17*Math.sin(Math.abs(v.tilt))
-      for(const m of batches.get(key)){
-        m.setMatrixAt(m.count,matrix)
-        if(m.material===materials[1])m.setColorAt(m.count,color)
-        m.count++
-      }
+      if(!far&&v.id==='car'&&v.wrap)showPersonal(v)
+      else batchRide(v,far)
       scale.set((v.width+(v.tilt?.45*Math.abs(v.tilt):0))*1.52,1,v.length*1.26)
       q.setFromAxisAngle(T.Object3D.DEFAULT_UP,-v.yaw)
       matrix.compose(v,q,scale);matrix.elements[13]+=.018
@@ -285,12 +310,37 @@ export function fleetVisuals(scene,root){
       m.boundingSphere=null
     }
   }
+  function batchRide(v,far){
+    const [key,parts]=template(v,far)
+    if(!batches.has(key)){
+      const batch=[]
+      for(const [i,g] of parts.entries())if(g){
+        const m=new T.InstancedMesh(g,materials[i],64);m.count=0
+        m.name='Fleet_'+key+'_'+i;m.castShadow=!far&&i!==2;m.receiveShadow=true
+        m.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(m);batch.push(m)
+      }
+      batches.set(key,batch)
+    }
+    scale.set(1,1,1)
+    if(far&&v.mode==='car')scale.set(v.width/1.66,v.height/1.63,v.length/3.36)
+    q.setFromAxisAngle(T.Object3D.DEFAULT_UP,-v.yaw)
+    // A ride that was knocked over rests on its handlebar and pedal.
+    if(v.tilt)q.multiply(lay.setFromAxisAngle(nose,-v.tilt))
+    matrix.compose(v,q,scale);color.set(v.wrap?.color??v.color)
+    if(v.tilt)matrix.elements[13]+=.17*Math.sin(Math.abs(v.tilt))
+    for(const m of batches.get(key)){
+      m.setMatrixAt(m.count,matrix)
+      if(m.material===materials[1])m.setColorAt(m.count,color)
+      m.count++
+    }
+  }
   function dispose(){
+    disposeWrap(personal);disposeWrap(detailed);detailed?.removeFromParent()
     shadows.removeFromParent();shadows.dispose();shadows.geometry.dispose();shadows.material.dispose();map.dispose()
     for(const batch of batches.values())for(const m of batch){m.removeFromParent();m.dispose();m.geometry.dispose()}
     for(const m of materials)m.dispose()
     for(const [m,{original}] of skins)if(m.geometry!==original){m.geometry.dispose();m.geometry=original}
   }
   function mask(ids,pos){hidden=ids;dirty=true;update(pos)}
-  return {mount,update,dispose,mask,park(v){parked.set(v.id,v);dirty=true},remove(v){parked.delete(v.id);dirty=true}}
+  return {mount,update,dispose,mask,lighting,previewCar,park(v){parked.set(v.id,v);dirty=true},remove(v){parked.delete(v.id);dirty=true}}
 }

@@ -5,16 +5,16 @@ import {readFileSync,mkdirSync,writeFileSync} from 'node:fs'
 import {chromium} from 'playwright'
 import {PNG} from 'pngjs'
 
-const out='local/renders/phase2/sports',html=readFileSync('dist/index.html','utf8')
+const out='local/test-output/sports-grounds',html=readFileSync('dist/index.html','utf8')
 mkdirSync(out,{recursive:true})
 const tail=html.slice(html.lastIndexOf('powerPreference:'))
-const hook=tail.match(/([\w$]+)\.setAnimationLoop\(([\w$]+)\)\}/)
+const hook=tail.match(/([\w$]+)\.setAnimationLoop\((?!null\))([\w$]+)\)/)
 const context=tail.match(/\(\{state:([\w$]+),renderer:([\w$]+),scene:([\w$]+),camera:([\w$]+),hero:([\w$]+),world:[\w$]+,clear:[\w$]+,travel:([\w$]+),sites:/)
 const prev=tail.match(/\(\([\w$]+-([\w$]+)\)\*\.001,\.001,\.12\)/)?.[1]
 assert(hook&&context&&prev)
 const refs=['state','renderer','scene','camera','hero','travel'].map((k,i)=>`${k}:${context[i+1]}`)
 const offset=html.lastIndexOf(hook[0])
-const body=html.slice(0,offset)+`window.sportQA={${refs},step(){${hook[2]}(${prev}+1000/60)}}}`+html.slice(offset+hook[0].length)
+const body=html.slice(0,offset)+`(window.sportQA={${refs},step(){${hook[2]}(${prev}+1000/60)}})`+html.slice(offset+hook[0].length)
 const report={sha256:createHash('sha256').update(html).digest('hex'),images:[]}
 const views=[
   ['overview',[500,-246],[500,122,-137],[500,0,-252]],

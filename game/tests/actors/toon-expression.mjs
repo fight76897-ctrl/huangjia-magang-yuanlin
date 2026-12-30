@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url'
 import {chromium} from 'playwright'
 import {PNG} from 'pngjs'
 
-const project=new URL('../../',import.meta.url),dir=new URL('local/renders/toon/expressions/',project)
+const project=new URL('../../',import.meta.url),dir=new URL('local/test-output/toon-expressions/',project)
 const sha=buffer=>createHash('sha256').update(buffer).digest('hex')
 const asset='src/actors/assets/hero-toon.glb',bytes=await readFile(new URL(asset,project)),hash=sha(bytes)
 const expected=process.argv[2]?.toLowerCase()
@@ -80,10 +80,10 @@ try{
     if(url.origin!=='https://expression.test')return route.abort()
     if(!file)return route.fulfill({contentType:'text/html',body:'<!doctype html><link rel="icon" href="data:,"><style>body{margin:0}</style>'})
     if(file===asset){served++;return route.fulfill({body:bytes,contentType:'model/gltf-binary'})}
-    if(!/^(src|node_modules\/three)\/[\w./-]+\.(js|webp|png)$/.test(file))return route.abort()
+    if(!/^(src|node_modules\/three)\/[\w./-]+\.(js|json|webp|png)$/.test(file))return route.abort()
     const body=await readFile(new URL(file,project))
     if(file.startsWith('src/'))report.files[file]=sha(body)
-    return route.fulfill({body,contentType:file.endsWith('.js')?'text/javascript':'image/'+file.split('.').pop()})
+    return route.fulfill({body,contentType:file.endsWith('.js')?'text/javascript':file.endsWith('.json')?'application/json':'image/'+file.split('.').pop()})
   })
   await page.goto('https://expression.test/')
   await page.addScriptTag({type:'importmap',content:JSON.stringify({imports:{three:'/node_modules/three/build/three.module.js','three/addons/':'/node_modules/three/examples/jsm/'}})})

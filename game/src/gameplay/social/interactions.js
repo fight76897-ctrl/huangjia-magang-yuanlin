@@ -225,7 +225,7 @@ export function createInteractions({state,hero,scene,world,mp,people,rules,api})
     if(!ready()||incoming)return mp.send('social',{t:'no',id,why:'busy'},from)
     incoming={from,act,id,at:now}
     askBox.firstElementChild.textContent=`${mp.name(from)} ${asking[act]}`
-    api.chime(700)
+    api.sound?.('confirm')
   }
   function answer(yes){
     const q=incoming
@@ -257,7 +257,7 @@ export function createInteractions({state,hero,scene,world,mp,people,rules,api})
   function begin(act,role,partner){
     state.emote={act,role,with:partner,start:now,lock:true}
     cancelMotion();menu=false
-    api.chime(act==='kiss'?880:620)
+    api.sound?.('confirm')
     if(act==='carry'){
       api.notice(role==='a'?'抱起来啦！走两步试试，按 E 放下。':'被公主抱啦！按 E 下来。')
       if(role==='b')shade=hero.root.children.find(o=>o.isMesh&&o.geometry.type==='PlaneGeometry')

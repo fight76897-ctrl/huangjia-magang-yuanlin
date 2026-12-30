@@ -7,7 +7,8 @@ import {accessible,routeBetween} from '../../world/map/routes.js'
 import {sites} from '../../world/map/places.js'
 import {routine,stops} from '../../narrative/characters/named-profiles.js'
 import {chapters,farewell,heard,nextChapter,photoLine,remember} from '../../narrative/events/unsigned-orders.js'
-import {basePay,courier,kinds,kitchens,limitFor,makeOrders,replyFor,settle,spill} from './orders.js'
+import {chooseReply,orderCheckpoint,resumeBook} from '../../narrative/events/order-book.js'
+import {basePay,courier,dishes,kinds,kitchens,limitFor,makeOrders,replyFor,settle,spill} from './orders.js'
 
 export const siteName=id=>sites[id].name
 const clothes=[0xed7446,0x52a1c7,0xf2bc49,0x8f79b8,0x66ae94,0xe58fa0,0xf4efe0,0x4c6d8f]
@@ -32,6 +33,7 @@ function doorstep(id,out=2.4){
 
 export function deliveries(kit){
   const {scene,world,state,named,actors,ui,api}=kit,job=courier(),{memory}=state
+  resumeBook(job,memory)
   let board=[],boardAt=-Infinity,customer=null
   const surge=()=>(state.raining?1.35:1)*(state.hour>=21||state.hour<5?1.2:1)
   const surgeText=()=>state.raining?(state.hour>=18||state.hour<5?'雨夜加价':'雨天加价'):state.hour>=21||state.hour<5?'夜宵加价':''
@@ -51,14 +53,15 @@ export function deliveries(kit){
   function hours(c){
     const open=whereIs(c.to).person.profile.day.filter(d=>c.at.includes(d[1])),clock=h=>`${Math.floor(h)}:${String(Math.round(h%1*60)).padStart(2,'0')}`
     const next=open.find(d=>d[0]>state.hour)??open[0]
-    return `${clock(next[0])} 之后去${stops[next[1]].label}找`
+    return {nextHour:next[0],when:`${clock(next[0])} 之后去${stops[next[1]].label}找`}
   }
+  const receives=(order,stop)=>order.at.some(k=>stops[k]===stop)
   function story(){
     const c=nextChapter(job.data.chapter,job.data.done)
     if(!c)return null
-    const at=whereIs(c.to),site=at.stop?.site,ready=c.at.some(k=>stops[k]===at.stop)
+    const at=whereIs(c.to),site=at.stop?.site,ready=receives(c,at.stop)
     const distance=at.stop?(site!=null?metres(14,site):roughly(at.stop)):0
-    return {...c,...at,story:true,kitchen:14,metres:Math.round(distance),limit:limitFor(distance,c.kind)+25,pay:Math.round(basePay(distance,c.kind)*1.6),ready,when:hours(c)}
+    return {...c,...at,story:true,kitchen:14,metres:Math.round(distance),limit:limitFor(distance,c.kind)+25,pay:Math.round(basePay(distance,c.kind)*1.6),ready,...hours(c)}
   }
   function roughly({x,z}){
     const path=routeBetween([sites[14].x,sites[14].z],[x,z])
@@ -86,16 +89,39 @@ export function deliveries(kit){
     customer.root.removeFromParent();customer=null
   }
 
-  function accept(order){
+  function errand({dish,kitchen,site,recipient},quest){
+    const item=dishes.find(([name])=>name===dish)
+    if(!item||!kitchens.includes(kitchen)||!sites[site]||!quest)return false
+    const [,price,kind]=item,distance=metres(kitchen,site)
+    if(!Number.isFinite(distance))return false
+    return accept({dish,kitchen,site,price,kind,metres:distance,limit:limitFor(distance,kind),pay:basePay(distance,kind),
+      customer:{name:recipient,look:2,female:true}},quest)
+  }
+  function accept(order,quest){
     if(!kit.available('送餐'))return false
+    const checkpoint=order.story?orderCheckpoint(memory,order.index):null
+    if(checkpoint&&(order.index!==job.data.chapter||checkpoint.phase()===3))return false
     const door=doorstep(order.kitchen,3),label=siteName(order.kitchen)
     let phase='fetch',seconds=0,food=100,motor=false,last=null,warned=false
-    const mission={id:'delivery',icon:'Soup',title:order.dish,color:0xffb25a,order,
+    const carried=checkpoint?.carry()??quest?.carried
+    if(carried){
+      phase='carry';seconds=carried.seconds;food=carried.food;motor=carried.motor
+      if(checkpoint)order={...order,pay:carried.pay,limit:carried.limit}
+      else spawn(order)
+      kit.pack(true)
+    }else checkpoint?.save(1)
+    let savedAt=-1
+    function saveCarry(){
+      savedAt=Math.ceil(seconds)
+      checkpoint?.save(2,{seconds:savedAt,food,motor:+motor,pay:order.pay,limit:order.limit})
+      quest?.save(food,savedAt,motor)
+    }
+    const mission={id:'delivery',icon:'Soup',questId:quest?.id,tap:quest?.tap,title:quest?.title??order.dish,color:0xffb25a,order,
       get goal(){
         if(phase==='fetch')return state.inside?null:door
         if(order.story){
           const {stop,person}=whereIs(order.to)
-          if(!stop)return null
+          if(!receives(order,stop))return null
           if(stop.site==null)return state.inside?null:person.placed&&person.root.visible?person.root.position:stop
           if(state.inside)return state.inside.site.id===stop.site&&state.inside.room===stop.room&&person.root.visible?person.root.position:null
           return sites[stop.site]
@@ -106,7 +132,7 @@ export function deliveries(kit){
         if(phase==='fetch')return state.inside?'先到室外，再去'+label:'去'+label+'取餐'
         if(order.story){
           const {stop,name}=whereIs(order.to)
-          return !stop?name+'刚走开':state.inside&&(state.inside.site.id!==stop.site||state.inside.room!==stop.room)?'要去'+stop.label:`送给${name} · ${stop.label}`
+          return !receives(order,stop)?`${name}暂时不在 · 日记里可等待`:state.inside&&(state.inside.site.id!==stop.site||state.inside.room!==stop.room)?'要去'+stop.label:`送给${name} · ${stop.label}`
         }
         return state.inside?'先离开建筑':'送到'+siteName(order.site)
       },
@@ -124,7 +150,7 @@ export function deliveries(kit){
         }
         if(phase==='fetch'){
           if(!state.inside&&Math.hypot(pos.x-door.x,pos.z-door.z)<5.2&&speed<6.5){
-            phase='carry';kit.pack(true);ui.chime(784);ui.chime(1047)
+            phase='carry';kit.pack(true);saveCarry();ui.sound?.('confirm')
             if(!order.story)spawn(order)
             kit.call('取餐成功',`${order.dish} · ${order.limit} 秒内送到`)
             if(!memory.get('delivery:hint')){memory.set('delivery:hint');setTimeout(()=>kit.mission()===mission&&ui.notice(kit.touch()?'点右下角的交通工具，骑小电驴更快。撞到人会洒餐。':'按 4 骑小电驴，按住 Shift 加速。撞到人会洒餐。'),2600)}
@@ -132,7 +158,8 @@ export function deliveries(kit){
           return
         }
         seconds+=dt;motor||=state.mode==='scooter'||state.mode==='car'
-        if(!warned&&order.limit-seconds<15){warned=true;ui.chime(620,.12,.1);ui.chime(620,.12,.1)}
+        if((checkpoint||quest)&&Math.ceil(seconds)!==savedAt)saveCarry()
+        if(!warned&&order.limit-seconds<15){warned=true;ui.sound?.('notify')}
         if(customer){
           const p=customer.root.position,range=Math.hypot(p.x-pos.x,p.z-pos.z)
           customer.previous.copy(p);customer.root.visible=!state.inside&&range<75
@@ -150,7 +177,7 @@ export function deliveries(kit){
           return Math.hypot(customer.root.position.x-pos.x,customer.root.position.z-pos.z)<4.2?{label:`把${order.dish}交给${order.customer.name}`,icon:'HandHelping',act:()=>hand()}:null
         }
         const {stop,person,name}=whereIs(order.to)
-        if(!stop)return null
+        if(!receives(order,stop))return null
         if(stop.site!=null&&!state.inside){
           const s=sites[stop.site]
           return Math.hypot(s.x-pos.x,s.z-pos.z)<6.5?{label:`送进去 · ${stop.room.replace(/^\dF /,'')}`,icon:'DoorOpen',act:()=>api.enter(s,stop.room)}:null
@@ -163,6 +190,7 @@ export function deliveries(kit){
         if(phase!=='carry')return
         const before=food
         food=spill(food,type,v,order.kind,kit.gear.has('box')?.6:1)
+        if(food>0)saveCarry()
         if(before>=60&&food<60)ui.notice('汤汁洒出来了，慢一点骑。')
         if(before>0&&food<=0){
           const loss=Math.round(order.price*.6)
@@ -179,19 +207,26 @@ export function deliveries(kit){
         if(phase==='carry'&&!order.story){job.record({stars:0,total:0});ui.notice('这单已经退回食堂，不收费用。')}
         end()
       }}
-    function end(){dismiss();kit.pack(false);kit.clear(mission);boardAt=-Infinity}
+    function end(delivered=false){
+      if(kit.mission()!==mission)return
+      checkpoint?.save(0);dismiss();kit.pack(false);kit.clear(mission);boardAt=-Infinity
+      if(quest){if(delivered)quest.finish();else quest.cancel()}
+    }
     function hand(){
+      if(kit.mission()!==mission)return
+      if(order.story&&!receives(order,whereIs(order.to).stop))return
       const result=settle(order,{seconds,food,green:!motor,level:job.level})
       const before=job.level;job.record(result)
       if(result.total>0)kit.account.earn(`外卖 · ${order.dish}`,result.total)
       memory.set('delivery:done',job.data.done);memory.set('delivery:earned',job.data.earned)
+      state.progress?.award('delivery',{stars:result.stars})
       const hurt=customer?.hurt
-      end();ui.chime(988);ui.chime(1319)
+      end(true);ui.sound?.('cash')
       const rows=[['配送费',result.base],['小费',result.tip],[motor?'骑手等级加成':'绿色出行加成',result.bonus]].filter(([,v])=>v)
       const receipt=`<div class="mi-stars" aria-label="${result.stars} 星">${'★'.repeat(result.stars)}<i>${'★'.repeat(5-result.stars)}</i></div>
         <table class="mi-bill">${rows.map(([k,v])=>`<tr><td>${k}</td><td>¥${v}</td></tr>`).join('')}<tr><th>到账</th><th>¥${result.total}</th></tr></table>`
       const rise=job.level>before?`<p class="note">升级了：${job.title}，每单多拿 ${job.level*5}%。</p>`:''
-      if(order.story)scene_(order,receipt+rise)
+      if(order.story){checkpoint.save(3);scene_(order,receipt+rise)}
       else{
         const words=hurt?'你先把我撞倒，再把饭递给我？……饭倒是没凉。':state.tank?'你开坦克来送外卖？我能坐一下吗？':replyFor(result.reply)
         ui.panel('receipt','Soup','已送达',`<p class="speech">${order.customer.name}：“${words}”</p>${receipt}${rise}<div class="foot">${ui.cmd('mi-stop','Check','先逛逛')}${ui.cmd('mi-next','Soup','再接一单',true)}</div>`)
@@ -202,21 +237,23 @@ export function deliveries(kit){
       }
     }
     kit.begin(mission);kit.phone.close()
-    ui.notice(`${order.story?'没有署名的订单':'接单成功'} · 先去${label}取餐`)
+    ui.notice(carried?'继续配送 · '+mission.goalLabel:`${order.story?'没有署名的订单':'接单成功'} · 先去${label}取餐`)
     return true
   }
 
-  function scene_(order,receipt){
+  function scene_(order,receipt=''){
     const {name}=whereIs(order.to),chapter=chapters[order.index]
     const line=([who,text])=>who?`<p class="speech"><b>${who}</b>　${text}</p>`:`<p class="note">${text}</p>`
     const extra=order.to==='luo-ziyan'&&heard(memory,'photo')?line(['',photoLine]):''
     ui.panel('unsigned','PackageOpen',`${name} · ${order.dish}`,`<p class="note mi-slip">备注：${order.note}</p>${chapter.lines.map(line).join('')}${extra}
       <div class="mi-choices">${chapter.choices.map((c,i)=>ui.cmd('mi-choice'+i,'MessageCircle',c.label)).join('')}</div>`)
     chapter.choices.forEach((c,i)=>document.querySelector('#mi-choice'+i).onclick=()=>{
-      if(!heard(memory,c.flag))remember(memory,c.flag)
-      if(job.data.chapter===order.index){job.finishChapter();memory.set('unsigned:chapter',job.data.chapter)}
+      if(!chooseReply(job,memory,order.index,c))return
+      state.progress?.award('chapter',{id:order.index+1})
       ui.panel('unsigned','PackageOpen',`${name} · ${order.dish}`,`<p class="speech"><b>${order.index===5?'':name}</b>　${c.reply}</p>${c.gift?`<p class="note">${c.gift}</p>`:''}${receipt}<div class="foot">${ui.cmd('mi-done','Check','好',true)}</div>`)
-      document.querySelector('#mi-done').onclick=()=>{ui.close();follow()}
+      const overlay=document.querySelector('#overlay')
+      document.querySelector('#mi-done').onclick=ui.close
+      overlay.addEventListener('close',()=>{if(!overlay.open)kit.story.finish(order.index,follow)},{once:true})
     })
   }
   // Messages that the story sends once the player is back on the road.
@@ -232,12 +269,12 @@ export function deliveries(kit){
       get goalLabel(){return state.inside?'先到室外':'去陶然轩门口'},bar:{label:'没有署名的客人留给你的',text:true},
       update(t,dt,speed){
         if(state.inside||speed>6||Math.hypot(state.pos.x-door.x,state.pos.z-door.z)>4.5)return
-        kit.clear(mission);remember(memory,'gift');kit.gear.add('box');kit.account.earn('没有署名的客人',200);ui.chime(1047)
+        kit.clear(mission);remember(memory,'gift');kit.gear.add('box');kit.account.earn('没有署名的客人',200);ui.sound?.('cash')
         ui.panel('unsigned','Gift','写着你名字的袋子',`<p class="speech">一只洗得发白的保温袋，内侧用马克笔写着六个人的名字，最后一行是新添的，是你。</p><p class="note">获得“防洒保温箱”和 ¥200。袋子里还有一张纸条：下次回马岗，换我请你。</p><div class="foot">${ui.cmd('mi-done','Check','收好',true)}</div>`)
         document.querySelector('#mi-done').onclick=ui.close
       },
       cancel(){kit.clear(mission)}}
     kit.begin(mission);kit.phone.close()
   }
-  return {job,orders,story,accept,gift,follow,surgeText,siteName}
+  return {job,orders,story,accept,errand,gift,follow,surgeText,siteName,resumeReply:order=>scene_(order)}
 }

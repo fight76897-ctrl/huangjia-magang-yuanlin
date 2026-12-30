@@ -22,7 +22,7 @@ export const glyph=icon
 const clock=h=>[Math.floor(h),Math.floor(h*60)%60].map(n=>String(n).padStart(2,'0')).join(':')
 const moods=[[5,'天刚亮'],[8,'上午好'],[11.5,'中午好'],[13.5,'下午好'],[18,'傍晚好'],[21.5,'夜深了']]
 
-export function createPhone({state,box,apps,clear,chime,place,hand,extra}){
+export function createPhone({state,box,apps,clear,sound=()=>{},place,hand,extra}){
   const dialog=el('dialog',{id:'handset','aria-label':'手机',tabindex:'-1'}),game=document.querySelector('#game')
   const time=el('b'),spot=el('span',{class:'ph-place'})
   const status=el('div',{class:'ph-status'},time,spot,el('span',{class:'ph-signs'},icon(Signal),icon(Wifi),icon(BatteryFull)))
@@ -97,13 +97,13 @@ export function createPhone({state,box,apps,clear,chime,place,hand,extra}){
     if(dialog.open||opening)return
     clear();holder.replaceChildren();state.phoneOpen=true
     // The character takes the phone out first. Then the screen comes up and time stands still.
-    if(hand?.possible){opening=true;state.hold=true;hand.take(reveal);chime(660)}
+    if(hand?.possible){opening=true;state.hold=true;hand.take(reveal);sound('confirm')}
     else reveal()
   }
   function reveal(){
     opening=false;state.hold=false
     if(!state.phoneOpen)return
-    state.paused=true;dialog.showModal();mountInvite();dialog.focus();chime(880)
+    state.paused=true;dialog.showModal();mountInvite();dialog.focus();sound('confirm')
   }
   function put(){
     if(opening){opening=false;state.hold=false}
@@ -136,7 +136,7 @@ export function createPhone({state,box,apps,clear,chime,place,hand,extra}){
   function banner(m,glyphOf){
     if(!m)return
     if(invitation){tick();return}
-    tick();chime(988);setTimeout(()=>chime(1318),110)
+    tick();sound('notify')
     if(dialog.open){if(!current)home();return}
     clearTimeout(hideBanner)
     // A banner opens the app it came from: the inbox unless it says otherwise.

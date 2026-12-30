@@ -132,7 +132,7 @@ function controls(poses){
   return {root,$}
 }
 
-export function photography({renderer,camera,scene,state,hero,world,clear,npcs=()=>[],poses=[],getPose,setPose}){
+export function photography({renderer,camera,scene,state,hero,world,clear,npcs=()=>[],poses=[],getPose,setPose,onCapture}){
   const {root,$}=controls(setPose&&getPose?poses:[])
   const quick=root.querySelector('#save')
   const canvas=renderer.domElement,player=hero.root,head=player.getObjectByName('Head')
@@ -310,6 +310,7 @@ export function photography({renderer,camera,scene,state,hero,world,clear,npcs=(
   function capture(){
     cancelTimer();busy=true;resetInput();$('status').value='正在生成照片'
     const current=session,size=renderer.getSize(new T.Vector2()),ratio=renderer.getPixelRatio()
+    const exposure=onCapture&&camera.clone()
     const long=Math.min(s.resolution,renderer.capabilities.maxTextureSize)
     const w=Math.round(long*Math.min(camera.aspect,1)),h=Math.round(long/Math.max(camera.aspect,1))
     function complete(blob){
@@ -335,6 +336,7 @@ export function photography({renderer,camera,scene,state,hero,world,clear,npcs=(
         }
       }
       $('review').hidden=false;root.classList.add('ph-reviewing');$('save').focus()
+      onCapture?.(exposure)
     }
     // toBlob snapshots the GPU canvas synchronously. Restore before the next paint.
     try{

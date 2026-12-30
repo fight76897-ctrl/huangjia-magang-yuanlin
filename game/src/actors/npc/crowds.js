@@ -59,6 +59,7 @@ export function crowds(scene,world,benches=[]){
     }
   }
   const grid=new Map(),buckets=[],actors=[],anchor=new T.Vector3(Infinity,0,0)
+  let outside=null,away=null
   let used=0,local=[],nextScan=0,childCount=-1,sequence=0,nextSpawn=0
   function index(p){
     const {x,z}=p.root.position,k=cell(x,z)
@@ -227,6 +228,25 @@ export function crowds(scene,world,benches=[]){
       return
     }
     if((state.hull?.active||p.alarm)&&escape(p,t,dt,state))return
+    // React in place, never redirect the route or steal a traffic dodge.
+    const reactions=state.npcReactions
+    if(reactions&&p.range<14&&!p.entering&&!p.leaving){
+      const away=reactions.retreat(p,dt)
+      if(away||!heavy&&reactions.watch(p)){
+        p.speed=0
+        if(away?.step){
+          const {x,z,step}=away,y=ground(x,z),u=(x-path.x)*path.dx+(z-path.z)*path.dz
+          const edge=Math.abs((z-path.z)*path.dx-(x-path.x)*path.dz)
+          if(u>=.25&&u<=path.length-.25&&edge<=path.width*.5-.36&&Math.abs(y-pos.y)<.29&&clear(x,z,y,state,p,p.radius)){
+            pos.set(x,y,z);p.u=u;p.speed=step/dt;student.x=x;student.z=z
+            p.phase+=gaitPhase(step,p.speed)*p.cadence/p.height
+          }
+        }
+        const turn=wrap(Math.atan2(pos.x-state.pos.x,pos.z-state.pos.z)-root.rotation.y)
+        root.rotation.y+=turn*Math.min(1,dt*5);p.look=clamp(turn,-.84,.84)
+        p.poseTime=t;p.posePhase=p.phase;p.nextPose=t;p.nextProbe=t;return
+      }
+    }
     if(heavy&&!p.seeking){
       // Head toward the nearest covered end rather than crossing through buildings.
       if(path.cover==='entry')p.sign=-1
@@ -311,13 +331,40 @@ export function crowds(scene,world,benches=[]){
     const heavy=weather===4||weather===5,rain=heavy||weather===2||weather===7
     const silent=state.quiet||state.inside||!focus||crowdDensity<=0
     dt=clamp(dt,0,.1)
+    // A short visit used to repopulate the whole street with different outfits
+    // on every exit. Suspend proxies as well as the render group while indoors.
+    if(state.inside&&!state.quiet&&crowdDensity>0&&outside){
+      if(!away){
+        away=[]
+        for(const p of people)if(p.root.visible){
+          if(p.down||p.flight)release(p,t)
+          else{p.root.visible=false;away.push(p)}
+        }
+        group.visible=false
+        for(const key of Object.keys(stats))stats[key]=0
+      }
+      return
+    }
+    if(away){
+      const resume=!silent&&t>=outside.t&&t-outside.t<30&&dist2(focus,outside)<81&&
+        quality===outside.quality&&weather===outside.weather&&Math.abs(hour-outside.hour)<.25&&crowdDensity===outside.density
+      for(const p of away){
+        if(resume&&dist2(focus,p.root.position)>1){p.root.visible=true;p.entering=true;p.previous.copy(p.root.position)}
+        else release(p,t)
+      }
+      if(!resume){anchor.x=Infinity;nextSpawn=0}
+      nextScan=0;away=null
+    }
     if(silent){
+      outside=null
       for(const p of people)if(p.root.visible)release(p,t)
       group.visible=false;anchor.x=Infinity;nextSpawn=0
       for(const key of Object.keys(stats))stats[key]=0
       return
     }
     const instant=dist2(anchor,focus)>90**2
+    outside??={}
+    outside.x=focus.x;outside.z=focus.z;outside.t=t;outside.hour=hour;outside.quality=quality;outside.weather=weather;outside.density=crowdDensity
     if(dist2(anchor,focus)>9**2){local=nearRoutes(focus);anchor.copy(focus)}
     group.visible=true
     remote(t,population[quality],hour,rain)

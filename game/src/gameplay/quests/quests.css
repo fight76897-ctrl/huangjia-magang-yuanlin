@@ -1,0 +1,19 @@
+#overlay:has(#characterQuest){width:min(550px,94vw)}
+#overlay .named-actions #named-quest{white-space:normal;line-height:1.35;overflow-wrap:anywhere}
+#characterQuest{font-size:15px;line-height:1.55;overflow-wrap:anywhere}
+#characterQuest .cq-list{display:grid;gap:9px;padding-bottom:14px;border-bottom:1px solid #ceded5}
+#characterQuest .cq-list>div,#characterQuest li,#characterQuest .cq-gift{display:flex;gap:10px;align-items:center;color:#566863}
+#characterQuest .cq-list svg,#characterQuest li svg{width:17px;height:17px;flex:none}
+#characterQuest .cq-list small{display:block;font-size:13px;font-variant-numeric:tabular-nums}
+#characterQuest .cq-list .now,#characterQuest li.now{color:#09624c;font-weight:600}
+#characterQuest .done svg{color:#19765e}
+#characterQuest .speech{margin:14px 0}
+#characterQuest ol{display:grid;gap:5px;padding:0;margin:12px 0;list-style:none}
+#characterQuest .cq-pay{color:#0c6654;font-weight:600}
+#characterQuest .cq-gift{margin-top:12px}
+#characterQuest .cq-gift i{width:18px;height:18px;flex:none;border:1px solid #17353633;border-radius:50%}
+#characterQuest .cq-reason,#cq-result:not(:empty){margin-block:10px;color:#8a4817}
+#characterQuest .cmd{min-height:44px;white-space:normal}
+#characterQuest .cmd:focus-visible{outline:3px solid #ae6f1c;outline-offset:2px}
+#characterQuest .foot{gap:8px}
+@media(max-width:480px){#characterQuest .foot .cmd{flex:1 1 125px}#characterQuest .cq-list small{font-size:12px}}

@@ -2,10 +2,26 @@
 
 先從需求找入口，再用[依賴表](dependencies.md)確認會受影響的呼叫端。[工程概覽](overview.md)說明啟動流程，[資源製作](asset-pipeline.md)和[動畫流程](animation-pipeline.md)說明來源與輸出。
 
+第二輪另見[實作決策](../development/decisions.md)、[驗收畫面](../verification/phase2/)及[室內快照變更](../development/phase2-rooms.md)。拍照取證由[攝影](../../src/gameplay/photography/photography.js)的 `onCapture` 回報；搭車前檢查[好友乘客](../../src/gameplay/multiplayer/carpool.js)，借用[現有坐姿](../../src/gameplay/multiplayer/seats.js)但不登記為聯機乘客。
+
+第三輪：[分步進度](../development/phase3-progress.md)、[試玩與驗收報告](../development/phase3-report.md)、[逐檔結果](../verification/phase3/tests.md)、[錄音與授權](../../src/presentation/audio/CREDITS.md)。
+
 ## 按需求尋找
 
 | 需求 | 先看這裡 | 修改與驗證要點 |
 | --- | --- | --- |
+| 聲望、委託與每日任務 | [聲望](../../src/gameplay/progression/progress.js)、[成就表](../../src/gameplay/progression/data.js)、[委託](../../src/gameplay/quests/chains.js)、[今天](../../src/presentation/phone/today.js)、[每日獎勵](../../src/gameplay/today/daily.js) | 所有經驗由 `state.progress.award()` 結算。日曆與遊戲時鐘獨立。跑 `tests/gameplay/progression.mjs`、`character-quests-play.mjs`、`today-play.mjs`。 |
+| 聲音與車載電台 | [處理器](../../scripts/build-audio.mjs)、[錄音清單](../../src/presentation/audio/sources.json)、[缺檔](../../src/presentation/audio/AUDIO-SHOPPING-LIST.md)、[電台](../../src/presentation/audio/radio.js) | `npm run audio:build`、`npm run audio:check`；試聽頁在開發工具 `tools/audio/`。只用已核實的本機素材。 |
+| 駕駛與改裝 | [車損](../../src/vehicles/driving/durability.js)、[式樣與定價](../../src/vehicles/car/wrap-style.js)、[店鋪](../../src/gameplay/shopping/wrap-shop.js)、[位置](../../src/world/roads/wrap-bay.js) | 先預覽再付款；沿用原購買 ID 和 `ve`。測 `tests/vehicles/driving.mjs`、`tests/gameplay/wrap-shop-play.mjs`。 |
+| 派對與圖層 | [派對杯](../../src/gameplay/party/tour.js)、[教學與戰績](../../src/gameplay/party/tour-ui.js)、[地圖分類](../../src/presentation/ui/map-layers.js) | 只有白名單項目接入派對擴展；地圖不把室內局部座標當目的地。跑 `party-tour-play.mjs`、`map-layers.mjs`。 |
+| 存檔、操作與效能 | [匯入](../../src/gameplay/settings/save-data.js)、[操作](../../src/gameplay/settings/settings.js)、[50 次換房](../../tests/world/rooms-50.mjs)、[室外預算](../../tests/gameplay/wrap-shop-perf.mjs) | 原字串、確認、備份、還原；僅替換 `smu:`。測 `tests/gameplay/save-data.mjs`、`save-play.mjs`。 |
+| 小地圖、目的地與路線 | [地圖入口](../../src/presentation/ui/map.js)、[小地圖](../../src/presentation/ui/minimap.js)、[投影](../../src/presentation/ui/map-projection.js)、[路網](../../src/world/map/routes.js) | 底圖只建一次。`missions.trail` 共用地面箭頭，自訂目的地優先；抵達或取消後恢復任務。跑 `npm run test:minimap`、`node tests/presentation/hud.mjs`。 |
+| 樣板房與宿舍據點 | [合批道具](../../src/world/interiors/rooms/lived-in.js)、[互動點](../../src/world/interiors/rooms/activities.js)、[處理器](../../src/gameplay/dormitory/room-life.js)、[室內人物](../../src/actors/npc/indoor-life.js) | 互動點掛 `interactions`，不要覆蓋門、座位或走道。測 `tests/world/room-life.mjs`、`tests/world/room-directory.mjs --geometry`。 |
+| 好感、對話與路人反應 | [關係](../../src/gameplay/social/affinity.js)、[人物互動](../../src/gameplay/social/named-social.js)、[對話圖](../../src/narrative/dialogue/dialogue.js)、[路人台詞](../../src/narrative/dialogue/passers.js)、[短期記憶](../../src/gameplay/social/npc-reactions.js) | 依角色 ID 登記 JSON，舊紀錄只初始化一次。跑 `tests/narrative/npc-dialogue.mjs`、`tests/actors/npc-social-play.mjs`、`tests/actors/npc-reactions.mjs`。 |
+| 訂單主線與結局 | [三幕大綱](../narrative/main-story.md)、[原文](../../src/narrative/events/unsigned-orders.js)、[日記與接單](../../src/gameplay/missions/main-story.js)、[插曲](../../src/gameplay/missions/order-trails.js)、[進度](../../src/narrative/events/order-book.js)、[鏡頭](../../src/gameplay/missions/order-camera.js) | 日記、手機共用入口。交餐付款與回覆推章分開。跑 `tests/narrative/main-story.mjs`、`tests/gameplay/main-story-play.mjs`、`tests/gameplay/order-trails.mjs`、`tests/gameplay/order-trails-play.mjs`、`tests/gameplay/order-epilogue.mjs`。 |
+| 街頭邀請與下課人流 | [排程](../../src/gameplay/missions/encounters.js)、[篩選與選路](../../src/gameplay/missions/street-event-rules.js)、[五種事件](../../src/gameplay/missions/street-events.js)、[校園作息](../../src/actors/npc/campus-rhythm.js) | `available` 靜默排除忙碌狀態；未接受不佔任務欄。跑 `tests/gameplay/street-events.mjs`、`tests/gameplay/street-events-play.mjs`、`tests/actors/campus-rhythm.mjs`。 |
+| 追捕星級與脫身 | [規則](../../src/gameplay/interaction/campus-rules.js)、[追兵](../../src/actors/npc/pursuit.js)、[提示](../../src/presentation/ui/ui.js) | 星級沿用 `officers`。測 `tests/gameplay/campus-rules.mjs`、`tests/actors/pursuit.mjs`、`tests/gameplay/escape-play.mjs`。 |
+| 聯機換房、換裝與天氣 | [房間同步](../../src/gameplay/multiplayer/multiplayer.js)、[好友姿態](../../src/gameplay/multiplayer/remote-players.js) | 換房先 `detachRoom`，再釋放場景。測 `tests/gameplay/room-sync.mjs`、`tests/gameplay/multiplayer-bed.mjs`、`tests/gameplay/multiplayer.mjs`。 |
 | 修改人物走路 | [步態](../../src/actors/animation/avatar-gait.js)、[控制器](../../src/physics/movement/motion.js) | 步長、相位與腳掌接地在前者。移動速度與地面狀態在後者。檢查慢行、跑步、樓梯及男女模板。 |
 | 更換髮型 | [髮型表](../../src/actors/wardrobe/hair-styles.js)、[外觀](../../src/actors/wardrobe/character-look.js) | 對齊 GLB 節點和 `hairId`，保留 `migrateHair` 對舊存檔的對應。 |
 | 增加路邊車輛 | [停車](../../src/vehicles/traffic/rides.js)、[車模](../../src/vehicles/traffic/fleet-models.js) | 從 `roadsideFleet()` 找停放點，檢查出入口、碰撞半徑、取還和重載。 |
@@ -26,6 +42,7 @@
 | 更換房間配色與擺設 | [配色與地面](../../src/world/interiors/room-themes.js)、[擺設](../../src/world/interiors/room-decor.js) | 按樓、樓層和名稱分配，保留門、座位與互動點的位置 |
 | 增加商店商品 | [商品表](../../src/gameplay/shopping/commerce-catalog.js)、[錢包](../../src/gameplay/economy/commerce-wallet.js) | 追加穩定 ID、分類和整數金額，檢查架位、結帳、餘額及物品持久化。 |
 | 修改建築 | [建築組裝](../../src/world/buildings/architecture.js)、[校園座標](../../src/world/map/layout.js)、[校園考證](../campus/Campus-evidence.md) | 從專屬建築檔調整外觀。核對入口、樓層、道路與可行走區。 |
+| 修改室內房型 | [房型註冊表](../../src/world/interiors/rooms/registry.js)、[樓層與尺寸](../../src/world/interiors/rooms/profile.js)、[宿舍範例](../../src/world/interiors/rooms/dorm.js) | `builder(k,ctx)` 明確回傳 `false` 才繼續匹配。共用外殼與釋放仍在 [interior](../../src/world/interiors/interior.js)。先跑 `npm run test:interiors` 列出差異，確認[逐房範圍](../development/phase2-rooms.md)後才移除[舊快照](../../tests/world/interior-snapshot.json)並以 `npm run test:interiors -- --record` 重錄，再驗證教學、離線及實際畫面。 |
 | 優化遊戲幀率 | [主循環](../../src/core/main.js)、[人流](../../src/actors/npc/crowds.js)、[角色陰影](../../src/presentation/lighting/character-shadows.js) | 在相同相機、天氣、人口及畫質下量測 `frame`、`resize` 和自動畫質，記錄裝置與解析度。 |
 
 ## 模組責任

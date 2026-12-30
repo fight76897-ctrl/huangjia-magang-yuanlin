@@ -1,0 +1,30 @@
+{
+  "id":"lin-zhixia", "title":"红色书签", "start":"page",
+  "recall":[
+    {"flag":"bookmark","text":"她把双面书签翻到你写的那一面。“说好了，今天轮到你提问。还有一页我想再跟你过一遍。”"},
+    {"flag":"partner","text":"“上次讲给你听，我才发现自己说反了。”林知夏抽出一枚红书签，“今天还愿意听我讲吗？”"}
+  ],
+  "nodes":{
+    "page":{"text":"这枚红书签夹了快一个月了。今天要不要把它拿下来？","choices":[
+      {"label":"你讲给我听，我来挑错","to":"explain","effect":{"affinity":5,"flag":"partner"}},
+      {"label":"换一张，写下今天弄懂的事","to":"write","effect":{"affinity":4}},
+      {"label":"先歇五分钟吧","to":"break","effect":{"affinity":3}},
+      {"label":"趁早上安静，互相出道题","to":"early","when":{"hours":[7,11]}},
+      {"label":"雨声这么响，还读得进去吗？","to":"rain","when":{"raining":true}},
+      {"label":"上回那碗双皮奶，甜吗？","to":"milk","when":{"flag":"unsigned:keep"}},
+      {"label":"一起做张双面书签","to":"fold","when":{"affinity":40,"unless":"named:lin-zhixia:story:bookmark"}}
+    ]},
+    "explain":{"text":"等一下，我刚刚把顺序说反了！你都还没问，我自己听出来了。下回也坐我旁边吧。","end":true},
+    "write":{"text":"她翻过书签，写了一行小字。“今天终于能不看图，讲清楚这一页了。”","end":true},
+    "break":{"text":"那我定个闹钟。上次说好只闭五分钟眼，再睁开已经有人来关灯了。","end":true},
+    "early":{"text":"第一题：早八之前，谁能把我从床上叫起来？答对了，我请你吃早餐。","end":true},
+    "rain":{"text":"读得进去。下雨的时候，翻错页也没人听见。","end":true},
+    "milk":{"text":"甜。我把那张写着“先放一放”的小票也当书签了。答应你的事，我没到处问。","end":true},
+    "fold":{"text":"她从笔记本里抽出一张硬纸，对折，递给你半支铅笔。“我写反面，正面留给你。”","choices":[
+      {"label":"写上“下一页，换你考我”","to":"gift","effect":{"affinity":8,"flag":"bookmark","coins":12}},
+      {"label":"留白，等下次见面再写","to":"wait"}
+    ]},
+    "gift":{"text":"翻过来，背面竟然是“下一页，轮到我提问”。她笑了，把两张书签一起夹好，分给你一张打印券。","end":true},
+    "wait":{"text":"好，这张我单独放，免得又拿去标难题了。","end":true}
+  }
+}

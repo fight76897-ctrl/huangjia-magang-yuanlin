@@ -6,6 +6,56 @@ import {chromium} from 'playwright'
 import {PNG} from 'pngjs'
 
 const folder='local/test-output/party-play',html=process.env.OFFLINE_HTML||'dist/index.html'
+// Optional CPU-only regression. Exercise the lane policy through the real 60 Hz field on all three routes.
+async function raceAI(){
+  const {raceGames}=await import('../../src/gameplay/party/games/races.js')
+  const {roadDecisions,levels}=await import('../../src/gameplay/party/tour.js')
+  const {races,configuredRace,course,computerField}=await import('../../src/gameplay/missions/race.js')
+  assert.deepEqual(raceGames.map(g=>g.race),['avenue','ring','dorms'])
+  for(const game of raceGames){
+    const base=races.find(r=>r.id===game.race),total=course(game.race).length*base.laps
+    const modes=game.options.find(o=>o.id==='mode').values.map(([id])=>id)
+    assert.deepEqual([...modes].sort(),['bike','car','scooter'])
+    const counts={fields:0,finishers:0,decisions:0,changesAllowed:0},times=[]
+    for(const mode of modes)for(const [level] of levels)for(const seed of [71,214])for(const solo of [true,false]){
+      const race=configuredRace(base,{mode})
+      for(const seats of solo?[2,4,8]:[3,4,8]){
+        const players=Array.from({length:solo?seats-1:seats},(_,i)=>({id:'p'+i,bot:solo||i>=2}))
+        const decide=roadDecisions(seed,level),label=`${game.id}/${mode}/${level}/${seed}/${solo?'solo':'friends'}/${seats}`
+        const field=computerField(race,players,seed,0,(slot,frame)=>{
+          const allowed=decide(slot,frame);counts.decisions++;counts.changesAllowed+=Number(allowed);return allowed
+        })
+        const replay=computerField(race,players,seed,0,roadDecisions(seed,level))
+        assert.equal(field.drivers.length,seats-(solo?1:2),label)
+        // Identical progress samples, split into different render intervals. Bound the horizon to catch stalls.
+        for(let t=.5;t<=600&&field.drivers.some(d=>d.done==null);t+=.5){
+          const progress=solo?Math.min(total,12*t):null
+          field.advance(t,progress);replay.advance(t-.25,progress);replay.advance(t,progress)
+        }
+        assert.deepEqual(field.drivers,replay.drivers,label+' diverged')
+        for(const d of field.drivers){
+          assert(Number.isFinite(d.done)&&d.done>0&&Math.abs(d.s-total)<.001,label+' did not finish')
+          times.push(d.done);counts.finishers++
+        }
+        counts.fields++
+      }
+    }
+    assert(counts.changesAllowed>0&&counts.changesAllowed<counts.decisions,game.id+' did not exercise lane decisions')
+    console.log(game.id,counts,'finish (s)',Math.min(...times).toFixed(2),Math.max(...times).toFixed(2))
+  }
+}
+if(process.argv.includes('--race-ai-only')){await raceAI();process.exit(0)}
+const fromSource=process.argv.includes('--source')
+async function memoryPage(){
+  const {build}=await import('vite')
+  const {default:config}=await import('../../tools/build/vite.config.js')
+  const {output}=await build({...config,configFile:false,envFile:false,logLevel:'error',
+    build:{...config.build,write:false,emptyOutDir:false}})
+  return Buffer.from(output.find(f=>f.fileName==='index.html').source)
+}
+const bytes=fromSource?await memoryPage():readFileSync(html)
+const sha256=createHash('sha256').update(bytes).digest('hex')
+console.log(fromSource?'In-memory offline page':html,bytes.length,sha256)
 const sports={
   'pk-curl':['.fit-exit','.fit-keys button',3],
   'pk-pull':['.ex-exit','.ex-pull',1],
@@ -43,10 +93,10 @@ function observeTouch(){
 function layout({type,phase}){
   const selectors={
     arena:'#partyHud header,.pt-exit,.pt-players,.pt-view button,.pt-roster,.cp-actions button,.cp-stick,.rf-tools button,.rf-bar,.pt-card[data-show=intro]',
-    race:'#mission,#mission button,#nitroGauge,#gadgets button,#stick,#actions button,#speed,#interact,#hudBar button',
+    race:'#mission,#mission button,#nitroGauge,#gadgets button,#stick,#actions button,#speed,#interact,#hudBar button,.tour-road>.tour-help',
     // A hand intentionally fans cards over one another. Check its full touch area against the other regions.
     table:'#partyTable header,.tb-help,.tb-exit,.tb-seats,.tb-center,.tb-actions button,.tb-hand',
-    sport:'#contestHud,#contestCount,#fitnessGame h2,#fitnessGame button,.fit-panel,#exerciseGame button,.ex-count,.ex-panel,#basketballGame button,.ft-score,.ft-info,#outdoorSport h2,#outdoorSport button,.os-score,.os-meter,.note-lane,#clubGame header>div,#clubGame button,.cg-score,.cg-brief,.cg-meter,#danceGame button,.dance-title,.dance-score,.rb-keys,.rb-bar'
+    sport:'#contestHud,#contestHud>.tour-help,#contestCount,#fitnessGame h2,#fitnessGame button,.fit-panel,#exerciseGame button,.ex-count,.ex-panel,#basketballGame button,.ft-score,.ft-info,#outdoorSport h2,#outdoorSport button,.os-score,.os-meter,.note-lane,#clubGame header>div,#clubGame button,.cg-score,.cg-brief,.cg-meter,#danceGame button,.dance-title,.dance-score,.rb-keys,.rb-bar'
   }
   const nodes=[...document.querySelectorAll(selectors[type])].filter(el=>el.checkVisibility({opacityProperty:true,visibilityProperty:true})&&el.offsetWidth&&el.offsetHeight)
   const issues=[],boxes=[]
@@ -129,11 +179,12 @@ async function gestures(p,frames,snap){
 
 const browser=await chromium.launch({channel:process.env.BROWSER||'chrome',args:['--enable-unsafe-swiftshader','--mute-audio']})
 try{
+  assert(!(process.argv.includes('--mobile-only')&&process.argv.includes('--desktop-only')),'Choose one viewport or run both')
   for(const [width,height] of [[1366,768],[390,844]]){
     const mobile=width<500,errors=[]
     if(!mobile&&process.argv.includes('--mobile-only'))continue
-    const sha256=mobile&&createHash('sha256').update(readFileSync(html)).digest('hex')
-    const out=mobile?`${folder}/mobile/${sha256.slice(0,12)}`:folder
+    if(mobile&&process.argv.includes('--desktop-only'))continue
+    const out=`${folder}/${mobile?'mobile':'desktop'}/${sha256.slice(0,12)}${fromSource?'-source':''}`
     mkdirSync(out,{recursive:true})
     const p=await browser.newPage({offline:true,viewport:{width,height},isMobile:mobile,hasTouch:mobile})
     if(mobile)await p.addInitScript(observeTouch)
@@ -150,8 +201,8 @@ try{
     }
     async function lobby(){await press('#hudMenu');await press('#party');await p.waitForSelector('#partyLobby[open]')}
     const input=mobile?await gestures(p,frames,snap):null
-    const report=mobile?{html,sha256,width,height,games:[],issues:[],errors}:null
-    const save=()=>{if(mobile)writeFileSync(`${out}/report.json`,JSON.stringify(report,null,2)+'\n')}
+    const report={html:fromSource?'in-memory':html,sha256,width,height,games:[],issues:[],errors}
+    const save=()=>writeFileSync(`${out}/report.json`,JSON.stringify(report,null,2)+'\n')
     async function audit(row,phase){
       const result=await p.evaluate(layout,{type:row.type,phase})
       assert(result.boxes.some(b=>b.control),`${row.id} ${phase}: no touch controls`)
@@ -188,7 +239,10 @@ try{
       await press(exit)
     }
     try{
-      await p.goto(pathToFileURL(html).href+'#gate',{timeout:90000})
+      const url=fromSource?'https://party-play.test/':pathToFileURL(html).href
+      if(fromSource)await p.route('**/*',r=>r.request().url()===url?r.fulfill({contentType:'text/html',body:bytes}):r.abort())
+      else assert.equal(createHash('sha256').update(readFileSync(html)).digest('hex'),sha256,'Offline page changed during test')
+      await p.goto(url+'#gate',{timeout:90000})
       await p.waitForSelector('#load[hidden]',{state:'attached',timeout:90000})
       await lobby()
       const games=await p.locator('.pl-card').evaluateAll(cards=>cards.map(c=>({
@@ -231,11 +285,11 @@ try{
         await p.selectOption(seats,String(count))
         // Three skips uploads for unchanged matrices, so start listening before entering the arena.
         if(mobile)await p.evaluate(id=>{partyTouch.downs.length=0;partyTouch.measure=id==='territory'},id)
-        await press(card+' button')
+        await press(card+' button:not(.tour-star)')
         const race=id.startsWith('race-'),contest=id.startsWith('pk-'),table=['gomoku','landlord','rps','uno'].includes(id)
         const panel=race?'#mission':contest?'#contestHud':table?'#partyTable':'#partyHud'
         const row={id,count,type:race?'race':contest?'sport':table?'table':'arena',layouts:[]}
-        report?.games.push(row)
+        report.games.push(row)
         await p.waitForSelector(panel)
         if(race){
           await p.waitForFunction(n=>document.querySelector('#mission').textContent.includes('/ '+n+' 名'),count)
@@ -319,10 +373,8 @@ try{
           else await p.keyboard.press('Escape')
           await p.waitForSelector(panel,{state:'detached'})
         }
-        if(mobile){
-          row.touches=await p.evaluate(()=>partyTouch.downs)
-          row.exited=true;save()
-        }
+        if(mobile)row.touches=await p.evaluate(()=>partyTouch.downs)
+        row.exited=true;save()
         assert.deepEqual(errors,[])
         console.log(width,id,count,'entered, roster verified, exited')
       }
@@ -333,7 +385,7 @@ try{
         assert.equal(report.issues.length,0,`Touch layout failed in ${report.issues.length} states. See ${out}/report.json`)
       }
     }catch(error){
-      if(mobile)report.failure=error.message
+      report.failure=error.message
       await p.screenshot({path:`${out}/${width}-failed.png`})
       console.error((await p.locator('body').innerText()).slice(-750),errors)
       throw error

@@ -50,6 +50,16 @@ const pieces={
 const wants={lab:['heart','coats','board','cactus','bins','fern'],clinic:['tank','fern','heart','bins','umbrellas'],food:['bins','fern','umbrellas','cat','parcels'],office:['fern','coats','tank','parcels','cactus'],
   dorm:['parcels','cat','umbrellas','guitar','bags'],staff:['tank','fern','coats','cat'],fitness:['fern','bins','bags'],class:['board','bags','fern','cat','guitar','parcels','umbrellas','cactus','bins'],kitchen:['cactus','bins']}
 
+// Random comparisons depend on the engine's sort implementation. Draw once per swap.
+function shuffled(source,rand){
+  const list=source.slice()
+  for(let i=list.length-1;i>0;i--){
+    const j=Math.floor(rand()*(i+1)),item=list[i]
+    list[i]=list[j];list[j]=item
+  }
+  return list
+}
+
 export function decorate(k,ctx){
   const {width:W,depth:D,room,roomType,doors,seats,locations,panes=[],footprints=[],teaching,court,library,shop,bath,site,theme}=ctx
   if(court||shop||bath||!theme)return
@@ -59,6 +69,8 @@ export function decorate(k,ctx){
   const [gx,gz]=ctx.guidePos,used=[]
   const busy=(x,z,a,b)=>{
     if(Math.abs(x)+a>W-.12||Math.abs(z)+b>D-.12)return true
+    // A teacher and a student can pass each other all the way up to the front wall.
+    if(teaching&&Math.abs(x)<1.05+a)return true
     if(Math.hypot(x-gx,z-gz)<1.5||Math.abs(x)<1.25&&z>D-4.8)return true
     for(const d of doors)if(Math.hypot(x-(d.x??99),z-(d.z??99))<1.35+a)return true
     for(const q of [...seats,...locations])if(Math.hypot(x-(q.x??99),z-(q.z??99))<.62+Math.max(a,b))return true
@@ -70,11 +82,11 @@ export function decorate(k,ctx){
   for(const sx of sides)for(const sz of sides)spots.push([sx,sz*(D-.62),'x',0],[sx*(W-.62),sz,'z',0])
   for(let z=-D+1.6;z<D-1.4;z+=1.1)for(const s of sides)spots.push([s,z,'x',1])
   for(let x=-W+1.6;x<W-1.4;x+=1.1)for(const s of sides)spots.push([x,s,'z',1])
-  const list=[...(wants[roomType]??wants[site.type]??wants.class)].sort(()=>rand()-.5),count=Math.round(3+rand()*2)
+  const list=shuffled(wants[roomType]??wants[site.type]??wants.class,rand),count=Math.round(3+rand()*2)
   let placed=0
   for(const name of list){
     if(placed>=count)break
-    const {size:[a,b,tall],draw}=pieces[name],order=[...spots].sort((p,q)=>p[3]-q[3]||rand()-.5)
+    const {size:[a,b,tall],draw}=pieces[name],order=shuffled(spots,rand).sort((p,q)=>p[3]-q[3])
     for(const [p,q,axis] of order){
       const s=axis==='x'?p:q,yaw=axis==='x'?-s*Math.PI/2:s>0?Math.PI:0,x=axis==='x'?s*(W-.2-b):p*(Math.abs(p)===1?W-.3-a:1),z=axis==='x'?(Math.abs(q)>D-1?Math.sign(q)*(D-.3-a):q):s*(D-.2-b),[wx,wz]=axis==='x'?[b,a]:[a,b]
       if(busy(x,z,wx,wz))continue

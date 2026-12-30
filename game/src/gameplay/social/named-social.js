@@ -1,9 +1,11 @@
 import './named-social.css'
 import {Vector3} from 'three'
-import {createElement,Camera,Footprints,Hand,MessageCircle,MapPin,X,Clock3,BookOpen,Flag,Gift,Hash,ShoppingBag,Sparkles} from 'lucide'
+import {createElement,Camera,Footprints,Hand,MessageCircle,MapPin,X,Clock3,BookOpen,Flag,Gift,Hash,ShoppingBag,Sparkles,ChevronRight,ArrowLeft} from 'lucide'
 import {stops} from '../../narrative/characters/named-profiles.js'
 import {challenge,titleOf,wrongWords} from '../../narrative/events/jargon.js'
 import {banquetBook} from '../../narrative/events/banquet-rules.js'
+import {conversation,dialogues} from '../../narrative/dialogue/dialogue.js'
+import {affinity,friendship,recordAction} from './affinity.js'
 
 const icon=glyph=>createElement(glyph,{'aria-hidden':'true'})
 function clock(hour){
@@ -15,7 +17,7 @@ export function social({state,camera,lens,hero,clear,follow,photo,stopFollowing,
   const dialog=document.querySelector('#overlay'),modal=document.querySelector('#modal'),memory=state.memory
   const key=(p,action)=>`named:${p.id}:${action}`
   const count=(p,action)=>memory.get(key(p,action))||0
-  const mark=(p,action)=>memory.set(key(p,action),count(p,action)+1)
+  const mark=(p,action)=>recordAction(memory,p.id,action,state.progress)
   let observer,indicator
   function companion(p){
     indicator?.remove();indicator=null
@@ -53,10 +55,23 @@ export function social({state,camera,lens,hero,clear,follow,photo,stopFollowing,
     clear();state.paused=true;dialog.className='compact named-dialog'
     modal.innerHTML=`<header class="head"><h2>${profile.name}</h2><button id="close" class="xbtn" aria-label="关闭" title="关闭"></button></header>
       <p class="named-role">${profile.role} · ${profile.trait}</p>
+      <div class="named-bond"><span></span><progress max="100" aria-label="好感度"></progress></div>
       <p class="speech" id="named-reply" aria-live="polite"></p>
       <div class="named-place"><span>${p.stop.label}</span>${next?`<span>${clock(next[0])} ${place?'去'+place.label:'休息'}</span>`:''}</div>
       <div class="named-actions"></div>`
     const close=modal.querySelector('#close'),reply=modal.querySelector('#named-reply')
+    const bond=modal.querySelector('.named-bond')
+    function refresh(){
+      const value=affinity(memory,p.id)
+      bond.firstElementChild.textContent=`${friendship(value)} · 好感度 ${value}/100`
+      bond.lastElementChild.value=value
+    }
+    refresh()
+    if(state.npcReactions?.remembers(p)){
+      const note=document.createElement('p');note.className='named-memory'
+      note.textContent='刚刚撞到我的就是你吧？这回慢一点。'
+      bond.after(note)
+    }
     close.append(icon(X));close.onclick=()=>dialog.close()
     modal.querySelector('.head').prepend(icon(MessageCircle))
     modal.querySelectorAll('.named-place span').forEach((el,i)=>el.prepend(icon(i?Clock3:MapPin)))
@@ -71,14 +86,44 @@ export function social({state,camera,lens,hero,clear,follow,photo,stopFollowing,
       return b
     }
     const hello=action('hello',Hand,'打招呼',()=>{
-      mark(p,'hello');hello.disabled=true
+      mark(p,'hello');refresh();hello.disabled=true
       reply.textContent=known||talks||photos||walks?`${state.hour<11?'早上':state.hour<14?'中午':state.hour<18?'下午':'晚上'}好！${profile.rain&&state.raining?profile.rain:profile.lines[(talks+known)%profile.lines.length]}`:
         `你好呀！${next&&place?`我${clock(next[0])}会去${place.label}，路上见。`:'很高兴认识你，下次见面记得叫我。'}`
       p.greet=true
     })
     action('chat',MessageCircle,'聊一聊',()=>{
-      reply.textContent=profile.lines[count(p,'chat')%profile.lines.length];mark(p,'chat');p.talking=true
+      reply.textContent=profile.lines[count(p,'chat')%profile.lines.length];mark(p,'chat');refresh();p.talking=true
     }).classList.add('primary')
+    const topic=dialogues.get(p.id)
+    if(topic){
+      const start=action('topic',BookOpen,topic.title,()=>{
+        const session=conversation(p.id,state,earn),section=document.createElement('section')
+        section.className='named-story';section.setAttribute('aria-live','polite')
+        dialog.classList.add('reading-story');modal.append(section)
+        function draw(change={}){
+          const title=document.createElement('h3'),text=document.createElement('p')
+          title.textContent=session.title;title.tabIndex=-1
+          text.className='speech';text.textContent=session.text()
+          section.replaceChildren(title,text);p.talking=true;refresh()
+          if(change.error||change.gained||change.coins){
+            const gain=document.createElement('p');gain.className='named-gain'
+            gain.textContent=change.error||[change.gained&&`好感度 +${change.gained}`,change.coins&&`校园币 +${change.coins}`].filter(Boolean).join(' · ')
+            section.append(gain)
+          }
+          for(const choice of session.choices()){
+            const b=document.createElement('button');b.type='button';b.className='cmd';b.dataset.to=choice.to
+            b.append(icon(choice.when?.affinity?Sparkles:ChevronRight),choice.label)
+            b.onclick=()=>{if(dialog.open&&section.contains(b))draw(session.select(choice)??{})}
+            section.append(b)
+          }
+          const back=document.createElement('button');back.type='button';back.className='cmd named-back'
+          back.append(icon(ArrowLeft),'返回交谈')
+          back.onclick=()=>{section.remove();dialog.classList.remove('reading-story');start.focus()}
+          section.append(back);title.focus({preventScroll:true});dialog.scrollTop=0
+        }
+        draw()
+      })
+    }
     // Something only this person does.
     const {extra}=profile
     if(extra){

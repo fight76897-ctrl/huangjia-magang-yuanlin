@@ -6,6 +6,7 @@ import {ground,canStep} from '../../world/map/layout.js'
 import {gaitPhase} from '../../actors/animation/avatar-gait.js'
 import {modelFor} from '../../actors/npc/named-actors.js'
 import {stranger} from '../../actors/npc/campus-couples.js'
+import {streetEvents,streetIds} from './street-events.js'
 
 export const landmarks=[['图书馆',6,-493],['行政楼',3,-378],['春华堂',60,-277],['秋实堂',-99,-286],['综合馆',432,-37],['如意坊',447,-435],['陶然轩',351,-425],['凌云塔',174,-503],['北大门',2,4],['春草园',374,-505],['田径场',560,-211]]
 // Which way a place lies for somebody looking along `yaw`.
@@ -25,9 +26,10 @@ const mornings={id:'eight',place:['春华堂一栋',59,-249]}
 
 export function encounters(kit){
   const {scene,state,ui,memory,account}=kit
+  const events=streetEvents(kit)
   let wait=70+Math.random()*50,last='',actor=null,eight=-1
   const title=()=>kit.hero.female??state.memory.get('female')?'学姐':'学长'
-  const idle=()=>!kit.mission()&&!kit.rules.wanted&&state.mode==='walk'&&!state.inside&&!state.activity&&!state.seat&&!state.rest&&!state.swim&&!state.boat&&!state.air&&!state.fall&&!state.aerial&&!state.deck&&!state.lookout&&!state.photo&&!state.quiet&&!kit.phone.shown&&!document.querySelector('#overlay')?.open
+  const idle=()=>state.mode==='walk'&&!state.inside&&!state.aerial&&!state.photo&&!state.quiet&&!kit.phone.shown&&kit.available('街头事件',true)
   function leave(){if(actor)actor.off=true}
   function talk(e,extra){
     state.paused=true
@@ -42,7 +44,7 @@ export function encounters(kit){
     choices.forEach(([,r],i)=>{document.querySelector('#en-'+i).onclick=()=>{
       if(r.cost&&!account.spend('路上 · 火腿肠',r.cost))return ui.notice('口袋里连三块钱都没有。')
       if(r.pay)account.earn('路上的小事',r.pay);if(r.fine)account.spend('赔一瓶水',Math.min(r.fine,account.total()))
-      memory.set('met:'+e.id,(memory.get('met:'+e.id)||0)+1);ui.close();ui.notice(r.say);ui.chime(r.pay?1047:520,.15,.07);leave()
+      memory.set('met:'+e.id,(memory.get('met:'+e.id)||0)+1);ui.close();ui.notice(r.say);ui.sound?.(r.pay?'cash':'confirm');leave()
     }})
   }
   // Somebody comes up to you from ahead, or something lies on the path.
@@ -83,19 +85,27 @@ export function encounters(kit){
     const mission={id:'eight',icon:'Bell',title:'冲早八',color:0xffd27a,goal:{x,z},goalLabel:name,get clock(){return left},bar:{label:'打铃前跑进教学楼门口',text:true},
       update(t,dt){
         left-=dt
-        if(Math.hypot(x-state.pos.x,z-state.pos.z)<5){kit.clear(mission);kit.account.earn('全勤奖',35);memory.set('eight:won',(memory.get('eight:won')||0)+1);kit.gear.add('coffee');ui.chime(1319,.4,.1);ui.notice('踩着铃声进门。毕老师推了推眼镜：“心率 160，坐下，正好讲窦性心动过速。” 全勤奖 ¥35，外加一杯冰美式。')}
-        else if(left<=0){kit.clear(mission);ui.chime(196,.5,.1);ui.notice('铃响了。毕老师的声音从窗户飘出来：“没来的同学，下节课请给大家讲讲昏迷评分。”')}
+        if(Math.hypot(x-state.pos.x,z-state.pos.z)<5){kit.clear(mission);kit.account.earn('全勤奖',35);memory.set('eight:won',(memory.get('eight:won')||0)+1);kit.gear.add('coffee');ui.sound?.('cash');ui.notice('踩着铃声进门。毕老师推了推眼镜：“心率 160，坐下，正好讲窦性心动过速。” 全勤奖 ¥35，外加一杯冰美式。')}
+        else if(left<=0){kit.clear(mission);ui.sound?.('error');ui.notice('铃响了。毕老师的声音从窗户飘出来：“没来的同学，下节课请给大家讲讲昏迷评分。”')}
       },prompt:()=>null,damage(){},caught(){kit.clear(mission)},cancel(){kit.clear(mission);ui.notice('你决定“身体不适”。群里已经有十一个人身体不适。')}}
     kit.begin(mission)
   }
   return {
-    try:id=>appear(asks.find(a=>a.id===id)),
+    try(id){const ask=asks.find(a=>a.id===id);if(ask&&!actor&&!events.active&&idle())appear(ask)},
+    offer:id=>!actor&&events.offer(id),prompt:events.prompt,get active(){return !!actor||events.active},
     update(t,dt){
+      events.update(t,dt)
+      if(events.active)return
       if(actor)return walk(t,dt)
       if(!idle()||state.near)return // never in front of somebody or something the player is about to use
-      morning();wait-=dt
+      morning()
+      if(kit.mission())return
+      wait-=dt
       if(wait>0)return
       wait=95+Math.random()*90
-      const list=asks.filter(a=>a.id!==last),e=list[Math.floor(Math.random()*list.length)];last=e.id;appear(e)
+      const list=[...asks.map(a=>a.id),...streetIds].filter(id=>id!==last&&(id!=='umbrella'||state.raining))
+      const id=list[Math.floor(Math.random()*list.length)],ask=asks.find(a=>a.id===id)
+      if(ask){last=id;appear(ask)}
+      else if(events.offer(id))last=id
     }}
 }

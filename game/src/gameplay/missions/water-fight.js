@@ -349,7 +349,7 @@ export function waterFight(kit){
     }
     const enabled=()=>!over&&!state.paused&&me.out<=0
     function release(){tap=firing=balloon=false;thumb=null}
-    const mouse=mouseLook(canvas,(x,y)=>api.turn(x*.00235,y*.00235),{enabled,release})
+    const mouse=mouseLook(canvas,(x,y)=>api.turn(x*.00235,y*.00235,'mouse'),{enabled,release})
     function down(e){
       if(e.button||e.pointerType&&e.pointerType!=='mouse'||e.sourceCapabilities?.firesTouchEvents||!enabled()||firing)return
       mouse.lock();firing=true;tap=phase==='run'&&cool<=0
@@ -365,7 +365,7 @@ export function waterFight(kit){
       if(!enabled()||thumb)return
       tap=phase==='run'&&cool<=0;thumb={id:e.pointerId,x:e.clientX,y:e.clientY};try{button.setPointerCapture(e.pointerId)}catch{}
     }
-    button.onpointermove=e=>{if(thumb?.id!==e.pointerId)return;api.turn((e.clientX-thumb.x)*.0068,(e.clientY-thumb.y)*.005);thumb.x=e.clientX;thumb.y=e.clientY}
+    button.onpointermove=e=>{if(thumb?.id!==e.pointerId)return;api.turn((e.clientX-thumb.x)*.0068,(e.clientY-thumb.y)*.005,e.pointerType);thumb.x=e.clientX;thumb.y=e.clientY}
     button.onpointerup=button.onpointercancel=button.onlostpointercapture=e=>{if(e.pointerId===thumb?.id){thumb=null;if(e.type==='pointercancel')tap=false}}
     ball.onclick=()=>throwBalloon(clock)
     state.hold=true

@@ -34,6 +34,8 @@ import {lotCars,setParkingContacts} from '../../world/roads/north-parking.js'
 import {fleetContacts} from '../../physics/collision/fleet-contacts.js'
 import {bodies} from '../../physics/collision/vehicle-hull.js'
 import {fleetVisuals} from './fleet-models.js'
+import {carModel} from '../car/car-models.js'
+import {normalizeStyle,packWrap,wrapCatalog} from '../car/wrap-style.js'
 import {boarding,bicycleFeedback} from './vehicle-transit.js'
 import {campusTank} from '../car/campus-tank.js'
 
@@ -255,16 +257,36 @@ export function parking(scene,root,world,studentVehicles=[]){
   }
   function repaint(mode,color){
     const v=inventory.get(mode);if(!v)return
+    if(mode==='car'){
+      v.wrap=v.wrap?{...v.wrap,color:null}:null
+      v.wrapPacket=packWrap(v.wrap)
+    }
     v.color=color??colors[mode]
     if(active===v)visuals.mount(v)
     else if(fleet.has(v.id)){visuals.park(v);visuals.update(root.position)}
+  }
+  function setStyle(input,quality=2,lit=true){
+    const v=inventory.get('car'),s=normalizeStyle(input)
+    if(!lit)s.glow=null
+    v.wrapPacket=packWrap(s);v.wrap=v.wrapPacket?s:null;v.quality=quality
+    // Keep ve[0] meaningful to older clients even for an arbitrary custom colour.
+    v.color=wrapCatalog.preset[s.color?0:s.preset].color
+    const spec=carModel(s.body)
+    if(v.model!==spec.model)restyle(spec)
+    else if(active===v)visuals.mount(v)
+    else if(fleet.has(v.id)&&releasing!==v){visuals.park(v);visuals.update(root.position)}
+  }
+  function wrapLighting(night,quality=2){
+    const v=inventory.get('car')
+    if(v.wrap&&quality!==v.quality)setStyle(v.wrap,quality)
+    visuals.lighting(night)
   }
   // A new body for the player's own car: size and looks travel with the record.
   function restyle({model,size:[length,width,height],radius}){
     const v=inventory.get('car'),here=fleet.has(v.id)
     if(here)contacts.remove(v)
     Object.assign(v,{model,length,width,height,radius})
-    if(here){contacts.place(v);visuals.park(v);visuals.update(root.position)}
+    if(here){contacts.place(v);if(releasing!==v){visuals.park(v);visuals.update(root.position)}}
     else if(active===v)visuals.mount(v)
   }
   const reach=new Capsule(new T.Vector3(),new T.Vector3(),.28)
@@ -351,6 +373,11 @@ export function parking(scene,root,world,studentVehicles=[]){
     if(world)setParkingContacts(null)
   }
   return {parked,fleet,shove,settle,get active(){return active},get tank(){return active===tank?tracked:null},change,repaint,restyle,animate,busy,nearest:contacts.nearest,save,dispose,drop,
+    setStyle,wrapLighting,previewCar:visuals.previewCar,
+    fitsBody(id,pos,yaw){
+      const [length,width,height]=carModel(id).size
+      return contacts.freeAt(pos.x,pos.z,yaw,{length,width,height},active)
+    },
     get parkedTank(){return fleet.has(tank.id)?tracked:null},maskCars:visuals.mask,
     owns:id=>saved.has(id),handoffSide,
     fits:(x,z,yaw)=>contacts.freeAt(x,z,yaw,active??inventory.get('car')),

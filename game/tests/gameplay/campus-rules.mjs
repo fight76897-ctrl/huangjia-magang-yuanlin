@@ -7,7 +7,10 @@ const storage=new Map()
 Object.defineProperty(globalThis,'localStorage',{value:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)}})
 let distance=30,caught=false,team=0,resets=0
 const notices=[],officer={}
-const pursuit={reset(){resets++},update(t,dt,state,count){team=count;return {distance,caught,officer}}}
+let samples=0,door
+const pursuit={reset(){resets++},distanceTo(){samples++;return distance},update(t,dt,state,count,target){
+  team=count;door=target;return {distance,caught,officer}
+}}
 const load=()=>campusRules(memories(),pursuit,text=>notices.push(text))
 let rules=load()
 rules.report('a',0);rules.report('b',1);rules.report('b',2);rules.report('c',90)
@@ -52,6 +55,54 @@ distance=10;rules.update(200.1,.05,{});assert.equal(rules.slip(),'gone');assert(
 memories().set('unsigned:favor');rules=load();caught=true
 for(let id=0;id<15;id++)rules.report(id,210)
 assert(rules.update(210,.05,{}).caught);assert.equal(rules.banned,15)
+
+// The short escape timers are continuous and never carry over into a later chase.
+storage.clear();caught=false;distance=18;rules=load()
+const dispatch=()=>{for(let id=0;id<15;id++)rules.report(id,220);assert.equal(rules.officers,1)}
+const dorm={site:{type:'dorm'},room:'303 宿舍'},indoors={inside:dorm,mode:'walk'}
+const path={mode:'walk',speed:3,pos:{x:416,z:-506.3}}
+const entrance={pos:{x:410,y:2,z:-505}},hall={inside:{...dorm,room:''},mode:'walk'}
+rules.enterBuilding(entrance);assert.equal(samples,0)
+dispatch()
+for(const d of [14.99,15,Infinity,NaN]){
+  distance=d;rules.enterBuilding(entrance)
+  const n=samples
+  distance=Infinity;entrance.pos.x=0
+  assert.match(rules.update(220,6,hall).label,/守在门口/)
+  assert.deepEqual(door,{x:410,y:2,z:-505})
+  rules.enterBuilding(hall);rules.enterBuilding(indoors)
+  assert.match(rules.update(226,8,indoors).label,/守在门口/)
+  assert.equal(samples,n);assert(rules.wanted&&!rules.banned)
+  entrance.pos.x=410;rules.update(234,0,entrance);assert.equal(door,null)
+}
+distance=15.01;rules.enterBuilding(entrance);distance=Infinity
+assert.match(rules.update(220,5,indoors).label,/室内躲避 1 秒/)
+assert.equal(door,null)
+rules.update(225,1,{inside:{stairTo:3}});rules.update(226,4,indoors)
+assert(rules.wanted)
+rules.update(230,1,{});distance=18;rules.enterBuilding(entrance);distance=Infinity
+rules.update(231,5,indoors);assert(rules.wanted)
+rules.enterBuilding(indoors);rules.update(236,1,hall);assert(!rules.wanted&&!load().wanted&&!rules.banned)
+// A new case starting inside has no outdoor measurement, even after a successful escape.
+dispatch();rules.update(237,8,indoors);assert(rules.wanted)
+distance=15;rules.enterBuilding(entrance);rules.update(245,7,indoors)
+assert(rules.changeOutfit(dorm,{layer:1},{layer:2}));assert(!rules.wanted&&!rules.banned)
+dispatch();distance=18
+for(const state of [{...path,mode:'car'},{...path,speed:0},{...path,ride:{}},{...path,pos:{x:999,z:999}}]){
+  rules.update(240,3,path);rules.update(243,2,state);assert(rules.wanted)
+}
+distance=16;rules.update(245,5,path);assert(rules.wanted);distance=18
+assert.match(rules.update(250,3,path).label,/小路脱身 1 秒/)
+rules.update(253,1,path);assert(!rules.wanted&&!rules.banned)
+dispatch();const before={tint:0,layer:1},after={tint:0,layer:2}
+for(const room of [null,{...dorm,room:''},{...dorm,site:{type:'library'}}])assert(!rules.changeOutfit(room,before,after))
+assert(!rules.changeOutfit(dorm,before,{...before,hair:2}))
+assert(rules.changeOutfit(dorm,before,after));assert(!rules.wanted&&!load().wanted)
+dispatch();caught=true;assert(rules.update(255,.05,{mode:'walk'}).grab)
+assert(!rules.changeOutfit(dorm,before,after));rules.breakFree(256);caught=false
+rules.update(257,1,indoors);assert(rules.wanted)
+assert(rules.changeOutfit(dorm,before,after))
+console.log('Indoor cover, narrow paths, outfit change, interrupted timers and grab priority passed')
 
 let summons=0
 const sequence=secretSequence(()=>assert.fail('Unexpected photo shortcut'),()=>summons++)

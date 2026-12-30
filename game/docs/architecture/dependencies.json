@@ -124,6 +124,13 @@
     "src/actors/wardrobe/stature.js",
     "src/world/map/layout.js"
   ],
+  "src/actors/npc/campus-rhythm.js": [
+    "src/actors/animation/avatar-gait.js",
+    "src/actors/npc/evade.js",
+    "src/actors/npc/named-actors.js",
+    "src/shared/utils/draw.js",
+    "src/world/map/layout.js"
+  ],
   "src/actors/npc/campus-social.js": [
     "src/actors/animation/avatar-gait.js",
     "src/actors/animation/npc-motion.js",
@@ -174,7 +181,9 @@
     "src/actors/animation/social-poses.js",
     "src/actors/avatar/avatar-mesh.js"
   ],
-  "src/actors/npc/evade.js": [],
+  "src/actors/npc/evade.js": [
+    "src/vehicles/driving/handling.js"
+  ],
   "src/actors/npc/indoor-life.js": [
     "src/actors/animation/social-poses.js",
     "src/actors/npc/dining-line.js",
@@ -309,6 +318,7 @@
     "src/actors/animation/rail-vault.js",
     "src/actors/avatar/avatar-runtime.js",
     "src/actors/npc/athletes.js",
+    "src/actors/npc/campus-rhythm.js",
     "src/actors/npc/campus-social.js",
     "src/actors/npc/crowds.js",
     "src/actors/npc/indoor-life.js",
@@ -339,10 +349,13 @@
     "src/gameplay/photography/photography.js",
     "src/gameplay/photography/poses.css",
     "src/gameplay/photography/poses.js",
+    "src/gameplay/progression/index.js",
+    "src/gameplay/settings/settings.js",
     "src/gameplay/shopping/commerce.js",
     "src/gameplay/shopping/convenience.js",
     "src/gameplay/social/chat.js",
     "src/gameplay/social/interactions.js",
+    "src/gameplay/social/npc-reactions.js",
     "src/gameplay/social/student-union.js",
     "src/gameplay/sports/basketball.js",
     "src/gameplay/sports/club-games.js",
@@ -374,6 +387,7 @@
     "src/vehicles/bicycle/cycling.js",
     "src/vehicles/boat/boat.js",
     "src/vehicles/car/player-car.js",
+    "src/vehicles/driving/index.js",
     "src/vehicles/scooter/board-scooter.js",
     "src/vehicles/traffic/rides.js",
     "src/vehicles/traffic/traffic.js",
@@ -388,6 +402,7 @@
     "src/world/map/places.js",
     "src/world/props/courts.js",
     "src/world/roads/streets.js",
+    "src/world/roads/wrap-bay.js",
     "src/world/vegetation/garden.js",
     "src/world/vegetation/groundcover.js",
     "src/world/vegetation/wish-tree.js"
@@ -459,6 +474,10 @@
     "src/actors/avatar/avatar-mesh.js",
     "src/actors/avatar/avatar-student.js"
   ],
+  "src/gameplay/dormitory/room-life.js": [
+    "src/world/interiors/rooms/profile.js",
+    "src/world/map/places.js"
+  ],
   "src/gameplay/economy/commerce-wallet.js": [
     "src/gameplay/shopping/commerce-catalog.js"
   ],
@@ -466,7 +485,9 @@
     "src/vehicles/bicycle/cycling.js",
     "src/world/map/layout.js"
   ],
-  "src/gameplay/interaction/campus-rules.js": [],
+  "src/gameplay/interaction/campus-rules.js": [
+    "src/world/map/layout.js"
+  ],
   "src/gameplay/interaction/kitchen-garden.js": [
     "src/actors/avatar/avatar-mesh.js",
     "src/world/map/layout.js"
@@ -486,6 +507,7 @@
     "src/actors/player/people.js",
     "src/gameplay/missions/orders.js",
     "src/narrative/characters/named-profiles.js",
+    "src/narrative/events/order-book.js",
     "src/narrative/events/unsigned-orders.js",
     "src/physics/impact/knockdown.js",
     "src/world/map/layout.js",
@@ -497,6 +519,7 @@
     "src/actors/npc/campus-couples.js",
     "src/actors/npc/named-actors.js",
     "src/actors/wardrobe/stature.js",
+    "src/gameplay/missions/street-events.js",
     "src/world/map/layout.js"
   ],
   "src/gameplay/missions/events.js": [
@@ -511,6 +534,12 @@
     "src/gameplay/party/contest.css"
   ],
   "src/gameplay/missions/inbox.js": [],
+  "src/gameplay/missions/main-story.js": [
+    "src/gameplay/missions/order-camera.js",
+    "src/gameplay/missions/order-trails.js",
+    "src/narrative/events/order-book.js",
+    "src/narrative/events/unsigned-orders.js"
+  ],
   "src/gameplay/missions/mission-scene.js": [
     "src/actors/avatar/avatar-mesh.js",
     "src/world/map/layout.js"
@@ -522,6 +551,7 @@
     "src/gameplay/missions/events.js",
     "src/gameplay/missions/friend-race.js",
     "src/gameplay/missions/inbox.js",
+    "src/gameplay/missions/main-story.js",
     "src/gameplay/missions/mission-scene.js",
     "src/gameplay/missions/missions.css",
     "src/gameplay/missions/orienteering.js",
@@ -530,11 +560,28 @@
     "src/gameplay/missions/race.js",
     "src/gameplay/missions/toys.js",
     "src/gameplay/missions/water-fight.js",
+    "src/gameplay/quests/chains.js",
+    "src/gameplay/quests/quests.css",
+    "src/gameplay/shopping/wrap-shop.js",
+    "src/presentation/audio/radio.js",
+    "src/presentation/phone/feature-hints.js",
     "src/presentation/phone/phone-apps.js",
     "src/presentation/phone/phone.js",
+    "src/presentation/phone/today.js",
     "src/vehicles/car/car-models.js",
     "src/vehicles/drift.js",
     "src/world/map/routes.js"
+  ],
+  "src/gameplay/missions/order-camera.css": [],
+  "src/gameplay/missions/order-camera.js": [
+    "src/gameplay/missions/order-camera.css"
+  ],
+  "src/gameplay/missions/order-trails.js": [
+    "src/actors/animation/avatar-gait.js",
+    "src/actors/avatar/avatar-mesh.js",
+    "src/actors/npc/named-actors.js",
+    "src/narrative/events/unsigned-orders.js",
+    "src/world/map/layout.js"
   ],
   "src/gameplay/missions/orders.js": [],
   "src/gameplay/missions/orienteering.js": [
@@ -552,7 +599,8 @@
     "src/actors/rig/arm-reach.js"
   ],
   "src/gameplay/missions/props.js": [
-    "src/vehicles/car/car-models.js"
+    "src/vehicles/car/car-models.js",
+    "src/vehicles/car/wrap-style.js"
   ],
   "src/gameplay/missions/race.js": [
     "src/gameplay/missions/tracks.json",
@@ -561,6 +609,23 @@
     "src/physics/movement/motion.js",
     "src/vehicles/car/car-driver.js",
     "src/vehicles/car/car-models.js",
+    "src/vehicles/traffic/traffic.js",
+    "src/world/map/layout.js"
+  ],
+  "src/gameplay/missions/street-event-rules.js": [
+    "src/world/map/layout.js",
+    "src/world/map/routes.js"
+  ],
+  "src/gameplay/missions/street-events.js": [
+    "src/actors/animals/feline-runtime.js",
+    "src/actors/animation/avatar-gait.js",
+    "src/actors/avatar/avatar-mesh.js",
+    "src/actors/npc/named-actors.js",
+    "src/actors/player/people.js",
+    "src/gameplay/missions/street-event-rules.js",
+    "src/gameplay/multiplayer/seat-poses.js",
+    "src/gameplay/multiplayer/seats.js",
+    "src/vehicles/scooter/board-scooter.js",
     "src/vehicles/traffic/traffic.js",
     "src/world/map/layout.js"
   ],
@@ -593,7 +658,8 @@
     "src/gameplay/multiplayer/multiplayer.css",
     "src/gameplay/multiplayer/remote-players.js",
     "src/gameplay/multiplayer/room-view.js",
-    "src/gameplay/multiplayer/webrtc-room.js"
+    "src/gameplay/multiplayer/webrtc-room.js",
+    "src/presentation/weather/environment.js"
   ],
   "src/gameplay/multiplayer/remote-players.js": [
     "src/actors/animation/avatar-gait.js",
@@ -610,6 +676,8 @@
     "src/vehicles/bicycle/cycling.js",
     "src/vehicles/car/campus-tank.js",
     "src/vehicles/car/player-car.js",
+    "src/vehicles/car/wrap-finish.js",
+    "src/vehicles/car/wrap-style.js",
     "src/vehicles/scooter/board-scooter.js",
     "src/vehicles/traffic/fleet-models.js",
     "src/world/map/layout.js"
@@ -637,7 +705,9 @@
   ],
   "src/gameplay/party/contest.css": [],
   "src/gameplay/party/contest.js": [
-    "src/gameplay/party/contest.css"
+    "src/gameplay/party/contest.css",
+    "src/gameplay/party/tour-ui.js",
+    "src/gameplay/party/tour.js"
   ],
   "src/gameplay/party/games/bomb-tag.js": [
     "src/gameplay/party/arena.js",
@@ -758,7 +828,9 @@
     "src/gameplay/party/stage.js",
     "src/gameplay/party/stakes.css",
     "src/gameplay/party/stakes.js",
-    "src/gameplay/party/table.js"
+    "src/gameplay/party/table.js",
+    "src/gameplay/party/tour-ui.js",
+    "src/gameplay/party/tour.js"
   ],
   "src/gameplay/party/race-preview.js": [
     "src/gameplay/missions/race.js",
@@ -771,13 +843,18 @@
     "src/gameplay/multiplayer/remote-players.js",
     "src/gameplay/party/arena.js",
     "src/gameplay/party/party.css",
+    "src/gameplay/party/tour-ui.js",
+    "src/gameplay/party/tour.js",
     "src/gameplay/sports/court/court-pad.js"
   ],
   "src/gameplay/party/stakes.css": [],
   "src/gameplay/party/stakes.js": [],
   "src/gameplay/party/table.css": [],
   "src/gameplay/party/table.js": [
-    "src/gameplay/party/table.css"
+    "src/gameplay/party/arena.js",
+    "src/gameplay/party/table.css",
+    "src/gameplay/party/tour-ui.js",
+    "src/gameplay/party/tour.js"
   ],
   "src/gameplay/party/tables/gomoku.js": [],
   "src/gameplay/party/tables/landlord.js": [
@@ -786,6 +863,14 @@
   "src/gameplay/party/tables/rps.js": [],
   "src/gameplay/party/tables/uno.js": [
     "src/gameplay/party/arena.js"
+  ],
+  "src/gameplay/party/tour-ui.js": [
+    "src/gameplay/party/tour.css",
+    "src/gameplay/party/tour.js"
+  ],
+  "src/gameplay/party/tour.css": [],
+  "src/gameplay/party/tour.js": [
+    "src/shared/utils/random.js"
   ],
   "src/gameplay/photography/album.js": [],
   "src/gameplay/photography/photography.css": [],
@@ -796,6 +881,48 @@
   ],
   "src/gameplay/photography/poses.css": [],
   "src/gameplay/photography/poses.js": [],
+  "src/gameplay/progression/data.js": [],
+  "src/gameplay/progression/index.js": [
+    "src/gameplay/progression/progress.css",
+    "src/gameplay/progression/progress.js"
+  ],
+  "src/gameplay/progression/journal.js": [
+    "src/gameplay/progression/data.js"
+  ],
+  "src/gameplay/progression/progress.css": [],
+  "src/gameplay/progression/progress.js": [
+    "src/gameplay/progression/data.js",
+    "src/gameplay/progression/journal.js"
+  ],
+  "src/gameplay/quests/catalog.js": [
+    "src/narrative/quests/afei.json",
+    "src/narrative/quests/huang-zixuan.json",
+    "src/narrative/quests/liang-jiawen.json",
+    "src/narrative/quests/su-qing.json",
+    "src/narrative/quests/xiaoqiu.json",
+    "src/narrative/quests/zhou-yuan.json"
+  ],
+  "src/gameplay/quests/chains.js": [
+    "src/gameplay/missions/order-trails.js",
+    "src/gameplay/missions/props.js",
+    "src/gameplay/missions/race.js",
+    "src/gameplay/quests/catalog.js",
+    "src/gameplay/quests/journal.js",
+    "src/gameplay/social/affinity.js",
+    "src/gameplay/study/medical-bank.js",
+    "src/gameplay/study/medical-cards.js",
+    "src/narrative/characters/named-profiles.js",
+    "src/vehicles/car/wrap-style.js",
+    "src/world/map/layout.js"
+  ],
+  "src/gameplay/quests/journal.js": [
+    "src/gameplay/quests/catalog.js"
+  ],
+  "src/gameplay/quests/quests.css": [],
+  "src/gameplay/settings/save-data.js": [
+    "src/gameplay/settings/settings.js"
+  ],
+  "src/gameplay/settings/settings.js": [],
   "src/gameplay/shopping/commerce-catalog.js": [],
   "src/gameplay/shopping/commerce-props.js": [
     "src/actors/avatar/avatar-mesh.js"
@@ -820,6 +947,23 @@
     "src/shared/utils/draw.js",
     "src/world/buildings/building-palette.js"
   ],
+  "src/gameplay/shopping/wrap-order.js": [
+    "src/vehicles/car/wrap-style.js",
+    "src/world/roads/wrap-bay.js"
+  ],
+  "src/gameplay/shopping/wrap-preview.js": [
+    "src/vehicles/car/car-models.js",
+    "src/vehicles/traffic/fleet-models.js"
+  ],
+  "src/gameplay/shopping/wrap-shop.css": [],
+  "src/gameplay/shopping/wrap-shop.js": [
+    "src/gameplay/shopping/wrap-order.js",
+    "src/gameplay/shopping/wrap-preview.js",
+    "src/gameplay/shopping/wrap-shop.css",
+    "src/vehicles/car/wrap-style.js",
+    "src/world/roads/wrap-bay.js"
+  ],
+  "src/gameplay/social/affinity.js": [],
   "src/gameplay/social/campus-arcade.css": [],
   "src/gameplay/social/campus-arcade.js": [
     "src/gameplay/social/campus-arcade.css"
@@ -842,10 +986,15 @@
   ],
   "src/gameplay/social/named-social.css": [],
   "src/gameplay/social/named-social.js": [
+    "src/gameplay/social/affinity.js",
     "src/gameplay/social/named-social.css",
     "src/narrative/characters/named-profiles.js",
+    "src/narrative/dialogue/dialogue.js",
     "src/narrative/events/banquet-rules.js",
     "src/narrative/events/jargon.js"
+  ],
+  "src/gameplay/social/npc-reactions.js": [
+    "src/narrative/dialogue/passers.js"
   ],
   "src/gameplay/social/student-union.js": [
     "src/gameplay/sports/club-games.js"
@@ -978,6 +1127,15 @@
   ],
   "src/gameplay/study/phone-questions.js": [],
   "src/gameplay/study/study.js": [],
+  "src/gameplay/today/agenda.js": [
+    "src/narrative/characters/named-profiles.js",
+    "src/world/map/layout.js"
+  ],
+  "src/gameplay/today/daily-data.js": [],
+  "src/gameplay/today/daily.js": [
+    "src/gameplay/progression/progress.js",
+    "src/gameplay/today/daily-data.js"
+  ],
   "src/gameplay/weapons/weapons.css": [],
   "src/gameplay/weapons/weapons.js": [
     "src/gameplay/weapons/weapons.css"
@@ -987,6 +1145,13 @@
     "src/gameplay/shopping/commerce-catalog.js",
     "src/world/map/layout.js"
   ],
+  "src/narrative/dialogue/dialogue.js": [
+    "src/gameplay/social/affinity.js",
+    "src/narrative/dialogue/chen-yuhang.json",
+    "src/narrative/dialogue/lin-zhixia.json",
+    "src/narrative/dialogue/wang.json"
+  ],
+  "src/narrative/dialogue/passers.js": [],
   "src/narrative/events/banquet-rules.js": [
     "src/narrative/events/banquets.json"
   ],
@@ -1000,6 +1165,9 @@
   "src/narrative/events/medical-story.js": [
     "src/narrative/events/medical-story.css",
     "src/narrative/memories/encounters.js"
+  ],
+  "src/narrative/events/order-book.js": [
+    "src/narrative/events/unsigned-orders.js"
   ],
   "src/narrative/events/taunts.js": [],
   "src/narrative/events/unsigned-orders.js": [],
@@ -1037,19 +1205,124 @@
   ],
   "src/physics/movement/motion.js": [],
   "src/physics/ragdoll/impact-rig.js": [],
+  "src/presentation/audio/credits.js": [
+    "src/presentation/audio/audio.json",
+    "src/presentation/audio/special.json"
+  ],
+  "src/presentation/audio/radio-program.js": [],
+  "src/presentation/audio/radio.css": [],
+  "src/presentation/audio/radio.js": [
+    "src/presentation/audio/radio-program.js",
+    "src/presentation/audio/radio.css"
+  ],
   "src/presentation/audio/score.js": [
     "src/presentation/audio/audio.json",
-    "src/presentation/audio/mp3/01_bridge.mp3",
-    "src/presentation/audio/mp3/02_noodles.mp3",
-    "src/presentation/audio/mp3/03_a01.mp3",
+    "src/presentation/audio/fx/bikeBell-1.mp3",
+    "src/presentation/audio/fx/bird-1.mp3",
+    "src/presentation/audio/fx/bird-2.mp3",
+    "src/presentation/audio/fx/bird-3.mp3",
+    "src/presentation/audio/fx/bird-4.mp3",
+    "src/presentation/audio/fx/bird-5.mp3",
+    "src/presentation/audio/fx/cash-1.mp3",
+    "src/presentation/audio/fx/cash-2.mp3",
+    "src/presentation/audio/fx/cash-3.mp3",
+    "src/presentation/audio/fx/cash-4.mp3",
+    "src/presentation/audio/fx/cat-1.mp3",
+    "src/presentation/audio/fx/cat-2.mp3",
+    "src/presentation/audio/fx/cat-3.mp3",
+    "src/presentation/audio/fx/cat-4.mp3",
+    "src/presentation/audio/fx/chairs-1.mp3",
+    "src/presentation/audio/fx/cicada-1.mp3",
+    "src/presentation/audio/fx/cicada-2.mp3",
+    "src/presentation/audio/fx/confirm-1.mp3",
+    "src/presentation/audio/fx/confirm-2.mp3",
+    "src/presentation/audio/fx/confirm-3.mp3",
+    "src/presentation/audio/fx/confirm-4.mp3",
+    "src/presentation/audio/fx/confirm-5.mp3",
+    "src/presentation/audio/fx/crash-1.mp3",
+    "src/presentation/audio/fx/doorClose-1.mp3",
+    "src/presentation/audio/fx/doorClose-2.mp3",
+    "src/presentation/audio/fx/doorClose-3.mp3",
+    "src/presentation/audio/fx/doorClose-4.mp3",
+    "src/presentation/audio/fx/doorOpen-1.mp3",
+    "src/presentation/audio/fx/doorOpen-2.mp3",
+    "src/presentation/audio/fx/doorOpen-3.mp3",
+    "src/presentation/audio/fx/downpour-1.mp3",
+    "src/presentation/audio/fx/error-1.mp3",
+    "src/presentation/audio/fx/error-2.mp3",
+    "src/presentation/audio/fx/error-3.mp3",
+    "src/presentation/audio/fx/error-4.mp3",
+    "src/presentation/audio/fx/fast-1.mp3",
+    "src/presentation/audio/fx/horn-1.mp3",
+    "src/presentation/audio/fx/idle-1.mp3",
+    "src/presentation/audio/fx/insect-1.mp3",
+    "src/presentation/audio/fx/lake-1.mp3",
+    "src/presentation/audio/fx/level-1.mp3",
+    "src/presentation/audio/fx/level-2.mp3",
+    "src/presentation/audio/fx/level-3.mp3",
+    "src/presentation/audio/fx/meal-1.mp3",
+    "src/presentation/audio/fx/meal-2.mp3",
+    "src/presentation/audio/fx/meal-3.mp3",
+    "src/presentation/audio/fx/meal-4.mp3",
+    "src/presentation/audio/fx/notify-1.mp3",
+    "src/presentation/audio/fx/notify-2.mp3",
+    "src/presentation/audio/fx/notify-3.mp3",
+    "src/presentation/audio/fx/notify-4.mp3",
+    "src/presentation/audio/fx/page-1.mp3",
+    "src/presentation/audio/fx/page-2.mp3",
+    "src/presentation/audio/fx/page-3.mp3",
+    "src/presentation/audio/fx/photo-1.mp3",
+    "src/presentation/audio/fx/rain-1.mp3",
+    "src/presentation/audio/fx/rain-2.mp3",
+    "src/presentation/audio/fx/rain-3.mp3",
+    "src/presentation/audio/fx/reward-1.mp3",
+    "src/presentation/audio/fx/reward-2.mp3",
+    "src/presentation/audio/fx/reward-3.mp3",
+    "src/presentation/audio/fx/reward-4.mp3",
+    "src/presentation/audio/fx/reward-5.mp3",
+    "src/presentation/audio/fx/scrape-1.mp3",
+    "src/presentation/audio/fx/scrape-2.mp3",
+    "src/presentation/audio/fx/scrape-3.mp3",
+    "src/presentation/audio/fx/scrape-4.mp3",
+    "src/presentation/audio/fx/scrape-5.mp3",
+    "src/presentation/audio/fx/slow-1.mp3",
+    "src/presentation/audio/fx/stepGrass-1.mp3",
+    "src/presentation/audio/fx/stepGrass-2.mp3",
+    "src/presentation/audio/fx/stepGrass-3.mp3",
+    "src/presentation/audio/fx/stepGrass-4.mp3",
+    "src/presentation/audio/fx/stepGrass-5.mp3",
+    "src/presentation/audio/fx/stepStone-1.mp3",
+    "src/presentation/audio/fx/stepStone-2.mp3",
+    "src/presentation/audio/fx/stepStone-3.mp3",
+    "src/presentation/audio/fx/stepStone-4.mp3",
+    "src/presentation/audio/fx/stepStone-5.mp3",
+    "src/presentation/audio/fx/stepWater-1.mp3",
+    "src/presentation/audio/fx/stepWater-2.mp3",
+    "src/presentation/audio/fx/stepWater-3.mp3",
+    "src/presentation/audio/fx/stepWood-1.mp3",
+    "src/presentation/audio/fx/stepWood-2.mp3",
+    "src/presentation/audio/fx/stepWood-3.mp3",
+    "src/presentation/audio/fx/stepWood-4.mp3",
+    "src/presentation/audio/fx/stepWood-5.mp3",
+    "src/presentation/audio/fx/thunder-1.mp3",
+    "src/presentation/audio/fx/thunder-2.mp3",
+    "src/presentation/audio/fx/wheel-1.mp3",
+    "src/presentation/audio/fx/whistle-1.mp3",
+    "src/presentation/audio/fx/wind-1.mp3",
     "src/presentation/audio/mp3/04_oars.mp3",
-    "src/presentation/audio/mp3/05_timer.mp3",
-    "src/presentation/audio/sfx/chairs.wav",
-    "src/presentation/audio/sfx/meal.wav",
-    "src/presentation/audio/sfx/page.wav",
-    "src/presentation/audio/sfx/photo.wav",
-    "src/presentation/audio/sfx/seat.wav",
-    "src/presentation/audio/sfx/six.wav"
+    "src/presentation/audio/music/a-small-fire-will-do.mp3",
+    "src/presentation/audio/music/chase-wolfgang.mp3",
+    "src/presentation/audio/music/etirwer.mp3",
+    "src/presentation/audio/music/pixel-sprinter.mp3",
+    "src/presentation/audio/special.json",
+    "src/presentation/audio/special/chairs.mp3",
+    "src/presentation/audio/special/page.mp3",
+    "src/presentation/audio/special/seat.mp3"
+  ],
+  "src/presentation/audio/soundscape.js": [
+    "src/presentation/audio/score.js",
+    "src/presentation/lighting/sky.js",
+    "src/world/map/layout.js"
   ],
   "src/presentation/camera/detention-scene.js": [
     "src/actors/animation/avatar-gait.js",
@@ -1078,7 +1351,10 @@
     "src/world/interiors/teaching-access.js",
     "src/world/map/layout.js"
   ],
-  "src/presentation/phone/manual.js": [],
+  "src/presentation/phone/feature-hints.js": [],
+  "src/presentation/phone/manual.js": [
+    "src/presentation/phone/feature-hints.js"
+  ],
   "src/presentation/phone/medical-app.css": [],
   "src/presentation/phone/medical-app.js": [
     "src/gameplay/study/medical-bank.js",
@@ -1103,6 +1379,13 @@
   "src/presentation/phone/phone.js": [
     "src/presentation/phone/phone.css"
   ],
+  "src/presentation/phone/today.css": [],
+  "src/presentation/phone/today.js": [
+    "src/gameplay/today/agenda.js",
+    "src/gameplay/today/daily.js",
+    "src/presentation/phone/phone.js",
+    "src/presentation/phone/today.css"
+  ],
   "src/presentation/ui/building-labels.js": [
     "src/world/map/guide.js",
     "src/world/map/landmark-layout.js",
@@ -1117,20 +1400,50 @@
     "src/presentation/ui/hud-transport.js",
     "src/presentation/ui/hud.css"
   ],
+  "src/presentation/ui/map-layers.css": [],
+  "src/presentation/ui/map-layers.js": [
+    "src/gameplay/shopping/commerce-catalog.js",
+    "src/gameplay/sports/court/racket-match.js",
+    "src/gameplay/today/agenda.js",
+    "src/narrative/characters/named-profiles.js",
+    "src/presentation/ui/map-layers.css",
+    "src/world/map/layout.js",
+    "src/world/map/places.js",
+    "src/world/map/routes.js",
+    "src/world/roads/wrap-bay.js"
+  ],
+  "src/presentation/ui/map-projection.js": [],
   "src/presentation/ui/map.js": [
     "src/presentation/ui/building-labels.js",
+    "src/presentation/ui/map-layers.js",
+    "src/presentation/ui/map-projection.js",
+    "src/presentation/ui/minimap.js",
     "src/world/map/aerial-registration.js",
     "src/world/map/guide.js",
     "src/world/map/landmark-points.js",
     "src/world/map/layout.js",
     "src/world/map/official-plan.js",
+    "src/world/map/routes.js",
     "src/world/vegetation/wish-tree.js"
+  ],
+  "src/presentation/ui/minimap.css": [],
+  "src/presentation/ui/minimap.js": [
+    "src/presentation/ui/map-layers.js",
+    "src/presentation/ui/map-projection.js",
+    "src/presentation/ui/minimap.css"
+  ],
+  "src/presentation/ui/save-panel.css": [],
+  "src/presentation/ui/save-panel.js": [
+    "src/gameplay/settings/save-data.js",
+    "src/gameplay/settings/settings.js",
+    "src/presentation/ui/save-panel.css"
   ],
   "src/presentation/ui/style.css": [],
   "src/presentation/ui/ui.js": [
     "src/actors/wardrobe/character-editor.js",
     "src/actors/wardrobe/character-look.js",
     "src/gameplay/dormitory/dorm.js",
+    "src/gameplay/dormitory/room-life.js",
     "src/gameplay/interaction/campus-rules.js",
     "src/gameplay/interaction/kitchen-garden.js",
     "src/gameplay/photography/album.js",
@@ -1145,11 +1458,13 @@
     "src/narrative/events/medical-story.js",
     "src/narrative/events/unsigned-orders.js",
     "src/narrative/memories/encounters.js",
+    "src/presentation/audio/credits.js",
     "src/presentation/audio/score.js",
     "src/presentation/ui/building-labels.js",
     "src/presentation/ui/campus-life.css",
     "src/presentation/ui/hud.js",
     "src/presentation/ui/map.js",
+    "src/presentation/ui/save-panel.js",
     "src/presentation/weather/environment.js",
     "src/world/buildings/library.js",
     "src/world/interiors/interior.js",
@@ -1160,9 +1475,9 @@
   ],
   "src/presentation/weather/environment.css": [],
   "src/presentation/weather/environment.js": [
+    "src/presentation/audio/soundscape.js",
     "src/presentation/lighting/sky.js",
-    "src/presentation/weather/environment.css",
-    "src/world/map/layout.js"
+    "src/presentation/weather/environment.css"
   ],
   "src/shared/materials/photo-surfaces.js": [
     "src/shared/utils/draw.js"
@@ -1202,11 +1517,35 @@
     "src/vehicles/bicycle/cycling.js",
     "src/vehicles/car/car-models.js"
   ],
+  "src/vehicles/car/wrap-finish.js": [
+    "src/actors/avatar/avatar-mesh.js"
+  ],
+  "src/vehicles/car/wrap-style.js": [
+    "src/vehicles/car/car-models.js"
+  ],
   "src/vehicles/drift.css": [],
   "src/vehicles/drift.js": [
     "src/gameplay/missions/mission-scene.js",
     "src/vehicles/drift.css"
   ],
+  "src/vehicles/driving/driving.css": [],
+  "src/vehicles/driving/durability.js": [
+    "src/vehicles/driving/tuning.js"
+  ],
+  "src/vehicles/driving/effects.js": [
+    "src/vehicles/driving/handling.js",
+    "src/vehicles/driving/tuning.js"
+  ],
+  "src/vehicles/driving/handling.js": [
+    "src/vehicles/driving/tuning.js"
+  ],
+  "src/vehicles/driving/index.js": [
+    "src/vehicles/driving/driving.css",
+    "src/vehicles/driving/durability.js",
+    "src/vehicles/driving/effects.js",
+    "src/vehicles/driving/handling.js"
+  ],
+  "src/vehicles/driving/tuning.js": [],
   "src/vehicles/scooter/board-scooter.js": [
     "src/actors/avatar/avatar-mesh.js",
     "src/actors/avatar/avatar-student.js",
@@ -1215,12 +1554,16 @@
   ],
   "src/vehicles/traffic/fleet-models.js": [
     "src/actors/avatar/avatar-mesh.js",
-    "src/vehicles/car/car-models.js"
+    "src/vehicles/car/car-models.js",
+    "src/vehicles/car/wrap-finish.js",
+    "src/vehicles/car/wrap-style.js"
   ],
   "src/vehicles/traffic/rides.js": [
     "src/physics/collision/fleet-contacts.js",
     "src/physics/collision/vehicle-hull.js",
     "src/vehicles/car/campus-tank.js",
+    "src/vehicles/car/car-models.js",
+    "src/vehicles/car/wrap-style.js",
     "src/vehicles/traffic/fleet-models.js",
     "src/vehicles/traffic/vehicle-transit.js",
     "src/world/map/layout.js",
@@ -1383,23 +1726,15 @@
     "src/world/interiors/teaching-interiors.js"
   ],
   "src/world/interiors/interior.js": [
-    "src/gameplay/shopping/commerce-catalog.js",
-    "src/gameplay/shopping/commerce-rooms.js",
-    "src/gameplay/shopping/convenience.js",
     "src/presentation/lighting/character-shadows.js",
     "src/shared/utils/draw.js",
-    "src/world/buildings/library.js",
-    "src/world/interiors/residence-room.js",
     "src/world/interiors/room-decor.js",
-    "src/world/interiors/room-public.js",
-    "src/world/interiors/room-reading.js",
     "src/world/interiors/room-shell.js",
     "src/world/interiors/room-themes.js",
-    "src/world/interiors/teaching-access.js",
-    "src/world/interiors/teaching-interiors.js",
-    "src/world/map/layout.js",
-    "src/world/map/places.js",
-    "src/world/props/sports.js"
+    "src/world/interiors/rooms/furniture.js",
+    "src/world/interiors/rooms/profile.js",
+    "src/world/interiors/rooms/registry.js",
+    "src/world/interiors/rooms/story-props.js"
   ],
   "src/world/interiors/residence-room.js": [],
   "src/world/interiors/rooftop.js": [
@@ -1424,6 +1759,83 @@
   ],
   "src/world/interiors/room-themes.js": [
     "src/shared/utils/draw.js"
+  ],
+  "src/world/interiors/rooms/activities.js": [],
+  "src/world/interiors/rooms/auditorium.js": [],
+  "src/world/interiors/rooms/bathroom.js": [
+    "src/world/interiors/rooms/palette.js"
+  ],
+  "src/world/interiors/rooms/clinic.js": [
+    "src/world/interiors/rooms/palette.js"
+  ],
+  "src/world/interiors/rooms/dorm-corridor.js": [
+    "src/world/interiors/rooms/palette.js"
+  ],
+  "src/world/interiors/rooms/dorm.js": [
+    "src/world/interiors/residence-room.js",
+    "src/world/interiors/room-shell.js",
+    "src/world/interiors/rooms/palette.js"
+  ],
+  "src/world/interiors/rooms/fitness.js": [
+    "src/world/interiors/rooms/palette.js"
+  ],
+  "src/world/interiors/rooms/furniture.js": [
+    "src/world/interiors/room-reading.js",
+    "src/world/interiors/rooms/palette.js"
+  ],
+  "src/world/interiors/rooms/kitchen.js": [
+    "src/world/interiors/rooms/palette.js"
+  ],
+  "src/world/interiors/rooms/lived-in.js": [],
+  "src/world/interiors/rooms/lobby.js": [
+    "src/world/interiors/rooms/palette.js"
+  ],
+  "src/world/interiors/rooms/palette.js": [],
+  "src/world/interiors/rooms/profile.js": [
+    "src/gameplay/shopping/commerce-catalog.js",
+    "src/world/map/layout.js",
+    "src/world/map/places.js"
+  ],
+  "src/world/interiors/rooms/registry.js": [
+    "src/gameplay/shopping/commerce-rooms.js",
+    "src/gameplay/shopping/convenience.js",
+    "src/world/buildings/library.js",
+    "src/world/interiors/room-public.js",
+    "src/world/interiors/room-reading.js",
+    "src/world/interiors/rooms/activities.js",
+    "src/world/interiors/rooms/auditorium.js",
+    "src/world/interiors/rooms/bathroom.js",
+    "src/world/interiors/rooms/clinic.js",
+    "src/world/interiors/rooms/dorm-corridor.js",
+    "src/world/interiors/rooms/dorm.js",
+    "src/world/interiors/rooms/fitness.js",
+    "src/world/interiors/rooms/kitchen.js",
+    "src/world/interiors/rooms/lived-in.js",
+    "src/world/interiors/rooms/lobby.js",
+    "src/world/interiors/rooms/rotunda.js",
+    "src/world/interiors/rooms/staff.js",
+    "src/world/interiors/rooms/teaching-lobby.js",
+    "src/world/interiors/rooms/tower.js",
+    "src/world/interiors/teaching-interiors.js",
+    "src/world/props/sports.js"
+  ],
+  "src/world/interiors/rooms/rotunda.js": [
+    "src/world/interiors/rooms/palette.js",
+    "src/world/map/places.js"
+  ],
+  "src/world/interiors/rooms/staff.js": [
+    "src/world/interiors/rooms/palette.js"
+  ],
+  "src/world/interiors/rooms/story-props.js": [
+    "src/world/interiors/rooms/palette.js"
+  ],
+  "src/world/interiors/rooms/teaching-lobby.js": [
+    "src/world/interiors/rooms/palette.js",
+    "src/world/interiors/teaching-access.js",
+    "src/world/map/places.js"
+  ],
+  "src/world/interiors/rooms/tower.js": [
+    "src/world/map/places.js"
   ],
   "src/world/interiors/stairwell.js": [
     "src/shared/utils/draw.js",
@@ -1504,6 +1916,7 @@
   "src/world/map/routes.js": [
     "src/world/map/layout.js",
     "src/world/props/court-fencing.js",
+    "src/world/roads/north-parking.js",
     "src/world/water/lake-railings.js"
   ],
   "src/world/map/sketch.js": [
@@ -1562,6 +1975,9 @@
   ],
   "src/world/roads/streets.js": [
     "src/world/map/layout.js"
+  ],
+  "src/world/roads/wrap-bay.js": [
+    "src/shared/utils/draw.js"
   ],
   "src/world/terrain/landscape.js": [
     "src/actors/npc/patrol.js",

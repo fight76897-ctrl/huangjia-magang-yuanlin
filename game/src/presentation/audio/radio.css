@@ -1,0 +1,13 @@
+#campusRadio{position:absolute;z-index:2;right:var(--hud-side);top:calc(var(--hud-top) + 61px);width:278px;color:#fff;pointer-events:none;opacity:var(--hud-alpha)}
+#campusRadio>div{display:flex;align-items:center;gap:3px;background:#102e30ed;padding:3px 5px 3px 10px;border-radius:7px}
+#campusRadio strong{font-size:13px;flex:1;font-weight:600;line-height:1.2}
+#campusRadio svg{width:17px;height:17px;flex:none}
+#campusRadio>div>svg{color:#fac765;margin-right:4px}
+#campusRadio button{height:37px;width:37px;border-radius:5px;pointer-events:auto;display:grid;place-items:center;color:#fff;touch-action:manipulation}
+#campusRadio button:hover,#campusRadio button:active{background:#ffffff2d}
+#campusRadio button[aria-pressed=true]{color:#81f1bc}
+@media(max-width:580px){#game:has(#campusRadio:not([hidden])) #identity{visibility:hidden}}
+#campusRadio>span:not([hidden]){display:block;background:#102e30df;margin-top:4px;padding:6px 10px;font-size:13px;line-height:1.45;border-radius:6px}
+:is(.photographing,.fps,.choosing-ride,.ov-active) #campusRadio,#game:has(#hudPopup:not([hidden]),#phoneBanner:not(:empty)) #campusRadio{visibility:hidden}
+@media(max-width:760px){#campusRadio{top:calc(var(--hud-top) + 54px);max-width:calc(100% - 24px)}#game:has(#mission:not([hidden])) #campusRadio{top:calc(var(--hud-top) + 172px)}#game:has(#securityStatus:not([hidden])) #campusRadio{top:calc(var(--hud-top) + 114px)}#game:has(#mission:not([hidden])):has(#securityStatus:not([hidden])) #campusRadio{top:calc(var(--hud-top) + 229px)}}
+@media(max-height:520px){#game #campusRadio{top:calc(var(--hud-top) + 52px);width:239px}#campusRadio strong{font-size:12px}#campusRadio button{width:33px;height:34px}#campusRadio>span:not([hidden]){font-size:12px;line-height:1.35}}

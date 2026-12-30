@@ -1,0 +1,28 @@
+{
+  "id":"chen-yuhang", "title":"罚球前两拍", "start":"line",
+  "recall":[
+    {"flag":"recording","text":"“你录的那句，现在全队都会喊了。”陈宇航拍拍球，“今天罚最后一球，你来数拍子？”"},
+    {"flag":"beat","text":"他举起水瓶，轻轻敲了两下。“记不记得上次那个空心球？再试一回？”"}
+  ],
+  "nodes":{
+    "line":{"text":"还差最后一球。平时十拿九稳，刚才有人一喊我的名字，球直接砸篮脖子上了。","choices":[
+      {"label":"听我数，两拍再出手","to":"beat","effect":{"affinity":5,"flag":"beat"}},
+      {"label":"我背过身去，你再试试","to":"turn","effect":{"affinity":3}},
+      {"label":"先说说你最得意的那一球","to":"pass","effect":{"affinity":4}},
+      {"label":"外场积水，今天换室内？","to":"wet","when":{"weather":[2,4,5,7]}},
+      {"label":"那次你说，赢了输了都得吃饭","to":"meal","when":{"flag":"unsigned:play"}},
+      {"label":"帮球队录一段开场口令","to":"record","when":{"affinity":40,"unless":"named:chen-yuhang:story:recording"}}
+    ]},
+    "beat":{"text":"一、二。刷！听见没？这球没碰框。以后我罚球，你就站场边敲两下水瓶。","end":true},
+    "turn":{"text":"进了！真的进了！……哎，你没看见。再投一个，这次你别转过去了。","end":true},
+    "pass":{"text":"那球我没投。我看见底角空着，传给了替补上来的师弟。他第一次在院赛拿分。","end":true},
+    "wet":{"text":"行，综合馆见。室外场那条白线淋了雨，比食堂刚拖过的地还滑。","end":true},
+    "meal":{"text":"记得那盒牛腩饭！后来我们队输了球也一块儿吃。先把饭吃完，再聊最后那个回合。","end":true},
+    "record":{"text":"他按下录音键，先轻轻拍了两下球。“我喊上半句，剩下的你接。准备好了吗？”","choices":[
+      {"label":"接上“把球传给空位的人！”","to":"team","effect":{"affinity":8,"flag":"recording","coins":15}},
+      {"label":"让我先想想，下回再录","to":"later"}
+    ]},
+    "team":{"text":"他把录音倒回去听了三遍。第二遍起，旁边的人就跟着喊了。“队里给录音搭档留的饮料钱，你收好。”","end":true},
+    "later":{"text":"不急。我先录一段拍球声，把你那半句空着。","end":true}
+  }
+}

@@ -1,5 +1,5 @@
 import {ambientPerson} from './named-actors.js'
-import {beat,studyPose} from '../animation/social-poses.js'
+import {beat,studyPose,reach} from '../animation/social-poses.js'
 import {eat,lunchRoute} from './dining-line.js'
 import {Ray} from 'three'
 import {contactImpact} from '../../physics/collision/life.js'
@@ -35,7 +35,7 @@ export function indoorContacts(t,dt,state,previousPos,host,residents,named){
     sight.direction.divideScalar(length)
     const wall=room.world?.rayIntersect(sight)
     if(wall&&wall.distance<length-.04)return
-    if(p.knockDown(t,-strike.side,strike))hit=true
+    if(p.knockDown(t,-strike.side,strike)){hit=true;state.npcReactions?.hit(p,strike)}
   }
   if(room.hasGuide){room.contactHost=host;contact(host)}
   for(const p of room.commercePeople??[])contact(p)
@@ -73,14 +73,72 @@ function occupied(point,player){
     Math.abs(point.x-player.x)<.05&&Math.abs(point.z-player.z)<.05)
 }
 
+// Indoor actors reuse the campus asset library. Track first uploads rather than
+// disposing all their shared meshes, including ones already resident outdoors.
+function roomUploads(room,host,people,guests){
+  const scene=room.scene,previous=scene.onBeforeRender,restore=scene.onAfterRender
+  const seen=new WeakSet(),uploads=new Set(),maps=new Set(),rigs=new Set(),pending=new Map()
+  const desks=scene.children.filter(o=>o.name==='DeskDecor')
+  function restoreHooks(){
+    for(const [attr,callback] of pending)attr.onUpload(callback)
+    pending.clear()
+  }
+  function scan(node){
+    const g=node.geometry
+    if(!g)return
+    if(node.skeleton&&!node.skeleton.boneTexture)rigs.add(node.skeleton)
+    if(!seen.has(g)){
+      const attr=g.attributes.position
+      if(attr&&!attr.isInterleavedBufferAttribute&&!pending.has(attr)){
+        const callback=attr.onUploadCallback,version=attr.version
+        pending.set(attr,callback)
+        attr.onUpload(function(){if(attr.version===version)uploads.add(g);callback.call(this)})
+      }
+      seen.add(g)
+    }
+    if(node.material&&!seen.has(node.material)){
+      for(const mat of [node.material].flat())for(const t of Object.values(mat)){
+        if(t?.isTexture&&!t.isRenderTargetTexture&&!renderer.properties.has(t))maps.add(t)
+      }
+      seen.add(node.material)
+    }
+  }
+  let renderer
+  scene.onBeforeRender=function(r,...args){
+    previous.call(this,r,...args)
+    if(!r.isWebGLRenderer||pending.size)return
+    renderer=r
+    host.root.traverseVisible(scan)
+    room.namedGroup?.traverseVisible(scan)
+    for(const p of people)if(p.root.parent===scene)p.root.traverseVisible(scan)
+    for(const p of room.commercePeople??[])p.root.traverseVisible(scan)
+    for(const group of desks)group.traverseVisible(scan)
+  }
+  scene.onAfterRender=function(...args){restoreHooks();restore.apply(this,args)}
+  return ()=>{
+    restoreHooks()
+    // Remote avatars persist across rooms, including wardrobe pieces currently hidden.
+    guests?.traverse(o=>{
+      uploads.delete(o.geometry);rigs.delete(o.skeleton)
+      if(o.material)for(const mat of [o.material].flat())for(const t of Object.values(mat))if(t?.isTexture)maps.delete(t)
+    })
+    for(const rig of rigs)rig.dispose()
+    for(const g of uploads)g.dispose()
+    for(const map of maps)if(renderer.properties.has(map))map.dispose()
+    rigs.clear();uploads.clear();maps.clear();renderer=null
+  }
+}
+
 export function indoorLife(){
   const people=[],spots=[]
-  let scene,role,roomOwner,line,studyTogether
+  let scene,role,roomOwner,line,studyTogether,release
 
   function leave(){
     // Room disposal traverses the scene, including any shared avatar geometry.
     if(roomOwner){
       clearSceneImpacts(roomOwner.scene)
+      release?.();release=null
+      for(const person of roomOwner.commercePeople??[])person.indoorRoom=null
       if(roomOwner.contactHost)roomOwner.contactHost.indoorRoom=null
       roomOwner.contactHost=null
     }
@@ -88,6 +146,7 @@ export function indoorLife(){
     roomOwner=null
     for(const person of people){
       person.root.removeFromParent()
+      person.indoorRoom=null
       person.root.visible=false
       person.point=null
       person.speed=0;person.seated=true;person.sitting=undefined;person.activity=null
@@ -98,9 +157,10 @@ export function indoorLife(){
     scene=line=studyTogether=null
   }
 
-  function enter(h){
+  function enter(h,host,guests){
     leave()
     roomOwner=h
+    if(host)release=roomUploads(h,host,people,guests)
     const {room,site,seats=[],locations=[]}=h
     if(!room)return
     let points
@@ -180,6 +240,14 @@ export function indoorLife(){
         person.talking=discuss>.18&&Math.floor(t/1.86)%2===i
         person.activity=discuss?'discussion':studyTogether?'reading':role==='dining'?'eating':role
         person.pose(t,role==='dining'?'lunch':role,range)
+        if(role==='roommate'&&i===0&&person.model&&!person.down){
+          const nap=beat(t%32,0,22,1.4),skin=person.model.skin
+          if(nap>.5)person.activity='napping'
+          skin.getObjectByName('Chest').rotateX(-nap*(.93+.023*Math.sin(t*1.9)))
+          skin.getObjectByName('Skull').rotateX(-nap*.53)
+          for(const side of [-1,1])reach(root,side,-side*.09,.735,-.51,side,-.32,-1,nap)
+          skin.userData.correctClothing?.()
+        }
         if(studyTogether)studyPose(person,t,i,discuss,true)
         if(role==='dining')eat(person,t)
         person.lastPose=t

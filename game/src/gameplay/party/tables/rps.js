@@ -67,6 +67,7 @@ function host({seats,config,say,name,random}){
 }
 
 function screen(ui){
+  let revealed=null
   return {
     render(v){
       const row=document.createElement('div');row.className='tb-rps'
@@ -88,6 +89,14 @@ function screen(ui){
         return b
       }))
       ui.hand.replaceChildren()
+      if(v.reveal)revealed=v.picks.slice()
+      if(can)ui.actions.append(ui.button('提示',()=>{
+        const last=revealed?.find((p,i)=>i!==ui.me&&v.alive.includes(i)&&p!=null&&p>=0)
+        if(last==null){ui.shout('石头胜剪刀，剪刀胜布，布胜石头');return}
+        const choice=(last+2)%3
+        ui.actions.children[choice].classList.add('tour-pick')
+        ui.shout(`上轮有人出${NAME[last]}，可试${NAME[choice]}`)
+      }))
     }
   }
 }
