@@ -4,6 +4,8 @@
 
 第二輪另見[實作決策](../development/decisions.md)、[驗收畫面](../verification/phase2/)及[室內快照變更](../development/phase2-rooms.md)。拍照取證由[攝影](../../src/gameplay/photography/photography.js)的 `onCapture` 回報；搭車前檢查[好友乘客](../../src/gameplay/multiplayer/carpool.js)，借用[現有坐姿](../../src/gameplay/multiplayer/seats.js)但不登記為聯機乘客。
 
+第三輪：[分步進度](../development/phase3-progress.md)、[試玩與驗收報告](../development/phase3-report.md)、[逐檔結果](../verification/phase3/tests.md)、[錄音與授權](../../src/presentation/audio/CREDITS.md)。
+
 ## 按需求尋找
 
 | 需求 | 先看這裡 | 修改與驗證要點 |
