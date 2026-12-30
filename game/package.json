@@ -4,6 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite --config tools/build/vite.config.js --host 127.0.0.1",
+    "audio:build": "node scripts/build-audio.mjs",
+    "audio:check": "node scripts/build-audio.mjs --check",
     "build": "vite build --config tools/build/vite.config.js",
     "build:offline": "vite build --config tools/build/vite.config.js",
     "release:offline": "node tools/build/release-offline.mjs",

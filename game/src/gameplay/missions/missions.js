@@ -99,7 +99,7 @@ export function missions({scene,world,state,hero,camera,named,actors,ui,api,gara
   const race=kit.race=racing(kit),events=kit.events=campusEvents(kit),fight=kit.fight=waterFight(kit),orient=kit.orient=orienteering(kit),toybox=kit.toys=toys(kit),street=encounters(kit)
   const hand=phoneHand({hero,camera,world,state,scene})
   kit.chat=chat
-  phone=createPhone({state,box,hand,apps:phoneApps(kit),clear:api.clear,chime:hz=>ui.chime(hz,.09,.05),place:()=>document.querySelector('#place').textContent,extra:()=>chat?.unread??0})
+  phone=createPhone({state,box,hand,apps:phoneApps(kit),clear:api.clear,sound:ui.sound,place:()=>document.querySelector('#place').textContent,extra:()=>chat?.unread??0})
   chat?.attach(phone)
   for(const mode of ['scooter','car'])if(gear.data.wrap[mode])garage.repaint(mode,wraps[gear.data.wrap[mode]][1])
   if(gear.data.body!=='mini')garage.restyle(carModel(gear.data.body))
@@ -117,7 +117,7 @@ export function missions({scene,world,state,hero,camera,named,actors,ui,api,gara
   function useHorn(){
     if(state.mode==='walk'||state.mode==='board'||!gear.has('horn'))return false
     if(horn>1.1)return true
-    horn=1.7;ui.audio.event(state.mode==='bike'?'bikeBell':'horn',state.pos);ui.chime(330,.32,.12);ui.chime(415,.32,.1);return true
+    horn=1.7;ui.sound(state.mode==='bike'?'bikeBell':'horn',state.pos);return true
   }
   function useCap(){
     if(!rules.wanted)return false

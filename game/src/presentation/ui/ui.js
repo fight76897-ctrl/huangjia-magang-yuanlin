@@ -25,6 +25,7 @@ import {createCommerce} from '../../gameplay/shopping/commerce.js'
 import {hud} from './hud.js'
 import {environmentPanel,soundscape,isRaining} from '../weather/environment.js'
 import {score,trackFor} from '../audio/score.js'
+import {audioCredits} from '../audio/credits.js'
 import {colleges} from '../../narrative/memories/encounters.js'
 import {encounters,examRecord} from '../../narrative/events/medical-story.js'
 import {comicClub} from '../../gameplay/social/comic-club.js'
@@ -339,7 +340,8 @@ export function interfaceFor(trees,state,api){
   function pause(){
     panel('pause','Pause','漫游暂停',cmd('resume','Play','继续漫游',true)+cmd('atlasBtn','Map','校园地图')+cmd('home','RotateCcw','返回北门')+(document.fullscreenEnabled?cmd('full',document.fullscreenElement?'Shrink':'Expand',document.fullscreenElement?'退出全屏':'全屏'):''))
     appearanceButton($('#resume'),'afterend',pause)
-    $('#resume').insertAdjacentHTML('afterend',cmd('med-deck','GraduationCap','医学题库'));decorate()
+    $('#resume').insertAdjacentHTML('afterend',cmd('med-deck','GraduationCap','医学题库')+cmd('creditsSound','Volume2','声音鸣谢'));decorate()
+    $('#creditsSound').onclick=()=>audioCredits(panel,pause)
     $('#med-deck').onclick=()=>notebook.open(pause)
     $('#resume').insertAdjacentHTML('afterend',cmd('secret','KeyRound','神秘代码')+cmd('goGarden','Sprout',gardenName)+cmd('goSwans','Waves','景湖黑天鹅'));decorate()
     $('#secret').onclick=secret
@@ -448,7 +450,7 @@ export function interfaceFor(trees,state,api){
     $('#seven-hot').onclick=()=>commerce.use(state.inside.locations.find(p=>p.kind==='commerce'&&p.section==='quick'))
     $('#breakfast').onclick=()=>{
       $('#reply').textContent='拿好啦，小心烫。别光顾着赶路，慢慢吃。'
-      $('#breakfast').textContent='已拿到早餐';$('#breakfast').disabled=true;audio.chime(712)
+        $('#breakfast').textContent='已拿到早餐';$('#breakfast').disabled=true;audio.sound('confirm')
     }
     $('#askTree').onclick=()=>{
       $('#reply').textContent='去校图上 16 号湿地公园，沿倚云居那边的小路上坡。看见树枝上挂着小红牌的那棵，就是许愿树啦。'
@@ -464,7 +466,7 @@ export function interfaceFor(trees,state,api){
     text.oninput=()=>{$('#wishCount').value=`${text.value.length} / 40`;$('#hang').disabled=!text.value.trim()}
     text.oninput()
     const finish=value=>{
-      const saved=api.hangWish(value);audio.chime(875)
+      const saved=api.hangWish(value);audio.sound('notify')
       if(saved)close();else $('#wishInfo').textContent='浏览器未开放存储，仅在本次漫游有效。'
     }
     $('#wishForm').onsubmit=e=>{e.preventDefault();if(text.value.trim())finish(text.value.trim())}
@@ -547,7 +549,7 @@ export function interfaceFor(trees,state,api){
       el.oninput=()=>{
         c.set(c.colors?el.value:el.checked)
         if(c.colors)try{localStorage.setItem(`smu:decor:${h.site.id}:${h.room}:${c.id}`,c.value)}catch{}
-        audio.chime(580,.06,.03)
+        audio.sound('confirm')
       }
     }
     menu.forEach((p,i)=>$('#indoor'+i).onclick=()=>interactAt(p))
@@ -572,7 +574,7 @@ export function interfaceFor(trees,state,api){
       choices.forEach((name,i)=>$('#order'+i).onclick=()=>{order=name;$('#bill').textContent='已选 · '+name})
       $('#order0').click()
       $('#pay').onclick=()=>{
-        state.meal=order;audio.chime(960);state.memory.set('dining')
+          state.meal=order;audio.sound('cash');state.memory.set('dining')
         panel('order','Check','已取餐',`<p class="speech">${order}</p><div class="foot">${h.locations.some(a=>a.kind==='seat')?cmd('eatHere','PersonStanding','选座就餐'):''}${cmd('eatNow','Heart','现在享用',true)}</div>`)
         if($('#eatHere'))$('#eatHere').onclick=()=>{roomTools();$('#pickChair').click()}
         $('#eatNow').onclick=()=>{close();api.eat()}
@@ -638,7 +640,7 @@ export function interfaceFor(trees,state,api){
       if(state.boat||state.inside||state.lookout||state.deck||state.fall)return
       api.changeMode(state.mode==='walk'?'bike':'walk');cameraLabel()
       $('#bike').classList.toggle('active',state.bike);$('#bike').title=state.bike?'下车':'骑单车'
-      $('#run').title=state.bike?'切换加速':'切换奔跑';decorate();audio.chime(860)
+      $('#run').title=state.bike?'切换加速':'切换奔跑';decorate();audio.sound('confirm')
     },
     run(){state.run=!state.run;$('#run').classList.toggle('active',state.run)}
   }
@@ -697,5 +699,5 @@ export function interfaceFor(trees,state,api){
     document.body.classList.toggle('onDeck',!!state.deck)
     audio.step(t,speed,state.mode!=='walk')
   }
-  return {panel,cmd,close,journal,specialWarning,activities,notice,clearNotice,seeds,swans,life,invite,lesson,towerWind,hideWind,shortcut,update,talk,visitor,guard,directory,selectSeat,wish,auntie,campus,story,dinner,closed,chime:audio.chime,audio,soundtrack,interactAt,classroom,roomTools,roomsLife,commerce,hudControls}
+  return {panel,cmd,close,journal,specialWarning,activities,notice,clearNotice,seeds,swans,life,invite,lesson,towerWind,hideWind,shortcut,update,talk,visitor,guard,directory,selectSeat,wish,auntie,campus,story,dinner,closed,chime:audio.chime,sound:audio.sound,audio,soundtrack,interactAt,classroom,roomTools,roomsLife,commerce,hudControls}
 }

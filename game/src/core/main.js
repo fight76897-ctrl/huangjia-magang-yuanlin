@@ -770,7 +770,7 @@ async function boot(){
     clear();wheel.open()
   }
   const lens=photography({renderer,camera,scene,state,hero,world,clear,poses,getPose:()=>state.pose,setPose:id=>state.pose=id,
-    onCapture:view=>quests?.current?.photo?.(view),
+    onCapture:view=>{ui.sound('photo');quests?.current?.photo?.(view)},
     npcs:()=>[...named.people,students.group,...crowd.people,...volunteers,...security.guards,host,...residents.people,...riders.people,...(state.inside?.commercePeople||[])]})
   const named=namedCampus({scene,world,state,hero,camera,lens,clear,invitations,onLesson:()=>ui.lesson(),earn:(what,sum)=>ui.commerce.account.earn(what,sum),spend:(what,sum)=>ui.commerce.account.spend(what,sum)})
   actors.push(...named.people,...security.guards,...volunteers,...pursuit.guards)

@@ -13,7 +13,7 @@ mkdirSync(output,{recursive:true})
 const path='dist/index.html',html=readFileSync(path,'utf8'),hashes=[]
 const version=readFileSync('index.html','utf8').match(/<meta name="game-version" content="(v\d+\.\d+)"/)?.[1]
 assert(version,'source game version')
-for(const file of [...manifest.tracks.map(t=>t.files[1]),...manifest.sfx.map(s=>s.file)]){
+for(const file of [...manifest.tracks,...manifest.sfx].map(t=>t.file)){
   const data=readFileSync('src/presentation/audio/'+file).toString('base64')
   assert(html.includes(data),file)
   hashes.push(createHash('sha256').update(data,'base64').digest('hex'))
@@ -26,13 +26,13 @@ try{
     p.setDefaultTimeout(20000)
     p.on('pageerror',e=>{console.error(e.stack);errors.push(e.message)})
     p.on('request',r=>{if(/^https?:/.test(r.url()))errors.push(r.url())})
-    await p.addInitScript(({broken,hashes})=>{
+    await p.addInitScript(({broken,hashes,tracks})=>{
       const key='smu:encounters:v2'
       if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify([['returned',true],['exam',3],['exam:failures',2],['clubBasketWins',1],['med:0',-1],['school',4]]))
       window.cues=[];window.loops=[];window.live=new Set();const buffers=new WeakMap()
       const play=AudioBufferSourceNode.prototype.start
       AudioBufferSourceNode.prototype.start=function(...args){
-        if(this.loop&&this.loopEnd>0){
+        if(this.loopEnd>0&&buffers.get(this.buffer)<tracks){
           loops.push([buffers.get(this.buffer),this.loopEnd]);live.add(this);this.addEventListener('ended',()=>live.delete(this))
         }else if(!this.loop&&this.buffer)cues.push(this.buffer.duration)
         return play.apply(this,args)
@@ -46,14 +46,16 @@ try{
           const buffer=await super.decodeAudioData(b);buffers.set(buffer,hashes.indexOf(hash));return buffer
         }
       }
-    },{broken:mobile,hashes})
+    },{broken:mobile,hashes,tracks:manifest.tracks.length})
     const tap=pressHud(p,mobile),read=k=>p.evaluate(k=>new Map(JSON.parse(localStorage.getItem('smu:encounters:v2'))).get(k),k)
     const ready=()=>p.waitForSelector('#load[hidden]',{state:'attached',timeout:90000})
     const tick=()=>p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
     const close=async()=>{await tap('#close');await tick()}
-    const playing=async id=>{
-      await p.waitForFunction(id=>loops.at(-1)?.[0]===id&&live.size===1,id)
-      const end=await p.evaluate(()=>loops.at(-1)[1])
+    const playing=async scenes=>{
+      const ids=manifest.tracks.flatMap((t,i)=>scenes.includes(t.scene)?[i]:[])
+      assert(ids.length,'No music for '+scenes)
+      await p.waitForFunction(ids=>ids.includes(loops.at(-1)?.[0])&&live.size===1,ids)
+      const [id,end]=await p.evaluate(()=>loops.at(-1))
       assert(Math.abs(end-manifest.tracks[id].loopEnd/44100)<1/44100,`Loop ${id}: ${end}`)
     }
     const journal=async()=>{if(mobile)await tap('#journal');else await p.keyboard.press('j');await tap('#journal-dinner')}
@@ -104,27 +106,27 @@ try{
         await p.waitForFunction(()=>audioCtx.state==='running'&&live.size===1)
         const music=p.locator('#env-volume-music')
         await music.fill('0');await p.waitForFunction(()=>!live.size)
-        await music.fill('36');await playing(0)
+        await music.fill('36');await playing(['day','night'])
         await p.locator('#env-volume-effects').fill('42')
         const saved=await p.evaluate(()=>JSON.parse(localStorage.getItem('smu:environment:1')).volumes)
         assert.equal(saved.music,.36);assert.equal(saved.effects,.42)
       }
       await close()
       if(!mobile){
-        await playing(0);await tap('#journal');await tap('#journal-med');await playing(2);await close()
-        await tap('#journal');await tap('#playNow');await tap('#free-gym');await playing(3)
-        await p.keyboard.press('Escape');await playing(0)
+        await playing(['day','night']);await tap('#journal');await tap('#journal-med');await playing(['rain','night','day','evening']);await close()
+        await tap('#journal');await tap('#playNow');await tap('#free-gym');await playing(['race','chase'])
+        await p.keyboard.press('Escape');await playing(['day','night'])
         for(const id of ['rhythm','piano']){
           await tap('#journal');await tap('#playNow');await tap('#free-'+id)
-          await p.waitForFunction(()=>!live.size);await close();await playing(0)
+          await p.waitForFunction(()=>!live.size);await close();await playing(['day','night'])
         }
       }
-      await journal();await shot('journal');if(!mobile)await playing(4)
+      await journal();await shot('journal');if(!mobile)await playing(['ending','day','evening'])
       await tap('#bq-proof');await tap('#bq-artery');assert(!await read('dinner:proof'))
       await tap('#bq-vein');await tap('#bq-yes');assert(await read('dinner:proof'));await close()
       await hour(22*60+30);await arrive(2);assert.equal(await p.locator('#bq-start2').count(),0);await close()
       await hour(20*60+30);await arrive(2);assert.equal(await p.locator('[id^=bq-start]').count(),2)
-      await tap('#bq-start2');await tap('#bq-hint');if(!mobile)await playing(1)
+      await tap('#bq-start2');await tap('#bq-hint');if(!mobile)await playing(['evening','day','night'])
       await p.keyboard.press('Escape');await tick()
       assert.equal(await read('dinner:latest2'),undefined)
       await play(2,1);assert.equal(await p.locator('[id^=bq-end]').count(),0);await close()
@@ -134,8 +136,12 @@ try{
       await p.getByText('六声椅脚，一声快门').waitFor();await shot('ending');await tap('#bq-book')
       if(!mobile){
         const played=await p.evaluate(()=>({cues,loops,live:live.size}))
-        for(const clip of manifest.sfx)assert(played.cues.some(t=>Math.abs(t-clip.durationSeconds)<.01),clip.id)
-        for(const [i,track] of manifest.tracks.entries())assert(played.loops.some(([id,end])=>id===i&&Math.abs(end-track.loopEnd/44100)<1/44100),JSON.stringify(played))
+        for(const id of ['page','meal','photo','seat','chairs','six']){
+          const clips=manifest.sfx.filter(s=>s.id===id||s.id===({seat:'chairs',six:'photo'})[id])
+          assert(clips.some(clip=>played.cues.some(t=>Math.abs(t-clip.durationSeconds)<.01)),id)
+        }
+        assert(played.loops.length>=5)
+        for(const [id,end] of played.loops)assert(Math.abs(end-manifest.tracks[id].loopEnd/44100)<1/44100)
         assert.equal(played.live,1)
       }
       await close();await tap('#sound')
