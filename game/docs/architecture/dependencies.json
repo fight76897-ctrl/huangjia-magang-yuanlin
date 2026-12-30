@@ -401,6 +401,7 @@
     "src/world/map/places.js",
     "src/world/props/courts.js",
     "src/world/roads/streets.js",
+    "src/world/roads/wrap-bay.js",
     "src/world/vegetation/garden.js",
     "src/world/vegetation/groundcover.js",
     "src/world/vegetation/wish-tree.js"
@@ -558,6 +559,7 @@
     "src/gameplay/missions/race.js",
     "src/gameplay/missions/toys.js",
     "src/gameplay/missions/water-fight.js",
+    "src/gameplay/shopping/wrap-shop.js",
     "src/presentation/phone/phone-apps.js",
     "src/presentation/phone/phone.js",
     "src/vehicles/car/car-models.js",
@@ -591,7 +593,8 @@
     "src/actors/rig/arm-reach.js"
   ],
   "src/gameplay/missions/props.js": [
-    "src/vehicles/car/car-models.js"
+    "src/vehicles/car/car-models.js",
+    "src/vehicles/car/wrap-style.js"
   ],
   "src/gameplay/missions/race.js": [
     "src/gameplay/missions/tracks.json",
@@ -667,6 +670,8 @@
     "src/vehicles/bicycle/cycling.js",
     "src/vehicles/car/campus-tank.js",
     "src/vehicles/car/player-car.js",
+    "src/vehicles/car/wrap-finish.js",
+    "src/vehicles/car/wrap-style.js",
     "src/vehicles/scooter/board-scooter.js",
     "src/vehicles/traffic/fleet-models.js",
     "src/world/map/layout.js"
@@ -889,6 +894,22 @@
     "src/shared/materials/photo-surfaces.js",
     "src/shared/utils/draw.js",
     "src/world/buildings/building-palette.js"
+  ],
+  "src/gameplay/shopping/wrap-order.js": [
+    "src/vehicles/car/wrap-style.js",
+    "src/world/roads/wrap-bay.js"
+  ],
+  "src/gameplay/shopping/wrap-preview.js": [
+    "src/vehicles/car/car-models.js",
+    "src/vehicles/traffic/fleet-models.js"
+  ],
+  "src/gameplay/shopping/wrap-shop.css": [],
+  "src/gameplay/shopping/wrap-shop.js": [
+    "src/gameplay/shopping/wrap-order.js",
+    "src/gameplay/shopping/wrap-preview.js",
+    "src/gameplay/shopping/wrap-shop.css",
+    "src/vehicles/car/wrap-style.js",
+    "src/world/roads/wrap-bay.js"
   ],
   "src/gameplay/social/affinity.js": [],
   "src/gameplay/social/campus-arcade.css": [],
@@ -1398,6 +1419,12 @@
     "src/vehicles/bicycle/cycling.js",
     "src/vehicles/car/car-models.js"
   ],
+  "src/vehicles/car/wrap-finish.js": [
+    "src/actors/avatar/avatar-mesh.js"
+  ],
+  "src/vehicles/car/wrap-style.js": [
+    "src/vehicles/car/car-models.js"
+  ],
   "src/vehicles/drift.css": [],
   "src/vehicles/drift.js": [
     "src/gameplay/missions/mission-scene.js",
@@ -1429,12 +1456,16 @@
   ],
   "src/vehicles/traffic/fleet-models.js": [
     "src/actors/avatar/avatar-mesh.js",
-    "src/vehicles/car/car-models.js"
+    "src/vehicles/car/car-models.js",
+    "src/vehicles/car/wrap-finish.js",
+    "src/vehicles/car/wrap-style.js"
   ],
   "src/vehicles/traffic/rides.js": [
     "src/physics/collision/fleet-contacts.js",
     "src/physics/collision/vehicle-hull.js",
     "src/vehicles/car/campus-tank.js",
+    "src/vehicles/car/car-models.js",
+    "src/vehicles/car/wrap-style.js",
     "src/vehicles/traffic/fleet-models.js",
     "src/vehicles/traffic/vehicle-transit.js",
     "src/world/map/layout.js",
@@ -1846,6 +1877,9 @@
   ],
   "src/world/roads/streets.js": [
     "src/world/map/layout.js"
+  ],
+  "src/world/roads/wrap-bay.js": [
+    "src/shared/utils/draw.js"
   ],
   "src/world/terrain/landscape.js": [
     "src/actors/npc/patrol.js",

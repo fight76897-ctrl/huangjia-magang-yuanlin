@@ -256,11 +256,12 @@ export function racing(kit){
     })
     if(!placed){ui.notice('起点被挡住了，稍后再试。');return false}
     state.crowdDensity=Math.min(crowd,.28);state.trafficDensity=0;state.run=state.racing=true
-    const car=race.mode==='car'&&hero.root.getObjectByName('PlayerCar')
+    const factory=race.mode==='car'&&kit.garage.previewCar?.()
+    const car=race.mode==='car'&&(factory||hero.root.getObjectByName('PlayerCar'))
     const ai=versus?.ai??computerField(race,Array.from({length:seats-1},()=>({bot:true})),Math.floor(Math.random()*1009),book.data[race.id].wins)
     const field=ai.drivers
     for(const [i,r] of field.entries()){
-      r.model=car?paintedCar(scene,car,r.color,kit.garage.active?.color,r.profile):rider(scene,2*(i%4)+(race.mode==='bike'?1:0),who(r.profile))
+      r.model=car?paintedCar(scene,car,r.color,factory?0x25b8a0:kit.garage.active?.color,r.profile):rider(scene,2*(i%4)+(race.mode==='bike'?1:0),who(r.profile))
       r.hull={active:true,x:o.x,y:0,z:o.z,vx:0,vz:0,speed:0,l:car?2.1:.9,w:car?.9:.4,horn:1.3}
     }
     if(state.hull)state.hull.others=field.map(r=>r.hull)

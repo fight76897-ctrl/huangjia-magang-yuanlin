@@ -13,6 +13,7 @@ import {friendRace} from './friend-race.js'
 import {campusEvents} from './events.js'
 import {waterFight} from './water-fight.js'
 import {gearStore,wraps} from './props.js'
+import {createWrapShop} from '../shopping/wrap-shop.js'
 import {carModel} from '../../vehicles/car/car-models.js'
 import {inbox} from './inbox.js'
 import {orienteering} from './orienteering.js'
@@ -25,7 +26,8 @@ import './missions.css'
 const icon=glyph=>createElement(glyph,{'aria-hidden':'true'})
 const marks={Soup,Trophy,Gift,Radar,PartyPopper,ShieldCheck,Droplets,Compass,Bell}
 export function missions({scene,world,state,hero,camera,named,actors,ui,api,garage,rules,place,chat,raceFriends}){
-  const {memory}=state,account=ui.commerce.account,gear=gearStore(),box=inbox()
+  const fitCar=(style,lit)=>garage.setStyle(style,state.quality,lit)
+  const {memory}=state,account=ui.commerce.account,gear=gearStore(undefined,fitCar,()=>state.progress?.level??1),box=inbox()
   const light=beacon(scene),arrows=trailMarks(scene),bag=deliveryBox(hero),arches=gates(scene),ribbon=rainbow(scene),dust=sparks(scene,420,.26),show=fireworks(scene,{chime:ui.chime,event:ui.audio.event})
   const drift=createDrift({scene,state,hero,ui,flames:dust})
   const route=routes(),customRoute=routes(),target={x:0,z:0}
@@ -87,22 +89,23 @@ export function missions({scene,world,state,hero,camera,named,actors,ui,api,gara
       if(!gear.take('firework'))return
       phone.close();show.launch(now,state.pos);ui.notice(state.night>.4?'抬头看！':'白天也能放，不过晚上更好看。')
     },
-    wrap(mode,i){gear.paint(mode,i);garage.repaint(mode,wraps[i][1])},
+    wrap(mode,i){gear.paint(mode,i);if(mode==='scooter')garage.repaint(mode,wraps[i][1])},
     // The body of the player's own car. Changing it needs both feet on the ground.
     carBody(id){
       if(garage.active?.id==='car')return false
-      gear.useBody(id);garage.restyle(carModel(id));return true
+      gear.useBody(id);return true
     }}
   kit.raceFriends=game=>{phone.close();raceFriends?.(game)}
   const delivery=kit.delivery=deliveries(kit)
   const story=kit.story=mainStory(kit)
   const race=kit.race=racing(kit),events=kit.events=campusEvents(kit),fight=kit.fight=waterFight(kit),orient=kit.orient=orienteering(kit),toybox=kit.toys=toys(kit),street=encounters(kit)
   const hand=phoneHand({hero,camera,world,state,scene})
+  const shop=createWrapShop(kit,()=>now)
   kit.chat=chat
   phone=createPhone({state,box,hand,apps:phoneApps(kit),clear:api.clear,sound:ui.sound,place:()=>document.querySelector('#place').textContent,extra:()=>chat?.unread??0})
   chat?.attach(phone)
-  for(const mode of ['scooter','car'])if(gear.data.wrap[mode])garage.repaint(mode,wraps[gear.data.wrap[mode]][1])
-  if(gear.data.body!=='mini')garage.restyle(carModel(gear.data.body))
+  if(gear.data.wrap.scooter)garage.repaint('scooter',wraps[gear.data.wrap.scooter][1])
+  fitCar(gear.data.style,gear.has('glow'))
 
   // ------------------------------------------------------------------ gadgets
   const driving=()=>['car','scooter','bike','board'].includes(state.mode)&&!state.tank
@@ -190,6 +193,7 @@ export function missions({scene,world,state,hero,camera,named,actors,ui,api,gara
     state.nitro=boost>0&&canBoost()
     drift.update(dt,speed,boost)
     horn=Math.max(0,horn-dt)
+    garage.wrapLighting(state.night,state.quality)
     toybox.update(t,dt);street.update(t,dt)
     state.tune=(gear.has('motor')&&state.mode==='scooter'?1.18:1)*(garage.active?.id==='car'&&state.mode==='car'?carModel(gear.data.body).speed:1)*(boost>0?1.42:drift.kicking?1.22:1)*(state.mode==='walk'&&!state.swim?toybox.pace*(current?.pace??1):1)
     state.hull.horn=horn>0?1.5:0;state.spring=gear.has('spring')
@@ -216,7 +220,7 @@ export function missions({scene,world,state,hero,camera,named,actors,ui,api,gara
   return {update,key,phone,hand,account,gear,box,delivery,story,race,events,fight,orient,toys:toybox,street,drift,
     friendRace:(id,config,net,done)=>friendRace({kit,id,config,net,done,chime:ui.chime}),
     get current(){return current},
-    prompt:()=>current?current.prompt?.()??null:state.near?null:street.prompt(),
+    prompt:()=>current?current.prompt?.()??null:shop.prompt()??(state.near?null:street.prompt()),
     damage:(type,v)=>current?.damage?.(type,v),
     caught(){current?.caught?.()},
     salute:t=>current?.salute?.(t),

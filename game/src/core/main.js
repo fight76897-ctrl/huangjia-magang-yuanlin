@@ -46,6 +46,7 @@ import {streets} from '../world/roads/streets.js'
 import {groundcover} from '../world/vegetation/groundcover.js'
 import {controller,stepSurface} from '../physics/movement/motion.js'
 import {parking,surfaceAt,prepareFleet} from '../vehicles/traffic/rides.js'
+import {buildWrapBay} from '../world/roads/wrap-bay.js'
 import {poses,poseWheel} from '../gameplay/photography/poses.js'
 import '../gameplay/photography/poses.css'
 import {photography} from '../gameplay/photography/photography.js'
@@ -168,6 +169,7 @@ async function boot(){
   const trees=garden(k),boatUpdate=rowingBoat(scene,k)
   const vegetableGarden=kitchenGarden(scene,k,fieldView('garden'))
   k.placements.push(...streets(k))
+  buildWrapBay(k)
   if(small)await loadingStep('正在准备漫游路线…')
   const world=k.finish(),plants=groundcover(scene,trees)
   const nightEntriesBySite=await nightEntries(scene,sites,world)
@@ -824,6 +826,7 @@ async function boot(){
         if(state.drift?.on&&state.speed>3)out.dr=true
         if(state.racing&&state.nitro)out.ni=true
         if(v)out.ve=[v.color,v.style||'',v.model??null,v.glass?1:0,v.width,v.height,v.length,v.radius??0]
+        if(v?.id==='car'&&v.wrapPacket)out.cw=v.wrapPacket
       }else{
         if(state.pose)out.po=state.pose
         if(state.support?.height!=null)out.sp=state.support.height

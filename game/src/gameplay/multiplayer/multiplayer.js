@@ -177,6 +177,7 @@ export function createMultiplayer({scene,world,hero,state,look,ui,bridge,getLift
     env.names=named(curState)
     env.roomKey=roomKeyOf(curState.inside);env.inside=curState.inside;env.eye=hero.root.position
     env.scene=curState.inside?.scene||scene;env.night=curState.night;env.raining=curState.raining
+    env.quality=curState.quality
     env.vehicleOf=vehicleOf;env.pillion=pillion;env.holderOf=holderOf
     return env
   }

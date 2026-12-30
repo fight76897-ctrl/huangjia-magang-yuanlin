@@ -701,5 +701,6 @@ export function interfaceFor(trees,state,api){
     document.body.classList.toggle('onDeck',!!state.deck)
     audio.step(t,speed,state.mode!=='walk')
   }
-  return {panel,cmd,close,journal,specialWarning,activities,notice,clearNotice,seeds,swans,life,invite,lesson,towerWind,hideWind,shortcut,update,talk,visitor,guard,directory,selectSeat,wish,auntie,campus,story,dinner,closed,chime:audio.chime,sound:audio.sound,audio,soundtrack,interactAt,classroom,roomTools,roomsLife,commerce,hudControls}
+  return {panel,cmd,close,journal,specialWarning,activities,notice,clearNotice,seeds,swans,life,invite,lesson,towerWind,hideWind,shortcut,update,talk,visitor,guard,directory,selectSeat,wish,auntie,campus,story,dinner,closed,chime:audio.chime,sound:audio.sound,audio,soundtrack,interactAt,classroom,roomTools,roomsLife,commerce,hudControls,
+    onPanelClose(fn){clearPanel=fn}}
 }

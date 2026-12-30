@@ -97,7 +97,7 @@ export function toys(kit){
     }
   }
   function underglow(t){
-    const on=gear.has('glow')&&state.mode!=='walk'&&!state.inside&&!state.tank&&(state.night>.2)
+    const on=gear.has('glow')&&!kit.garage?.active?.wrap?.glow&&state.mode!=='walk'&&!state.inside&&!state.tank&&(state.night>.2)
     if(!on){if(glow)glow.visible=false;return}
     if(!glow){
       const n=64,d=new Uint8Array(n*n*4);for(let i=0;i<n*n;i++){const x=(i%n+.5)/n*2-1,y=Math.floor(i/n)/n*2-1,r=Math.hypot(x,y);d.set([255,255,255,255*Math.max(0,1-r)**1.5],i*4)}
