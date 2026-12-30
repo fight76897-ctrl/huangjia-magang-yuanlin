@@ -25,19 +25,21 @@ function createSmoke(scene){
     if(!points.visible)return
     points.visible=false;ages.array.fill(1);phase=0;cursor=0
   }
-  function update(dt,pos,heading,mode){
+  function update(dt,pos,heading,mode,quality){
+    const count=quality<=1?smoke.mobile:smoke.count
+    if(geometry.drawRange.count!==count){geometry.setDrawRange(0,count);cursor=0;ages.array.fill(1)}
     points.visible=true
-    for(let i=0;i<smoke.count;i++){
+    for(let i=0;i<count;i++){
       if(ages.getX(i)>=1)continue
       const age=Math.min(1,ages.getX(i)+dt/smoke.life)
       ages.setX(i,age);positions.setY(i,positions.getY(i)+dt*smoke.rise)
       positions.setX(i,positions.getX(i)+Math.sin(i*5+age*3)*smoke.spread*dt)
     }
-    phase+=dt*smoke.count/smoke.life
+    phase+=dt*count/smoke.life
     while(phase>=1){
       const offset=mode==='car'?smoke.carFront:-smoke.scooterRear
       positions.setXYZ(cursor,pos.x+Math.sin(heading)*offset,pos.y+(mode==='car'?.92:.42),pos.z-Math.cos(heading)*offset)
-      ages.setX(cursor,0);cursor=(cursor+1)%smoke.count;phase--
+      ages.setX(cursor,0);cursor=(cursor+1)%count;phase--
     }
     ages.needsUpdate=positions.needsUpdate=true
   }
@@ -64,7 +66,7 @@ export function createDriveEffects({state,scene,condition:vehicle,speed=document
     if(!visible||id!==lastId)plume?.hide()
     lastId=id
     if(visible){
-      plume??=createSmoke(scene);plume.update(Math.min(dt,driving.camera.maxFrame),state.pos,heading,state.mode)
+      plume??=createSmoke(scene);plume.update(Math.min(dt,driving.camera.maxFrame),state.pos,heading,state.mode,state.quality)
     }
   }
   function paint(rear){

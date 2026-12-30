@@ -628,7 +628,6 @@ async function boot(){
     }
     const inside=stairTo?stairwell(site,floor,stairTo):interior(site,room,floor)
     state.inside=inside;inside.stairTo=stairTo;inside.stairs=stairTo?[]:stairOptions(site,floor)
-    residents.enter(inside)
     deskDecor(inside)
     for(const c of inside.controls)if(c.colors)try{
       const saved=localStorage.getItem(`smu:decor:${site.id}:${room}:${c.id}`)
@@ -643,6 +642,7 @@ async function boot(){
       panel.removeFromParent();panel.material.map.dispose();panel.material.dispose();inside.scene.add(mirror)
     }
     host=inside.shop?auntie:guide
+    residents.enter(inside,host,mp?.remotes.group)
     inside.parent=parent;inside.exit=exit;inside.scene.add(hero.root,host.root)
     const [x,z]=inside.guidePos
     host.root.position.set(x,0,z);host.root.rotation.y=Math.PI

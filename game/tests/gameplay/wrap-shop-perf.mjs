@@ -4,7 +4,7 @@ import {readFileSync,writeFileSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
 
 export async function benchmark(plugins=[],out='local/test-output/phase3-shop-perf'){
-  const old=JSON.parse(readFileSync('local/test-output/phase2-run/07-final-perf.json','utf8'))
+  const old=JSON.parse(readFileSync('tests/gameplay/phase2-outdoor.json','utf8'))
   const {browser,errors,open,create}=await wrapFixture(plugins,out,true)
   const report={}
   try{
@@ -17,7 +17,9 @@ export async function benchmark(plugins=[],out='local/test-output/phase3-shop-pe
       for(const field of ['quality','crowd','time','weather'])assert.equal(current[field],base[field],name+' '+field)
       const a=current.dc.slice(1).sort((a,b)=>a-b),calls=[a[90],a[170]],ref=base.stats.calls
       const pct=calls.map((n,i)=>100*(n/ref[i]-1))
-      report[name]={ref,calls,pct,current};console.log(name,'phase2',ref,'with shop',calls,'delta %',pct)
+      const times=current.ts.slice(1).map((t,i)=>t-current.ts[i]).sort((a,b)=>a-b)
+      const ms=[times[90],times[170]].map(n=>+n.toFixed(2))
+      report[name]={ref,calls,pct,ms,current};console.log(name,'phase2',ref,base.stats.ms,'phase3',calls,ms,'delta %',pct)
       await ctx.close()
     }
   }finally{writeFileSync(out+'/calls.json',JSON.stringify({report,errors},null,2));await browser.close()}

@@ -9,7 +9,7 @@ export const driving=Object.freeze({
     scrape:{threshold:1.4,rate:.55,max:6}
   }),
   warning:Object.freeze({start:3,full:20,seconds:.48}),
-  smoke:Object.freeze({count:18,life:1.65,spread:.25,rise:1.1,opacity:.32,carFront:1.13,scooterRear:.39}),
+  smoke:Object.freeze({count:18,mobile:7,life:1.65,spread:.25,rise:1.1,opacity:.32,carFront:1.13,scooterRear:.39}),
   // Keep the current gait by default. A walking multiplier never changes C, Shift or NPCs.
   walk:Object.freeze({scale:1,min:.75,max:1.15}),
   kmh:3.6

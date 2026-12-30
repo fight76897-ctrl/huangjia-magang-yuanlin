@@ -28,7 +28,7 @@ const preview={name:'driving-check',enforce:'pre',transform(source,id){
           samples.push(...pixels.slice(0,3))
         }
         const smoke=scene.getObjectByName('VehicleConditionSmoke')
-        return {fov:camera.fov,visible:!!smoke?.visible,samples,yaw:camera.rotation.y,heading,
+        return {fov:camera.fov,visible:!!smoke?.visible,count:smoke?.geometry.drawRange.count,samples,yaw:camera.rotation.y,heading,
           wear:condition.durability,health:document.querySelector('.drive-wear').textContent,
           shown:!document.getElementById('speed').hidden,smokeY:smoke?.geometry.attributes.position.getY(0)}
       }}
@@ -59,6 +59,7 @@ try{
     await page.evaluate(()=>{for(let i=0;i<3;i++)driveTest.condition.hit('wall',25,i+10)})
     const smoke=await draw(10,130),next=await draw(10,3)
     assert(smoke.visible&&smoke.wear<40&&smoke.smokeY!==next.smokeY)
+    assert.equal(smoke.count,mobile?7:18)
     const image=PNG.sync.read(await page.screenshot({path:`${dir}/driving-${width}.png`}))
     assert(new Set(image.data).size>80)
     assert(await page.locator('#speed').evaluate(el=>{

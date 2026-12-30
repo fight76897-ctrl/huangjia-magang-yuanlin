@@ -15,13 +15,13 @@ export async function wrapFixture(plugins,out,perf=false){
       window.w={T,state,garage,hero,renderer,scene,camera,car,mp,quests,ui,place,travel,changeMode,bridge,keys,clear,follow,proximity,
         tick:()=>frame(prev+1000/30),drive:()=>walk(1/60),setClock:dt=>{t+=dt},get time(){return t}}`)
     if(perf)code=code.replace('renderer.setAnimationLoop(frame)',`{
-      let i=0;const yaw=state.yaw,dc=[]
+      let i=0;const yaw=state.yaw,dc=[],ts=[]
       renderer.setAnimationLoop(()=>{
         if(i>=210)return
         if(i>=30)state.yaw=yaw+.65*Math.sin((i-29)*Math.PI/90)
-        frame(prev+1000/30);i++
-        if(i>=30)dc.push(renderer.info.render.calls)
-        if(i===210)window.done={dc,pos:pos.toArray(),cam:camera.position.toArray(),rot:camera.quaternion.toArray(),quality:state.quality,crowd:state.crowdDensity,time:state.hour,weather:state.weather}
+        const at=performance.now();frame(prev+1000/30);i++
+        if(i>=30){dc.push(renderer.info.render.calls);ts.push(at)}
+        if(i===210)window.done={dc,ts,pos:pos.toArray(),cam:camera.position.toArray(),rot:camera.quaternion.toArray(),quality:state.quality,crowd:state.crowdDensity,time:state.hour,weather:state.weather}
       })
     }`)
     return code
