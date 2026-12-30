@@ -1,5 +1,7 @@
 // The manual inside the phone. One list for keyboards, one for touch screens.
+import {tips} from './feature-hints.js'
 export const manual=[
+  ...tips.map(({title,body})=>({title,body})),
   {title:'车载电台',keys:[['[ / ]','上一个台、下一个台'],['反斜杠','关闭或恢复电台']],touch:'开车时点台名旁的箭头切台，电源键关闭或恢复。比赛和节奏游戏暂时接管音乐。'},
   {title:'走路和看风景',keys:[['W A S D','移动'],['拖动画面','转动视角'],['Shift','奔跑，骑车时加速'],['C','快步走'],['空格','跳跃，骑车时刹车'],['V','切换第一人称'],['滚轮','拉近拉远']],
     touch:'左下角摇杆移动，拖动画面看四周。右下角的脚印是奔跑，向上箭头是跳跃。'},

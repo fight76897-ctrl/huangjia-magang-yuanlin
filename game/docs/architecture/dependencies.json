@@ -563,8 +563,10 @@
     "src/gameplay/quests/quests.css",
     "src/gameplay/shopping/wrap-shop.js",
     "src/presentation/audio/radio.js",
+    "src/presentation/phone/feature-hints.js",
     "src/presentation/phone/phone-apps.js",
     "src/presentation/phone/phone.js",
+    "src/presentation/phone/today.js",
     "src/vehicles/car/car-models.js",
     "src/vehicles/drift.js",
     "src/world/map/routes.js"
@@ -1120,6 +1122,15 @@
   ],
   "src/gameplay/study/phone-questions.js": [],
   "src/gameplay/study/study.js": [],
+  "src/gameplay/today/agenda.js": [
+    "src/narrative/characters/named-profiles.js",
+    "src/world/map/layout.js"
+  ],
+  "src/gameplay/today/daily-data.js": [],
+  "src/gameplay/today/daily.js": [
+    "src/gameplay/progression/progress.js",
+    "src/gameplay/today/daily-data.js"
+  ],
   "src/gameplay/weapons/weapons.css": [],
   "src/gameplay/weapons/weapons.js": [
     "src/gameplay/weapons/weapons.css"
@@ -1335,7 +1346,10 @@
     "src/world/interiors/teaching-access.js",
     "src/world/map/layout.js"
   ],
-  "src/presentation/phone/manual.js": [],
+  "src/presentation/phone/feature-hints.js": [],
+  "src/presentation/phone/manual.js": [
+    "src/presentation/phone/feature-hints.js"
+  ],
   "src/presentation/phone/medical-app.css": [],
   "src/presentation/phone/medical-app.js": [
     "src/gameplay/study/medical-bank.js",
@@ -1360,6 +1374,13 @@
   "src/presentation/phone/phone.js": [
     "src/presentation/phone/phone.css"
   ],
+  "src/presentation/phone/today.css": [],
+  "src/presentation/phone/today.js": [
+    "src/gameplay/today/agenda.js",
+    "src/gameplay/today/daily.js",
+    "src/presentation/phone/phone.js",
+    "src/presentation/phone/today.css"
+  ],
   "src/presentation/ui/building-labels.js": [
     "src/world/map/guide.js",
     "src/world/map/landmark-layout.js",
@@ -1374,9 +1395,22 @@
     "src/presentation/ui/hud-transport.js",
     "src/presentation/ui/hud.css"
   ],
+  "src/presentation/ui/map-layers.css": [],
+  "src/presentation/ui/map-layers.js": [
+    "src/gameplay/shopping/commerce-catalog.js",
+    "src/gameplay/sports/court/racket-match.js",
+    "src/gameplay/today/agenda.js",
+    "src/narrative/characters/named-profiles.js",
+    "src/presentation/ui/map-layers.css",
+    "src/world/map/layout.js",
+    "src/world/map/places.js",
+    "src/world/map/routes.js",
+    "src/world/roads/wrap-bay.js"
+  ],
   "src/presentation/ui/map-projection.js": [],
   "src/presentation/ui/map.js": [
     "src/presentation/ui/building-labels.js",
+    "src/presentation/ui/map-layers.js",
     "src/presentation/ui/map-projection.js",
     "src/presentation/ui/minimap.js",
     "src/world/map/aerial-registration.js",
@@ -1389,6 +1423,7 @@
   ],
   "src/presentation/ui/minimap.css": [],
   "src/presentation/ui/minimap.js": [
+    "src/presentation/ui/map-layers.js",
     "src/presentation/ui/map-projection.js",
     "src/presentation/ui/minimap.css"
   ],

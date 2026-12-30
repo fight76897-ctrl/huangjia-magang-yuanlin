@@ -1,18 +1,47 @@
 import {createElement,BedDouble,Utensils,ShoppingBag,ShieldAlert,UserRound,Flag,MapPin,Building2} from 'lucide'
 import {miniView,plan} from './map-projection.js'
+import {layerIcon} from './map-layers.js'
 import './minimap.css'
 
 const marks={dorm:BedDouble,food:Utensils,shop:ShoppingBag,guard:ShieldAlert,friend:UserRound,mission:Flag,destination:MapPin}
 const radius=90,range=125
 const icon=glyph=>createElement(glyph,{'aria-hidden':'true'})
 
-export function minimap({base,state,api,open,labels,player}){
+export function minimap({base,state,api,open,labels,player,layers}){
   const button=document.createElement('button')
   button.id='miniMap';button.title='校园地图';button.setAttribute('aria-label',button.title)
   button.innerHTML=`<span id="mapDisc"><canvas width="360" height="360"></canvas><b id="mapNorth">N</b></span>
     <span id="miniDistance" hidden></span><span id="miniRoom" hidden><span></span></span>`
   const [disc,distance,room]=button.children,[canvas,north]=disc.children,ctx=canvas.getContext('2d')
-  room.prepend(icon(Building2));button.onclick=()=>{button.blur();open()}
+  room.prepend(icon(Building2))
+  let revision=-1,highlight=null,pressed=null
+  function focusPin(pin){
+    highlight?.classList.remove('miniFocus');highlight=pin
+    highlight?.classList.add('miniFocus')
+    button.setAttribute('aria-label',pin?.title||button.title)
+  }
+  button.onblur=()=>focusPin(null)
+  button.onkeydown=e=>{
+    if(!['ArrowLeft','ArrowRight'].includes(e.key)||disc.hidden)return
+    const items=[...pins.values()].filter(p=>p.dataset.point)
+    if(!items.length)return
+    e.preventDefault();e.stopPropagation()
+    const i=items.indexOf(highlight),step=e.key==='ArrowRight'?1:-1
+    focusPin(items[i<0?(step===1?0:items.length-1):(i+step+items.length)%items.length])
+  }
+  // A touch browser can adjust the synthetic click to a nearby icon. Use the contact itself.
+  button.onpointerdown=e=>{
+    const rect=disc.getBoundingClientRect(),x=e.clientX-rect.left-rect.width/2,y=e.clientY-rect.top-rect.height/2
+    pressed=Math.hypot(x,y)<rect.width*.09?null:document.elementFromPoint(e.clientX,e.clientY)?.closest('.miniPin[data-point]')
+  }
+  button.onpointercancel=()=>{pressed=null}
+  button.onclick=e=>{
+    const item=e.detail===0?highlight:pressed
+    pressed=null
+    button.blur()
+    if(item?.isConnected&&!disc.hidden&&layers?.navigate(item.dataset.point))return
+    open()
+  }
   document.getElementById('game').append(button)
   const places=labels.filter(({site})=>['shop','food','dorm'].includes(site.type))
     .map(({site,anchor})=>({type:site.type,x:anchor[0],z:anchor[2]}))
@@ -31,12 +60,16 @@ export function minimap({base,state,api,open,labels,player}){
     const width=entry.contentRect.width
     if(width&&width!==dialWidth){dialWidth=width;hadActors=true}
   }).observe(disc)
-  function pin(key,kind,p){
+  function pin(key,kind,p,item){
     let el=pins.get(key)
     if(!el){
-      el=document.createElement('span');el.className='miniPin '+kind;el.append(icon(marks[kind]))
+      el=document.createElement('span');el.className='miniPin '+kind
+      if(item.kind&&typeof key==='string'&&key.startsWith('layer:')){
+        el.dataset.point=item.id;el.dataset.kind=item.kind;el.append(layerIcon(item.kind))
+      }else el.append(icon(marks[kind]))
       pins.set(key,el);disc.append(el)
     }
+    if(el.dataset.point&&el.title!==item.tip)el.title=item.tip
     el.classList.toggle('compact',p.compact)
     locate(el,p.x,p.y)
     el.classList.toggle('edge',p.edge)
@@ -63,6 +96,8 @@ export function minimap({base,state,api,open,labels,player}){
     locate(north,Math.sin(yaw)*radius,Math.cos(yaw)*radius)
   }
   function update(){
+    const version=layers?.update()
+    if(version!==revision){revision=version;hadActors=true}
     const {inside,pos,goalMark,goalPath,waypoint}=state
     const destination=waypoint?.target,way=waypoint?.way
     if(waypoint!==lastWaypoint){lastWaypoint=waypoint;lastX=undefined}
@@ -105,7 +140,7 @@ export function minimap({base,state,api,open,labels,player}){
       const p=view.project(item,limit)
       if(p.edge&&!edge)return
       const d=Math.hypot(p.x,p.y),target=kind==='mission'||kind==='destination'
-      p.compact=!target&&item!==key&&d<23
+      p.compact=!target&&!item.kind&&item!==key&&d<23
       p.r=target?targetSize:p.compact?dotSize:normalSize
       p.bearing=Math.atan2(p.x,-p.y)
       const inner=13+p.r+gap,outer=Math.min(limit,radius-p.r)
@@ -127,7 +162,7 @@ export function minimap({base,state,api,open,labels,player}){
         if(!found)return
       }
       occupied.push(p)
-      visible.add(key);pin(key,kind,p)
+      visible.add(key);pin(key,kind,p,item)
     }
     if(goalMark)show('mission','mission',goalMark,72,true)
     if(destination)show('destination','destination',destination,72,true)
@@ -135,8 +170,17 @@ export function minimap({base,state,api,open,labels,player}){
       if(a.ready&&!a.inside&&(a.root.visible||a.tank?.root.visible))show(a,'friend',a.root.position,79)
     }
     if(guards)for(const guard of guards)if(guard.root.visible)show(guard,'guard',guard.root.position,79,true)
-    for(const place of places)show(place,place.type,place,79)
-    for(const [key,el] of pins)if(!visible.has(key)){el.remove();pins.delete(key)}
+    for(const place of places)if(!layers||place.type==='dorm'||layers.enabled.has('store'))show(place,place.type,place,79)
+    if(layers){
+      for(const point of layers.shown){
+        if(point.id===destination?.layerId||Math.hypot(point.x-pos.x,point.z-pos.z)<3)continue
+        show('layer:'+point.id,point.kind,point,79)
+      }
+    }
+    for(const [key,el] of pins)if(!visible.has(key)){
+      if(el===highlight)focusPin(null)
+      el.remove();pins.delete(key)
+    }
   }
   return {update,select,get destination(){return state.waypoint?.target}}
 }

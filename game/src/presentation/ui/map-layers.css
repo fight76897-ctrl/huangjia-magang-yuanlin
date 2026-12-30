@@ -1,0 +1,31 @@
+.mapLayers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;flex:none}
+.mapLayers [data-layer=activity],[data-kind=activity]{--layer-color:#a43d2e}
+.mapLayers [data-layer=store],[data-kind=store]{--layer-color:#066951}
+.mapLayers [data-layer=wrap],[data-kind=wrap]{--layer-color:#66429a}
+.mapLayers [data-layer=character],[data-kind=character]{--layer-color:#17648c}
+.mapLayers button{display:flex;min-width:0;min-height:36px;gap:3px;padding:3px 1px;background:white;color:var(--layer-color);border:1px solid currentColor;border-radius:5px;font:650 12px/1.2 system-ui;white-space:nowrap}
+.mapLayers button[aria-pressed=true]{background:var(--layer-color);color:white;border-color:var(--layer-color)}
+.mapLayers button:hover{box-shadow:inset 0 0 0 1px currentColor}
+#modal .mapLayers button[aria-pressed=true]{background:var(--layer-color);color:white}
+#modal .mapLayers button{-webkit-tap-highlight-color:transparent}
+.mapLayers svg{width:15px;height:15px;stroke-width:2.25}
+#bigmap .layerPin{position:absolute;translate:-50% -50%;width:max-content;height:var(--pin-size);padding:0 5px;gap:4px;white-space:nowrap;background:var(--layer-color);color:white;border:1px solid white;box-shadow:0 1px 3px #13382e80;border-radius:5px;font:650 12px/1.25 system-ui}
+#bigmap .layerPin.mapSymbol{width:var(--pin-size);padding:0;border-radius:50%}
+#bigmap button.layerPin[data-kind] svg{display:block;flex:none;width:calc(var(--pin-size) - 6px);height:calc(var(--pin-size) - 6px);stroke-width:2.3}
+#guideList .layerRow{display:grid;grid-template-columns:minmax(0,1fr) 40px;align-items:stretch;min-height:44px;border-bottom:1px solid #d7e5df}
+.layerRow:is(.active,:focus-within){background:#e1f0ea}
+.layerGo{display:grid;grid-template-columns:20px minmax(0,1fr);grid-template-rows:auto auto;align-content:center;justify-items:start;padding:5px 4px;gap:2px 6px;text-align:left;font:650 13px/1.35 system-ui;overflow-wrap:anywhere}
+.layerGo svg{grid-row:1/3;width:17px;height:17px;color:var(--layer-color)}
+.layerGo small{color:#445f59;font:500 11.5px/1.35 system-ui}
+#mapDisc .miniPin[data-point]{background:var(--layer-color);cursor:pointer;pointer-events:auto}
+#mapDisc .miniPin[data-point] svg{pointer-events:none}
+#mapDisc .miniPin[data-point]:is(:hover,.miniFocus){outline:2px solid #ffdb67;z-index:2}
+@media(max-height:520px){
+  .mapLayers button{min-height:30px;font-size:11.5px;gap:2px}
+  .mapLayers svg{width:13px;height:13px}
+  .guideRail:has(.mapLayers) .search input{height:32px}
+  .guideRail:has(.mapLayers){gap:4px}
+}
+@media(max-height:520px) and (max-width:540px){
+  .mapLayers button{flex-direction:column;font-size:11px}
+}

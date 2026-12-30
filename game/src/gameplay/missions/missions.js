@@ -3,6 +3,8 @@
 import * as T from 'three'
 import {createElement,Navigation2,X,Zap,Megaphone,HatGlasses,Soup,Trophy,Gift,Radar,PartyPopper,ShieldCheck,Droplets,Compass,Bell} from 'lucide'
 import {createPhone,el} from '../../presentation/phone/phone.js'
+import {today} from '../../presentation/phone/today.js'
+import {featureHints} from '../../presentation/phone/feature-hints.js'
 import {iconOf,phoneApps} from '../../presentation/phone/phone-apps.js'
 import {navigator as routes} from '../../world/map/routes.js'
 import {beacon,deliveryBox,fireworks,gates,rainbow,sparks,trailMarks} from './mission-scene.js'
@@ -107,6 +109,9 @@ export function missions({scene,world,state,hero,camera,named,actors,ui,api,gara
   const shop=createWrapShop(kit,()=>now)
   kit.chat=chat
   const chains=kit.chains=characterQuests(kit)
+  kit.street=street
+  kit.today=today(kit)
+  const hints=featureHints(kit)
   phone=createPhone({state,box,hand,apps:phoneApps(kit),clear:api.clear,sound:ui.sound,place:()=>document.querySelector('#place').textContent,extra:()=>chat?.unread??0})
   chat?.attach(phone)
   if(gear.data.wrap.scooter)garage.repaint('scooter',wraps[gear.data.wrap.scooter][1])
@@ -215,6 +220,7 @@ export function missions({scene,world,state,hero,camera,named,actors,ui,api,gara
     events.watch(dt)
     if(t-drawAt>.09||t<drawAt){
       drawAt=t;draw();phone.tick();radio.tick(t)
+      kit.today.tick();hints.tick(t)
       const drive=driving()
       const bottles=gear.count('nitro')+(state.mode==='car'||state.mode==='scooter'?drift.stock:0)
       nitro.b.hidden=!canBoost()||!bottles;nitro.n.textContent=bottles
@@ -234,6 +240,6 @@ export function missions({scene,world,state,hero,camera,named,actors,ui,api,gara
     welcome(){
       if(memory.get('phone:hello'))return
       memory.set('phone:hello')
-      kit.tell({from:'马岗 One',icon:'Bell',text:`这是你的手机。${kit.touch()?'点右上角的手机图标':'按 U '}打开，接外卖、参加比赛、看活动都在里面。操作手册也搬进来了。`,action:'orders',label:'看看附近的外卖单'})
+      kit.tell({from:'校园生活台',icon:'Bell',text:`${kit.touch()?'点右上角手机':'按 U 打开手机'}，在“今天”点主线的“带我去”。送完第一单，再回来找红书签。`,app:'today',action:'today',label:'打开今天'})
     }}
 }

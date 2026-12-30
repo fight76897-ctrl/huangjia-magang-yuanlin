@@ -23,7 +23,7 @@ export function phoneApps(kit){
   const {state,box,gear,account,ui,delivery,race,events,fight,mission}=kit
   // Actions that a message can carry
   function act(name,ctx){
-    if(['orders','races','events','shop','rush'].includes(name))return ctx.open(name)
+    if(['orders','races','events','shop','rush','today','manual'].includes(name))return ctx.open(name)
     if(name==='gift'){box.settle('gift');return delivery.gift()}
     if(eventList.some(e=>e.id===name)){
       if(!events.status(name).on)return ctx.open('events')
@@ -208,6 +208,7 @@ export function phoneApps(kit){
     {id:'orders',name:'马岗外卖',icon:Soup,colors:['#f08a3c','#d1492c'],dock:true,render:orders},
     {id:'races',name:'赛事',icon:Trophy,colors:['#f2b53a','#c4771c'],dock:true,render:racesApp},
     {...launch('map','地图',MapIcon,['#59a7c9','#2b6c93'],()=>ui.shortcut('map')),dock:true},
+    ...(kit.today?[{id:'today',name:'今天',icon:CalendarDays,colors:['#197b67','#135248'],badge:kit.today.badge,render:kit.today.render}]:[]),
     {id:'chat',name:'聊天',icon:MessagesSquare,colors:['#3fa7d6','#2065a8'],badge:()=>kit.chat?.unread||0,render:ctx=>kit.chat.render(ctx)},
     {id:'medical',name:'医学题库',icon:BookOpenCheck,colors:['#25a99a','#09615d'],render:medicalApp(state.memory)},
     {id:'events',name:'活动',icon:CalendarDays,colors:['#ee6a63','#b83a47'],badge:()=>eventList.filter(e=>e.id!=='surge'&&e.id!=='calm'&&e.id!=='balloons'&&events.status(e.id).on).length,render:eventsApp},

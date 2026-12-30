@@ -9,6 +9,7 @@ import {hill} from '../../world/vegetation/wish-tree.js'
 import {accessible} from '../../world/map/routes.js'
 import {plan,atlasPoint,worldAt} from './map-projection.js'
 import {minimap} from './minimap.js'
+import {mapLayers,layerIcon} from './map-layers.js'
 
 const pi=Math.PI
 function path(c,points){
@@ -90,8 +91,10 @@ export function maps(trees,state,api,showMap){
     ctx.fillStyle='#126e8a';ctx.strokeStyle='#fff';ctx.lineWidth=size*.24;ctx.lineJoin='round';ctx.shadowColor='#102c38ae';ctx.shadowBlur=5
     ctx.beginPath();ctx.moveTo(0,-size*1.35);ctx.lineTo(size,size);ctx.lineTo(0,size*.51);ctx.lineTo(-size,size);ctx.closePath();ctx.stroke();ctx.fill();ctx.restore()
   }
-  const mini=minimap({base:el,state,api,open:showMap,labels:buildingLabels,player})
+  const layers=mapLayers(state,api)
+  const mini=minimap({base:el,state,api,open:showMap,labels:buildingLabels,player,layers})
   function full(host,open,close){
+    layers.update()
     const map=document.createElement('canvas');map.width=plan.width;map.height=plan.height
     const ctx=map.getContext('2d');host.append(map)
     const origin=state.inside?.site||state.pos
@@ -125,12 +128,20 @@ export function maps(trees,state,api,showMap){
     pick.onclick=()=>{hint.hidden=true;mode(!picking)}
     clear.onclick=()=>{mini.select(null);mode(false);hint.hidden=true;draw()}
     mode(false)
-    search.placeholder='编号、楼栋、房间或景点';search.setAttribute('aria-label','搜索地标、楼栋、门牌和房间')
-    function makePin(p,label){
+    search.placeholder='地点、房间、活动或角色';search.setAttribute('aria-label','搜索地标、楼栋、门牌、活动、商店、改装和角色')
+    function makePin(p,label,extra=false){
       const pin=document.createElement('button'),row=document.createElement('div')
-      const title=label?label.title:p.garden?p.name:`${p.code} ${p.name}`
+      const title=extra?`${p.name} · ${p.detail}`:label?label.title:p.garden?p.name:`${p.code} ${p.name}`
       const text=label?labelText(label):p.garden?`<i data-i="MapPin"></i><span>${p.name}</span>`:`<b>${p.code}</b><span>${p.name}</span>`
-      if(label){
+      if(extra){
+        pin.className='layerPin';row.className='layerRow'
+        pin.dataset.kind=row.dataset.kind=p.kind;pin.dataset.point=row.dataset.point=p.id
+        const name=document.createElement('span'),note=document.createElement('small'),go=document.createElement('button')
+        name.textContent=p.name;note.textContent=p.detail
+        pin.append(layerIcon(p.kind),name.cloneNode(true))
+        go.type='button';go.className='layerGo';go.title='导航到'+title
+        go.append(layerIcon(p.kind),name,note);row.append(go)
+      }else if(label){
         pin.className='buildingPin';row.className='buildingRow';pin.dataset.site=row.dataset.site=p.id
         pin.innerHTML=`<i data-i="Building2"></i>${text}`
       }else if(p.garden){
@@ -141,16 +152,23 @@ export function maps(trees,state,api,showMap){
         pin.dataset.category=p.category;pin.innerHTML=text
       }
       const stop=label?{...buildingStop(p),via:p.via}:p
-      pin.title=title;pin.onclick=()=>picking?select(stop):open(stop);host.append(pin)
-      row.innerHTML=`<button class="guideGo">${text}</button><button class="guideRoute" title="导航到${title}"><i data-i="Navigation"></i></button>`
-      row.lastElementChild.onclick=()=>select(stop)
+      pin.title=title;host.append(pin)
+      if(extra){
+        pin.onclick=()=>{if(layers.navigate(p.id))close()}
+        const arrow=document.createElement('button');arrow.type='button';arrow.className='guideRoute'
+        arrow.title='导航到'+title;arrow.innerHTML='<i data-i="Navigation"></i>';arrow.onclick=pin.onclick;row.append(arrow)
+      }else{
+        pin.onclick=()=>picking?select(stop):open(stop)
+        row.innerHTML=`<button class="guideGo">${text}</button><button class="guideRoute" title="导航到${title}"><i data-i="Navigation"></i></button>`
+        row.lastElementChild.onclick=()=>select(stop)
+      }
       row.firstElementChild.onclick=pin.onclick;list.append(row)
-      const entry={pin,row,p,label,terms:searchable([p.name,p.aliases,p.category].filter(Boolean).join(' '))}
+      const entry={pin,row,p,label,extra,terms:searchable([p.name,p.aliases,p.category,extra&&p.detail].filter(Boolean).join(' '))}
       if(label)entry.rooms=(p.rooms||[]).map(searchable)
       function focus(on){
         const marker=entry.shared||pin
         marker.classList.toggle('active',on);row.classList.toggle('active',on)
-        hint.hidden=!on||marker===pin&&!marker.classList.contains('mapSymbol')
+        hint.hidden=!on||marker.hidden||!extra&&marker===pin&&!marker.classList.contains('mapSymbol')
         if(hint.hidden)return
         hint.textContent=title
         const half=hint.offsetWidth/2+3,x=marker.offsetLeft,y=marker.offsetTop
@@ -166,9 +184,18 @@ export function maps(trees,state,api,showMap){
       return entry
     }
     const pins=guide.map(p=>makePin(p)),blocks=buildingLabels.map(label=>makePin(label.site,label))
-    const gardens=landmarkStops.map(p=>makePin(p)),items=[...pins,...blocks,...gardens]
+    const gardens=landmarkStops.map(p=>makePin(p)),extras=layers.points.map(p=>makePin(p,null,true))
+    const items=[...pins,...blocks,...gardens,...extras]
     const tabs=[guideTab,buildingTab,gardenTab]
-    let visible=[],current=0
+    let visible=[],current=0,layersOnly=false
+    layers.controls(list,kind=>{
+      layersOnly=layers.enabled.size>0
+      filter(current)
+      if(layers.enabled.has(kind)){
+        const rows=extras.filter(e=>!e.row.hidden&&e.p.kind===kind).map(e=>e.row)
+        list.prepend(...rows);list.scrollTop=0
+      }
+    })
     function filter(preferred){
       const term=searchable(search.value),number=/^\d+号?$/.test(term)
       const stops=pins.filter(({p,terms})=>number?p.number===parseInt(term,10):guideMatch(p,search.value)||terms.includes(term))
@@ -181,7 +208,12 @@ export function maps(trees,state,api,showMap){
       if(preferred!==undefined)current=preferred
       else if(term)current=groups.filter(group=>group.length).length===1?groups.findIndex(group=>group.length):-1
       else if(current===-1)current=0
-      const matches=new Set(current===-1?groups.flat():groups[current])
+      const focus=layersOnly&&!term
+      const matches=new Set(focus?[]:current===-1?groups.flat():groups[current])
+      for(const e of extras){
+        const matched=number?term==='711'&&e.p.id==='store:seven':e.terms.includes(term)
+        if(matched&&layers.enabled.has(e.p.kind))matches.add(e)
+      }
       visible=[]
       for(const item of items){
         // A mixed search can return both the entrance viewpoint and the building address.
@@ -195,7 +227,7 @@ export function maps(trees,state,api,showMap){
       }
       tabs.forEach((tab,i)=>{
         tab.textContent=`${['校图','楼栋','景点'][i]} ${groups[i].length}`
-        tab.setAttribute('aria-pressed',String(i===current))
+        tab.setAttribute('aria-pressed',String(!focus&&i===current))
       })
       document.getElementById('guideEmpty').hidden=!!visible.length
       hint.hidden=true;list.scrollTop=0;draw()
@@ -212,6 +244,8 @@ export function maps(trees,state,api,showMap){
       if(state.goalMark&&!state.inside){
         const {x,z}=state.goalMark
         circle(ctx,x+plan.x,z+plan.z,17,'#fff');circle(ctx,x+plan.x,z+plan.z,12.5,'#e8623f');circle(ctx,x+plan.x,z+plan.z,4.5,'#fff')
+        const [u,v]=atlasPoint(x,z)
+        used.push([u*w/map.width,v*h/map.height,Math.max(12,34*w/map.width),Math.max(12,34*h/map.height)])
       }
       player(ctx,origin.x+plan.x,origin.z+plan.z,state.yaw,16);ctx.restore()
       if(mini.destination){
@@ -239,11 +273,11 @@ export function maps(trees,state,api,showMap){
         }
       }
       const expand=search.value.trim()||visible.length<=6
-      for(const {pin,p,x,y,box,width} of visible){
+      for(const {pin,p,x,y,box,width,extra} of visible){
         pin.hidden=!box
         if(!box)continue
         const shift=(width-size)/2
-        for(const dx of [0,-shift,shift]){
+        if(!extra||expand)for(const dx of [0,-shift,shift]){
           if(!fits(box[0]+dx,box[1],width,box))continue
           box[0]+=dx;box[2]=width;break
         }
@@ -268,7 +302,8 @@ export function maps(trees,state,api,showMap){
       }
       ctx.fillStyle='#15342c';ctx.font='bold 31px Arial';ctx.fillText('N ↑',41,1010)
     }
-    tabs.forEach((tab,i)=>tab.onclick=()=>filter(i));search.oninput=()=>filter()
+    tabs.forEach((tab,i)=>tab.onclick=()=>{layersOnly=false;filter(i)})
+    search.oninput=()=>filter()
     const observer=new ResizeObserver(draw);observer.observe(host);filter()
     return ()=>observer.disconnect()
   }
