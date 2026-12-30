@@ -1,0 +1,61 @@
+#game{--map-size:172px;--map-left:max(var(--edge),env(safe-area-inset-left))}
+#miniMap{position:absolute;z-index:2;left:var(--map-left);bottom:var(--hud-bottom);color:white;
+  opacity:var(--hud-opacity);border-radius:50%;transform:scale(var(--hud-scale));transform-origin:left bottom}
+#mapDisc{display:block;position:relative;width:var(--map-size);aspect-ratio:1;container-type:inline-size;
+  border-radius:50%;background:#132f34;box-shadow:0 0 0 4px #10292edd,0 0 0 5px #ffffffae,0 5px 18px #07161963}
+#mapDisc canvas{display:block;width:100%;height:100%;border-radius:50%}
+#miniMap:hover #mapDisc{outline:2px solid var(--gold)}
+#mapNorth,.miniPin{position:absolute;translate:-50% -50%;display:grid;place-items:center;border-radius:50%;
+  width:clamp(15px,12cqw,21px);aspect-ratio:1;color:white;border:1px solid #fff;box-shadow:0 1px 3px #08273380}
+#mapNorth{width:clamp(14px,10cqw,17px);font:700 10px Arial;background:#122e33;color:#ffdb8c;border-color:#ffdb8c}
+.miniPin svg{width:70%;height:70%;stroke-width:2.5}
+.miniPin.dorm{background:#514788}
+.miniPin.food{background:#a64519}
+.miniPin.shop{background:#006953}
+.miniPin.guard{background:#c82936;z-index:1}
+.miniPin.friend{background:#007b9e;z-index:1}
+.miniPin.compact{width:clamp(7px,6cqw,10px)}
+.miniPin.compact svg{display:none}
+.miniPin.destination,.miniPin.mission{width:clamp(17px,14cqw,24px);z-index:2;border-width:1.5px}
+.miniPin.destination{background:#1664e6}
+.miniPin.mission{background:#ffcf45;border-color:#523017;color:#462b10;z-index:3}
+.miniPin.edge:after{content:'';position:absolute;inset:-7px;background:inherit;clip-path:polygon(50% 0,68% 24%,32% 24%);transform:rotate(var(--bearing))}
+#miniDistance,#miniRoom{background:var(--hud-panel);border:1px solid var(--hud-line);box-shadow:var(--hud-shadow);font-weight:600}
+#miniMap:has(#miniDistance:not([hidden])){margin-bottom:16px}
+#miniDistance{position:absolute;z-index:4;left:50%;top:100%;translate:-50% 11px;border-radius:16px;padding:2px 10px;
+  white-space:nowrap;font-size:12px;font-variant-numeric:tabular-nums;line-height:16px}
+#miniRoom{display:flex;align-items:center;gap:6px;padding:8px 12px;max-width:min(320px,64vw);text-align:left;
+  font-size:14px;line-height:1.45;border-radius:8px;overflow-wrap:anywhere}
+#miniRoom svg{color:var(--gold);width:17px}
+:is(.photographing,.studying,.choosing-ride,.ov-active,.fps) #miniMap,#game:has(#detentionScene) #miniMap{display:none}
+body:not(.hud-touch) #game:has(#mpBadge:not([hidden])) #miniMap{bottom:calc(var(--hud-bottom) + 65px)}
+body:not(.hud-touch) #game:has(#mpBadge:not([hidden])) :is(#chatFeed,#quickChat){left:calc(var(--map-left) + var(--map-size)*var(--hud-scale) + 16px)}
+.hud-touch #game{--map-size:136px}
+.hud-touch #miniMap{bottom:calc(var(--hud-bottom) + 170px*var(--hud-scale))}
+@media(max-width:540px){
+  #game,.hud-touch #game{--map-size:116px}
+  #miniRoom{font-size:13px}
+  #game:has(#hudPopup:not([hidden])) #miniMap{display:none}
+}
+@media(max-height:520px) and (orientation:landscape){
+  #game,.hud-touch #game{--map-size:clamp(86px,27dvh,116px);--map-offset:calc(var(--map-left) + var(--map-size) + 18px)}
+  #game #miniMap{top:calc(var(--hud-top) + 3px);bottom:auto;transform:scale(min(1,var(--hud-scale)));transform-origin:left top}
+  body:not(.indoor) #game :is(#identity,#mission,#mpBar,#chatFeed){left:var(--map-offset)}
+  .indoor #game #miniMap{top:calc(var(--hud-top) + 54px)}
+  .indoor #game:has(#mission:not([hidden]),#mpBadge:not([hidden])) #miniMap{top:calc(var(--hud-top) + 145px)}
+  .indoor #game #identity{visibility:hidden}
+  body:not(.indoor) #game #identity{max-width:calc(100vw - var(--map-offset) - 345px)}
+  #game #miniRoom{font-size:12px;padding:6px 10px}
+}
+.mapTools{display:flex;align-items:center;gap:6px}
+.mapTools button{height:36px;min-width:36px;gap:5px;font-size:13px;font-weight:600;border-radius:6px;color:var(--accent);background:#e6efea}
+.mapTools button svg{width:17px;height:17px}
+#pickDestination{padding:0 10px}
+.mapTools button:hover,#pickDestination[aria-pressed=true]{background:var(--accent);color:white}
+#bigmap canvas,#bigmap.picking button{cursor:crosshair}
+#guideList :is(.guideRow,.buildingRow,.gardenRow){grid-template-columns:minmax(0,1fr) 40px}
+#guideList .guideRoute{border-radius:5px}
+@media(max-width:390px){
+  #modal:has(#bigmap) .head>svg{display:none}
+  #pickDestination{padding:0 6px}
+}

@@ -1117,14 +1117,24 @@
     "src/presentation/ui/hud-transport.js",
     "src/presentation/ui/hud.css"
   ],
+  "src/presentation/ui/map-projection.js": [],
   "src/presentation/ui/map.js": [
     "src/presentation/ui/building-labels.js",
+    "src/presentation/ui/map-projection.js",
+    "src/presentation/ui/minimap.js",
     "src/world/map/aerial-registration.js",
     "src/world/map/guide.js",
     "src/world/map/landmark-points.js",
     "src/world/map/layout.js",
     "src/world/map/official-plan.js",
+    "src/world/map/routes.js",
     "src/world/vegetation/wish-tree.js"
+  ],
+  "src/presentation/ui/minimap.css": [],
+  "src/presentation/ui/minimap.js": [
+    "src/presentation/ui/map-projection.js",
+    "src/presentation/ui/minimap.css",
+    "src/world/map/routes.js"
   ],
   "src/presentation/ui/style.css": [],
   "src/presentation/ui/ui.js": [
