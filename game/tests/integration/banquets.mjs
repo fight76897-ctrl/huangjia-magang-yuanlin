@@ -11,6 +11,8 @@ import manifest from '../../src/presentation/audio/audio.json' with {type:'json'
 const output='local/test-output/v102'
 mkdirSync(output,{recursive:true})
 const path='dist/index.html',html=readFileSync(path,'utf8'),hashes=[]
+const version=readFileSync('index.html','utf8').match(/<meta name="game-version" content="(v\d+\.\d+)"/)?.[1]
+assert(version,'source game version')
 for(const file of [...manifest.tracks.map(t=>t.files[1]),...manifest.sfx.map(s=>s.file)]){
   const data=readFileSync('src/presentation/audio/'+file).toString('base64')
   assert(html.includes(data),file)
@@ -20,6 +22,7 @@ const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swi
 try{
   for(const [width,height] of [[1240,760],[360,780]]){
     const mobile=width<500,errors=[],p=await browser.newPage({offline:true,viewport:{width,height},hasTouch:mobile,isMobile:mobile})
+    if(!mobile)await p.addInitScript(()=>Object.defineProperty(navigator,'maxTouchPoints',{get:()=>0}))
     p.setDefaultTimeout(20000)
     p.on('pageerror',e=>{console.error(e.stack);errors.push(e.message)})
     p.on('request',r=>{if(/^https?:/.test(r.url()))errors.push(r.url())})
@@ -88,7 +91,9 @@ try{
       assert(await read('dinner:photo'+(2*i+j)));await tap('#bq-save')
     }
     try{
-      await p.goto(pathToFileURL(path).href+'#lecture');await ready();assert.match(await p.title(),/v1\.02/)
+      await p.goto(pathToFileURL(path).href+'#lecture');await ready()
+      assert.equal(await p.locator('meta[name="game-version"]').getAttribute('content'),version)
+      assert.equal((await p.title()).split(' · ')[0],`MGCollege ${version}`)
       assert(await p.evaluate(()=>!window.audioCtx));assert.equal(await read('med:phys-pace'),-1)
       await tap('#weather');await tap('#envTab2');assert(await p.isChecked('#env-sound'))
       if(!mobile){

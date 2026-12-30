@@ -46,7 +46,7 @@ export function phoneApps(kit){
     return m?el('div',{class:'ph-card'},el('div',{class:'ph-row'},el('div',{},el('h3',{text:'进行中：'+m.title}),el('p',{text:m.goalLabel||''})),go('放弃',()=>{m.cancel();ctx.again()},{quiet:true}))):null
   }
   function orders(ctx){
-    const {job}=delivery,level=job.level,next=ranks[level+1],story=delivery.story(),surge=delivery.surgeText()
+    const {job}=delivery,level=job.level,next=ranks[level+1],progress=kit.story.status(),story=progress.order,surge=delivery.surgeText()
     const card=o=>el('div',{class:'ph-card'},el('div',{class:'ph-row'},el('div',{},el('h3',{text:o.dish}),
         el('p',{},kinds[o.kind].label?el('span',{class:'ph-tag',text:kinds[o.kind].label}):null,o.surge>1&&surge?el('span',{class:'ph-tag hot',text:surge}):null,`${delivery.siteName(o.kitchen)} → ${delivery.siteName(o.site)}`)),el('b',{class:'ph-pay',text:money(o.pay)})),
       el('p',{text:`${o.customer.name} · ${o.metres} 米 · ${o.limit} 秒内送到`+(o.note?` · 备注：${o.note}`:'')}),go('接单',()=>delivery.accept(o),{wide:true,disabled:!!mission()}))
@@ -55,8 +55,9 @@ export function phoneApps(kit){
         next?el('div',{class:'ph-meter'},el('i',{style:`width:${(job.data.done-ranks[level][0])/(next[0]-ranks[level][0])*100}%`})):null,next?el('p',{text:`再送 ${next[0]-job.data.done} 单升为${next[1]}`}):null),
       running(ctx),
       story?el('div',{class:'ph-card ph-letter'},el('h3',{text:`没有署名的订单 · ${story.index+1}/6`}),el('p',{text:`${story.dish} · 送给${story.name}`}),el('p',{text:`“${story.note}”`}),
-        story.ready?el('p',{text:`${story.metres} 米 · ${story.limit} 秒 · ${money(story.pay)}`}):el('p',{text:`${story.name}现在不方便收，${story.when}。`}),
-        go(story.ready?'替他送这一单':'还不到时间',()=>delivery.accept(story),{wide:true,disabled:!story.ready||!!mission()})):null,
+        el('p',{text:progress.hint}),
+        story.ready?el('p',{text:`${story.metres} 米 · ${story.limit} 秒 · ${money(story.pay)}`}):null,
+        go(progress.action,kit.story.start,{wide:true,disabled:!!mission()})):null,
       el('div',{class:'ph-h',text:surge?`附近订单 · ${surge}`:'附近订单'}),delivery.orders().map(card),
       go('换一批',()=>{delivery.orders(true);ctx.again()},{quiet:true,wide:true})])
   }

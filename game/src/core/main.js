@@ -754,6 +754,7 @@ async function boot(){
     clear();wheel.open()
   }
   const lens=photography({renderer,camera,scene,state,hero,world,clear,poses,getPose:()=>state.pose,setPose:id=>state.pose=id,
+    onCapture:view=>quests?.current?.photo?.(view),
     npcs:()=>[...named.people,students.group,...crowd.people,...volunteers,...security.guards,host,...residents.people,...riders.people,...(state.inside?.commercePeople||[])]})
   const named=namedCampus({scene,world,state,hero,camera,lens,clear,invitations,onLesson:()=>ui.lesson(),earn:(what,sum)=>ui.commerce.account.earn(what,sum),spend:(what,sum)=>ui.commerce.account.spend(what,sum)})
   actors.push(...named.people,...security.guards,...volunteers,...pursuit.guards)
@@ -766,6 +767,7 @@ async function boot(){
   const ui=interfaceFor(trees,state,{clear,jump,travel,pose,photo:lens.open,overview:()=>aerial.open(),resize,enter,leave,sail,hangWish,crossGallery,changeMode,gender,hair,dress,look,applyLook,start,rest,climb,eat,sit,wear,rooftop,rooftops,freePlay,openStop,cats:cats.cats,multiplayer:()=>mp?.open(),party:()=>party?.open(),
     mapYaw(){camera.getWorldDirection(mapForward);return Math.atan2(mapForward.x,-mapForward.z)},
     task:()=>quests?.current,
+    mainStory:()=>quests.story.journal(),
     mapGuards:()=>rules.wanted?pursuit.guards:null,mapFriends:()=>mp.remotes.count?mp.remotes.values():null,
     dinnerBlocked:()=>!!(named.companion||lens.active||rules.wanted||session||detention||dive),
     goDinner({site,room,floor,x,z}){
@@ -896,6 +898,7 @@ async function boot(){
     eyeFloor=pos.y;hero.root.rotation.y=-heading;lastHud=-1
   }
   quests=missions({scene,world,state,hero,camera,named,actors,ui,garage,rules,place,chat,raceFriends:game=>{ui.close();party.open(game)},api:{clear,changeMode,travel,enter,openStop,
+    photo:()=>lens.open('photo'),
     turn(x,y){if(state.paused)return;state.yaw+=x;pitch=clamp(pitch+y,-.8,.94)},
     bump(kept){motion.scale(kept);shake(.35,'thud')},
     free:(x,z)=>state.mode==='car'?fitsCar(x,z,heading):canStep(pos.x,pos.z,x,z)}})
@@ -1596,6 +1599,7 @@ async function boot(){
   function frame(now){
     if(!load.hidden&&load.classList.contains('ready')){prev=now;return}
     const elapsed=clamp((now-prev)*.001,.001,.12),dt=elapsed*(state.wheelOpen?.18:1);prev=now
+    if(quests.story.film.render(now,renderer))return
     if(state.paused||document.hidden)return
     ui.soundtrack(session?.mode)
     adaptQuality(elapsed)

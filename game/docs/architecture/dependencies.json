@@ -491,6 +491,7 @@
     "src/actors/player/people.js",
     "src/gameplay/missions/orders.js",
     "src/narrative/characters/named-profiles.js",
+    "src/narrative/events/order-book.js",
     "src/narrative/events/unsigned-orders.js",
     "src/physics/impact/knockdown.js",
     "src/world/map/layout.js",
@@ -516,6 +517,12 @@
     "src/gameplay/party/contest.css"
   ],
   "src/gameplay/missions/inbox.js": [],
+  "src/gameplay/missions/main-story.js": [
+    "src/gameplay/missions/order-camera.js",
+    "src/gameplay/missions/order-trails.js",
+    "src/narrative/events/order-book.js",
+    "src/narrative/events/unsigned-orders.js"
+  ],
   "src/gameplay/missions/mission-scene.js": [
     "src/actors/avatar/avatar-mesh.js",
     "src/world/map/layout.js"
@@ -527,6 +534,7 @@
     "src/gameplay/missions/events.js",
     "src/gameplay/missions/friend-race.js",
     "src/gameplay/missions/inbox.js",
+    "src/gameplay/missions/main-story.js",
     "src/gameplay/missions/mission-scene.js",
     "src/gameplay/missions/missions.css",
     "src/gameplay/missions/orienteering.js",
@@ -540,6 +548,17 @@
     "src/vehicles/car/car-models.js",
     "src/vehicles/drift.js",
     "src/world/map/routes.js"
+  ],
+  "src/gameplay/missions/order-camera.css": [],
+  "src/gameplay/missions/order-camera.js": [
+    "src/gameplay/missions/order-camera.css"
+  ],
+  "src/gameplay/missions/order-trails.js": [
+    "src/actors/animation/avatar-gait.js",
+    "src/actors/avatar/avatar-mesh.js",
+    "src/actors/npc/named-actors.js",
+    "src/narrative/events/unsigned-orders.js",
+    "src/world/map/layout.js"
   ],
   "src/gameplay/missions/orders.js": [],
   "src/gameplay/missions/orienteering.js": [
@@ -1018,6 +1037,9 @@
   "src/narrative/events/medical-story.js": [
     "src/narrative/events/medical-story.css",
     "src/narrative/memories/encounters.js"
+  ],
+  "src/narrative/events/order-book.js": [
+    "src/narrative/events/unsigned-orders.js"
   ],
   "src/narrative/events/taunts.js": [],
   "src/narrative/events/unsigned-orders.js": [],

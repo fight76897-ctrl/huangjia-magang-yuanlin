@@ -220,6 +220,8 @@ export function interfaceFor(trees,state,api){
     if(!entries.length)entries.push(['开学第一天','走到北门的时候，风里有一点桂花香。今天想去哪里，就去哪里。'])
     panel('journal','BookOpen','校园日记',`<div class="foot lifeLinks">${cmd('mySchool','GraduationCap',m.school||'我的学生证')}${cmd('bulletin','Flag','校园布告栏')}${cmd('playNow','Play','自由活动')}${cmd('album','Images','照片相册')}${cmd('writeDiary','NotebookPen','写日记',true)}</div><div id="personal"></div>`+entries.map(([title,text])=>`<section class="news"><b>${title}</b><p>${text}</p></section>`).join(''))
     $('#mySchool').onclick=college;$('#bulletin').onclick=bulletin
+    $('#mySchool').insertAdjacentHTML('beforebegin',cmd('journal-main','Flag','主线',true))
+    $('#journal-main').onclick=api.mainStory
     $('#album').onclick=()=>openAlbum({panel,cmd,close,back:journal})
     $('#playNow').onclick=activities
     roomsLife.resume()
@@ -691,5 +693,5 @@ export function interfaceFor(trees,state,api){
     document.body.classList.toggle('onDeck',!!state.deck)
     audio.step(t,speed,state.mode!=='walk')
   }
-  return {panel,cmd,close,specialWarning,activities,notice,clearNotice,seeds,swans,life,invite,lesson,towerWind,hideWind,shortcut,update,talk,visitor,guard,directory,selectSeat,wish,auntie,campus,story,dinner,closed,chime:audio.chime,audio,soundtrack,interactAt,classroom,roomTools,roomsLife,commerce,hudControls}
+  return {panel,cmd,close,journal,specialWarning,activities,notice,clearNotice,seeds,swans,life,invite,lesson,towerWind,hideWind,shortcut,update,talk,visitor,guard,directory,selectSeat,wish,auntie,campus,story,dinner,closed,chime:audio.chime,audio,soundtrack,interactAt,classroom,roomTools,roomsLife,commerce,hudControls}
 }
