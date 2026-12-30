@@ -1,6 +1,6 @@
 <div align="center">
 
-# 皇家马岗园林 · MGCollege v1.14
+# 皇家马岗园林 · MGCollege v1.15
 
 **在南方医科大学顺德校区自由漫游，或约上朋友开一局。**
 
@@ -26,13 +26,23 @@
 <img alt="Vite" src="https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white">
 <img alt="离线可玩" src="https://img.shields.io/badge/%E7%A6%BB%E7%BA%BF-%E5%8D%95%E6%96%87%E4%BB%B6%E5%8F%AF%E7%8E%A9-3fb950">
 
-[今天去哪里](#today) · [派对游戏与赛车](#party) · [联机开房](#online) · [新版操作](#controls) · [实机视频](#videos) · [更新记录](game/docs/CHANGELOG.md#v114) · [参与开发](.github/CONTRIBUTING.md)
+[北门广场](#north-gate) · [今天去哪里](#today) · [派对游戏与赛车](#party) · [联机开房](#online) · [新版操作](#controls) · [实机视频](#videos) · [更新记录](game/docs/CHANGELOG.md#v115) · [参与开发](.github/CONTRIBUTING.md)
 
 </div>
 
+<a id="north-gate"></a>
+
+## v1.15 北门广场
+
+![从铺石广场望向北大门，主拱下是中央保安亭，右侧是值勤岗](game/docs/verification/north-gate/release-play.jpg)
+
+穿过门前的石铺广场，主拱下就能看到中央保安亭。靠近左边或右边的车道，对应的闸杆会自动抬起。和朋友各走一边，能看到两支闸杆一起升起。想找值勤的保安，去门楼右侧的值勤岗。
+
+[查看闸门近景、手机画面和改造前后对比](game/docs/verification/north-gate/regressions.md)
+
 <a id="today"></a>
 
-## v1.14 今天去哪里
+## 今天去哪里
 
 <table>
 <tr>
@@ -123,7 +133,7 @@
 
 > [!TIP]
 > ZIP 里的游戏与单文件版相同，另附操作说明、版本校验值和授权声明。音效及配乐的来源请看[声音鸣谢](game/src/presentation/audio/CREDITS.md)或压缩包里的 `CREDITS.md`。
-> 游戏进度保存在当前浏览器中。v1.14 可从暂停菜单的「存档与控制」导出或导入进度，导入前自动备份。相册照片请另行下载。
+> 游戏进度保存在当前浏览器中。可从暂停菜单的「存档与控制」导出或导入进度，导入前自动备份。相册照片请另行下载。
 
 <a id="online"></a>
 
@@ -264,7 +274,7 @@
 
 也可以在 [Issues](https://github.com/fight76897-ctrl/huangjia-magang-yuanlin/issues) 提交问题，或阅读[参与开发](.github/CONTRIBUTING.md)贡献代码。
 
-**Claude** 和 **Codex** 参与了游戏开发，分版本记录见[贡献记录](.github/CONTRIBUTING.md#v114-贡献记录)。
+**Claude** 和 **Codex** 参与了游戏开发，分版本记录见[贡献记录](.github/CONTRIBUTING.md#v115-贡献记录)。
 
 ## 🛠️ 本地开发
 

@@ -2,6 +2,10 @@
 
 开发工程在 [game/](../game/)。从仓库根目录运行 `cd game` 后，再执行下列命令。详见[项目结构](../game/docs/architecture/overview.md)和[功能索引](../game/docs/architecture/module-index.md)。
 
+## v1.15 贡献记录
+
+- **Codex** 按校园实拍整合北门广场、中央保安亭和两侧车闸，修正人物步态、表情与持物接触。用 `npm run test:regressions` 复测原有 15 项失败，详见[北门验收记录](../game/docs/verification/north-gate/regressions.md)。
+
 ## v1.14 贡献记录
 
 - **Codex** 整合小地图、室内场景、主线和角色委托，加入校园声望、车衣改装、派对杯、车载电台、「今天」与存档迁移。录音来源和许可见[声音鸣谢](../game/src/presentation/audio/CREDITS.md)。
