@@ -347,6 +347,7 @@
     "src/gameplay/photography/photography.js",
     "src/gameplay/photography/poses.css",
     "src/gameplay/photography/poses.js",
+    "src/gameplay/progression/index.js",
     "src/gameplay/shopping/commerce.js",
     "src/gameplay/shopping/convenience.js",
     "src/gameplay/social/chat.js",
@@ -849,6 +850,19 @@
   ],
   "src/gameplay/photography/poses.css": [],
   "src/gameplay/photography/poses.js": [],
+  "src/gameplay/progression/data.js": [],
+  "src/gameplay/progression/index.js": [
+    "src/gameplay/progression/progress.css",
+    "src/gameplay/progression/progress.js"
+  ],
+  "src/gameplay/progression/journal.js": [
+    "src/gameplay/progression/data.js"
+  ],
+  "src/gameplay/progression/progress.css": [],
+  "src/gameplay/progression/progress.js": [
+    "src/gameplay/progression/data.js",
+    "src/gameplay/progression/journal.js"
+  ],
   "src/gameplay/shopping/commerce-catalog.js": [],
   "src/gameplay/shopping/commerce-props.js": [
     "src/actors/avatar/avatar-mesh.js"

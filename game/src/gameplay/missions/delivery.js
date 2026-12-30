@@ -200,8 +200,9 @@ export function deliveries(kit){
       const before=job.level;job.record(result)
       if(result.total>0)kit.account.earn(`外卖 · ${order.dish}`,result.total)
       memory.set('delivery:done',job.data.done);memory.set('delivery:earned',job.data.earned)
+      state.progress?.award('delivery',{stars:result.stars})
       const hurt=customer?.hurt
-      end();ui.chime(988);ui.chime(1319)
+      end();ui.sound?.('cash')
       const rows=[['配送费',result.base],['小费',result.tip],[motor?'骑手等级加成':'绿色出行加成',result.bonus]].filter(([,v])=>v)
       const receipt=`<div class="mi-stars" aria-label="${result.stars} 星">${'★'.repeat(result.stars)}<i>${'★'.repeat(5-result.stars)}</i></div>
         <table class="mi-bill">${rows.map(([k,v])=>`<tr><td>${k}</td><td>¥${v}</td></tr>`).join('')}<tr><th>到账</th><th>¥${result.total}</th></tr></table>`
@@ -229,6 +230,7 @@ export function deliveries(kit){
       <div class="mi-choices">${chapter.choices.map((c,i)=>ui.cmd('mi-choice'+i,'MessageCircle',c.label)).join('')}</div>`)
     chapter.choices.forEach((c,i)=>document.querySelector('#mi-choice'+i).onclick=()=>{
       if(!chooseReply(job,memory,order.index,c))return
+      state.progress?.award('chapter',{id:order.index+1})
       ui.panel('unsigned','PackageOpen',`${name} · ${order.dish}`,`<p class="speech"><b>${order.index===5?'':name}</b>　${c.reply}</p>${c.gift?`<p class="note">${c.gift}</p>`:''}${receipt}<div class="foot">${ui.cmd('mi-done','Check','好',true)}</div>`)
       const overlay=document.querySelector('#overlay')
       document.querySelector('#mi-done').onclick=ui.close

@@ -19,7 +19,7 @@ const WAIT=20
 // compete(sport,versus) goes to where a sport is held and starts it there.
 // drive(game,config,net,done) takes the player to a start line; without a
 // config it is the ordinary race against computer drivers.
-export function createParty({mp,account,onInvite,notice,chime,launch,compete,drive,finish,look,name,ready}){
+export function createParty({mp,account,progress,onInvite,notice,chime,launch,compete,drive,finish,look,name,ready}){
   let current=null,waiting=null,offer=null,joined=null,tickTimer=0
   const choices=new Map()
   const friends=()=>mp?.active?mp.friends():[]
@@ -277,7 +277,13 @@ export function createParty({mp,account,onInvite,notice,chime,launch,compete,dri
     stake?.onChange(text=>{receipt.textContent=text})
     const done={
       receipt,
-      result:win=>stake?.result(win)??'',
+      result(win,completed=true){
+        if(completed&&game.id!=='shootout'&&round.xp===undefined){
+          round.xp=progress?.award(game.race?'race':'party',{id:game.id,won:win>0,wager:!!stake})??0
+        }
+        return stake?.result(win)??''
+      },
+      get xp(){return round.xp??0},
       again:()=>rematch(round),
       closed:()=>{stake?.cancel();if(current===round){current=null;mp?.remotes.setHidden([])}}
     }

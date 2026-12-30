@@ -81,6 +81,7 @@ import {createChat} from '../gameplay/social/chat.js'
 import {createWeapons} from '../gameplay/weapons/weapons.js'
 import {detentionScene} from '../presentation/camera/detention-scene.js'
 import {campusRules,secretSequence,specialSequence} from '../gameplay/interaction/campus-rules.js'
+import {createProgress} from '../gameplay/progression/index.js'
 import {kitchenGarden} from '../gameplay/interaction/kitchen-garden.js'
 import {missions} from '../gameplay/missions/missions.js'
 import {races} from '../gameplay/missions/race.js'
@@ -863,8 +864,9 @@ async function boot(){
       pos.y=floorAt(pos.x,pos.z);eyeFloor=pos.y;hero.root.rotation.y=-heading;invulnerableUntil=t+1;lastHud=-1
     }
   }
+  state.progress=createProgress({state,memory,notice:ui.notice,sound:ui.sound})
   mp=createMultiplayer({scene,world,hero,state,look,ui,bridge,getLift:()=>lift})
-  party=createParty({mp,account:ui.commerce.account,onInvite:box=>quests?.phone.invite(box),notice:ui.notice,chime:ui.chime,
+  party=createParty({mp,progress:state.progress,account:ui.commerce.account,onInvite:box=>quests?.phone.invite(box),notice:ui.notice,chime:ui.chime,
     launch:partyLaunch,compete:contestLaunch,drive:raceLaunch,finish,ready:game=>partyReady()&&!quests?.current?.fps&&!(game?.race&&quests?.current),
     look:()=>({...look(),female:!!memory.get('female')}),name:()=>mp.room.name})
   mp.session.party=()=>{ui.close();party.open()}

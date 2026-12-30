@@ -223,6 +223,8 @@ export function interfaceFor(trees,state,api){
     $('#mySchool').onclick=college;$('#bulletin').onclick=bulletin
     $('#mySchool').insertAdjacentHTML('beforebegin',cmd('journal-main','Flag','主线',true))
     $('#journal-main').onclick=api.mainStory
+    $('#journal-main').insertAdjacentHTML('afterend',cmd('journal-reputation','Trophy','声望'))
+    $('#journal-reputation').onclick=()=>state.progress.journal({panel,cmd,back:journal})
     $('#album').onclick=()=>openAlbum({panel,cmd,close,back:journal})
     $('#playNow').onclick=activities
     roomsLife.resume()

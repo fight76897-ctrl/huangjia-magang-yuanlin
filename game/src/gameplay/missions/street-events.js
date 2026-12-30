@@ -79,8 +79,8 @@ export function streetEvents(kit){
     release(e)
     if(!owned)return
     kit.clear(e.mission)
-    if(won)ui.chime(1047,.18,.08)
     if(message)ui.notice(message)
+    if(won){ui.sound?.('reward');state.progress?.award('street',{id:e.id,won:true})}
   }
   function available(e){
     return event===e&&!e.mission&&streetReady(kit,e.id)

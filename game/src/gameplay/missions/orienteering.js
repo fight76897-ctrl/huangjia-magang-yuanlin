@@ -224,6 +224,7 @@ export function orienteering(kit){
       const count=id=>memory.get('clubTrail'+id)||0,points=hunt?mine:Math.max(10,Math.round(400-time))
       memory.set('clubTrail',points);memory.set('clubTrailPlays',count('Plays')+1);if(won)memory.set('clubTrailWins',count('Wins')+1);else memory.set('clubTrailLosses',count('Losses')+1)
       memory.set('clubTrailBest',Math.max(points,count('Best')))
+      state.progress?.award('trail',{won})
       let gift=''
       if(won&&!kit.gear.data.owned.shoes){kit.gear.add('shoes');gift='黄子轩把一双定向跑鞋塞给你：步行和跑步快 8%，已经穿上了。'}
       else if(won&&c.night&&!kit.gear.data.owned.torch){kit.gear.add('torch');gift='夜跑阿飞把头灯送给你：晚上自动亮起。'}

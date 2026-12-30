@@ -399,6 +399,7 @@ export function racing(kit){
       const fresh=!race.custom&&book.add(race.id,result,rank),prize=race.prize[rank-1]??0
       if(prize)kit.account.earn(`${race.name} · 第 ${rank} 名`,prize)
       memory.set('race:runs',(memory.get('race:runs')||0)+1);if(rank===1)memory.set('race:wins',(memory.get('race:wins')||0)+1)
+      state.progress?.award('race',{won:rank===1})
       end();ui.chime(rank===1?1319:784,.5,.12);if(rank===1)kit.celebrate()
       ui.panel('race','Trophy',race.name,`<p class="speech">${rank===1?'冲线第一！':rank===2?'就差一点点，第二名。':rank===3?'站上领奖台了，不过……':'这回没进前三。'}</p>${rank>1?`<p class="mi-tease"><b>${table[0].name}</b>${raceTaunt(table[0].name,memory.get('race:runs'))}</p>`:''}
         <table class="mi-bill">${table.map((r,i)=>`<tr${r.me?' class="me"':''}><td>${i+1}. ${r.name}</td><td>${clockText(r.time)}</td></tr>`).join('')}${penalty?`<tr><td>含加时</td><td>${penalty} 秒</td></tr>`:''}<tr><th>奖金</th><th>¥${prize}</th></tr></table>

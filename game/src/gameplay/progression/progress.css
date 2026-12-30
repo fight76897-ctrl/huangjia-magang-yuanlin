@@ -1,0 +1,42 @@
+#overlay:has(#rep-journal){width:min(760px,94vw)}
+#rep-journal{color:var(--ink);font-variant-numeric:tabular-nums}
+#rep-journal .rep-rank,#rep-journal .rep-tabs,#rep-journal .rep-tabs>div{display:flex;align-items:center;gap:12px}
+#rep-journal .rep-rank{flex-wrap:wrap}
+#rep-journal .rep-mark,#rep-journal .rep-seal{display:grid;place-items:center;border-radius:50%}
+#rep-journal .rep-mark{background:#fae3aa;color:#78491e;width:48px;height:48px}
+#rep-journal .rep-mark svg{width:28px;height:28px}
+#rep-journal h3,#rep-journal h4{margin:0;line-height:1.45}
+#rep-journal #rep-level{font-size:21px}
+#rep-journal #rep-xp{margin-left:auto;color:#0e6c57;font-size:19px;overflow-wrap:anywhere}
+#rep-journal #rep-meter{display:block;width:100%;height:12px;margin:13px 0 6px;accent-color:#16785f}
+#rep-journal p,#rep-journal small{font-size:13px;color:#50635f;line-height:1.5}
+#rep-journal details{margin:14px 0 18px;border-block:1px solid #d5e1da}
+#rep-journal summary{padding:12px 0;font-weight:600;color:#116953;font-size:14px;cursor:pointer}
+#rep-journal table{width:100%;font-size:14px;border-collapse:collapse}
+#rep-journal :is(th,td){padding:6px 0;text-align:right;border-bottom:1px solid #e1e8e3}
+#rep-journal th:first-child{text-align:left}
+#rep-journal tbody th{font-weight:400}
+#rep-journal .rep-fine{margin:10px 0 14px}
+#rep-journal .rep-tabs{flex-wrap:wrap;justify-content:space-between}
+#rep-journal .rep-tabs h3{font-size:17px}
+#rep-journal .rep-tabs>div{gap:4px}
+#rep-journal .rep-tabs .cmd{min-height:38px;font-size:14px;padding:7px 13px}
+#rep-journal .rep-tabs .cmd.primary{background:#126d56;color:white;transition:none}
+#rep-journal .rep-group h4{margin:18px 0 3px;font-size:14px;color:#1b6655}
+#rep-journal ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px;list-style:none;margin:0;padding:0}
+#rep-journal li{display:grid;grid-template-columns:32px minmax(0,1fr) auto;align-items:center;gap:9px;padding:12px 0;border-top:1px solid #dbe4dd;font-size:15px}
+#rep-journal .rep-seal{width:32px;height:32px;background:#e6ece9;color:#596e67}
+#rep-journal .rep-seal svg{width:16px;height:16px}
+#rep-journal li.earned .rep-seal{background:#d7eee1;color:#076344}
+#rep-journal li.earned small{color:#156c53}
+#rep-journal li:not(.earned) .rep-seal>:first-child,#rep-journal li.earned .rep-seal>:last-child{display:none}
+#rep-journal li p{margin-top:2px}
+#rep-journal #rep-empty{padding:24px 0;text-align:center}
+#campusNotice.rep-notice{border-left:4px solid #ffcf76;max-width:min(92vw,480px);overflow-wrap:anywhere}
+@media(max-width:720px){
+  #rep-journal ul{grid-template-columns:minmax(0,1fr)}
+  #rep-journal .rep-tabs .cmd{min-height:42px;padding:7px 12px}
+  #rep-journal #rep-level,#rep-journal #rep-xp{font-size:18px}
+  #rep-journal .rep-mark{width:40px;height:40px}
+  #rep-journal li small{font-size:12px}
+}

@@ -78,7 +78,7 @@ export function friendRace({kit,id,config,net,done,chime}){
     mine()?.timeUp?.()
     const ranked=order(),at=ranked.findIndex(r=>r.id===me)
     const cancelled=ranked.some(r=>r.left)||ranked[0].time===ranked[1]?.time
-    done.result?.(cancelled?0:at===0?1:-1)
+    done.result?.(cancelled?0:at===0?1:-1,ranked[at]?.time!=null&&!ranked.some(r=>r.left))
     if(ranked[at].time!=null&&others().length){
       const prize=prizes[at]??0
       if(prize&&!config.options?.stake)kit.account.earn(`好友赛车 · 第 ${at+1} 名`,prize)
