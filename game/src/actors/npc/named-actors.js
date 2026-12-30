@@ -246,6 +246,9 @@ export function updateHost(host,state,t){
   }
   data.actor.range=root.position.distanceTo(state.pos)
   data.actor.down=host.down;data.actor.flight=host.flight;data.actor.fell=host.fell
-  data.model.update(t,data.action,false)
+  const demo=h.site.id===20&&h.room==='2F 局解实验室'
+  const activity=demo?(t%12<6?'teach':'check'):data.action
+  host.activity=activity
+  data.model.update(t,activity,false)
   data.actor.flight=null
 }

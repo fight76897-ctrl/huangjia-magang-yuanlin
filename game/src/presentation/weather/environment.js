@@ -309,7 +309,10 @@ export function soundscape(state={},createScore){
   }
   function event(name,point){
     if(!enabled)return
-    if(name==='whistle'){
+    if(name==='door'){
+      rustle('effects',1800,.063,.12);tone('effects',415,.16,.023,230,.04)
+      rustle('effects',210,.12,.15,.21);tone('effects',125,.09,.063,54,.22)
+    }else if(name==='whistle'){
       tone('effects',1720,.16,.056,2100);tone('effects',1960,.29,.048,1730,.21)
     }else if(name==='radio'){
       rustle('effects',3400,.24,.09);tone('effects',980,.09,.047,980,.04);tone('effects',740,.12,.044,740,.15)
@@ -390,9 +393,22 @@ export function soundscape(state={},createScore){
       if(bell){lastBell=hour;tone(bell,930,1,.034*people);tone(bell,698,1.38,.036*people,698,.4)}
     }
   }
+  let nextRoom=0
   function ambience(t){
     const amount=rainAmount(state),night=state.hour<6||state.hour>=19
     campus(t,amount,night)
+    if(state.inside?.interactions?.length&&!state.quiet&&t>nextRoom){
+      nextRoom=t+4+Math.random()*4
+      const room=state.inside.room
+      if(room==='二楼小吃街'){
+        rustle('ambient',2600,1.2,.065,0,.17,1100);tone('ambient',1850,.18,.015,1530,.11)
+      }else if(room==='2F 局解实验室'){
+        for(const d of [0,.28])tone('ambient',1360,.12,.014,1120,d)
+        rustle('ambient',1100,.44,.028,.5)
+      }else if(room==='自习室'){
+        rustle('ambient',3400,.32,.045,0,.04,1000);rustle('ambient',2250,.13,.032,.27)
+      }else for(const d of [0,.11,.17,.4,.53])rustle('ambient',940,.05,.056,d)
+    }
     if(state.weather===5&&amount&&stormPhase(t)<.6)thunder=t-stormPhase(t)+1.1
     if(thunder>=0&&t>=thunder){
       if(state.weather===5&&amount&&t-thunder<.45){

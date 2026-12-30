@@ -16,6 +16,7 @@ import {clubActivities} from '../../gameplay/sports/club-games.js'
 import {crops} from '../../gameplay/interaction/kitchen-garden.js'
 import './campus-life.css'
 import {outfits} from '../../gameplay/dormitory/dorm.js'
+import {roomLife} from '../../gameplay/dormitory/room-life.js'
 import {specialCode} from '../../gameplay/interaction/campus-rules.js'
 import {editAppearance} from '../../actors/wardrobe/character-editor.js'
 import {cuts as styles,layerNames,lowerNames,lowerChoices} from '../../actors/wardrobe/character-look.js'
@@ -76,6 +77,9 @@ export function interfaceFor(trees,state,api){
   dialog.addEventListener('close',()=>{if(dialog.open)return;clearPanel?.();clearPanel=null;state.paused=false;focused='';soundtrack();modal.replaceChildren();api.clear()})
   const notebook=medicalNotebook({panel,cmd,memory:state.memory,close,visit:()=>api.enter(sites[20],'2F 局解实验室',2)})
   const life=studentLife({state,panel,cmd,close,back:activities,go:api.openStop})
+  const roomsLife=roomLife({state,api,panel,cmd,close,notice,back:roomTools,decorate,audio,order:interactAt,
+    wardrobe:()=>editAppearance({state,api,panel,close,back:roomTools}),dinner:()=>dinner.overview(),
+    study:()=>selectSeat(state.inside.site,state.inside.room),notes:()=>notebook.open(roomTools),bones:()=>classroom('model')})
   function invite(activity,accept){
     const {kind,title,npcName,invite}=activity,plays=state.memory.get(kind+'Plays')
     panel('invitation','MessageCircle',npcName,`<p class="speech">${plays?'上次的成绩我还记着呢。':''}${invite}</p><div class="foot">${cmd('decline','X','下次再约')}${cmd('accept','Check',title,true)}</div>`)
@@ -218,6 +222,7 @@ export function interfaceFor(trees,state,api){
     $('#mySchool').onclick=college;$('#bulletin').onclick=bulletin
     $('#album').onclick=()=>openAlbum({panel,cmd,close,back:journal})
     $('#playNow').onclick=activities
+    roomsLife.resume()
     $('#playNow').insertAdjacentHTML('afterend',cmd('journal-med','BookOpen','医学题库')+cmd('journal-dinner','Utensils','饭局'));decorate()
     $('#journal-dinner').onclick=dinner.overview
     $('#journal-med').onclick=()=>notebook.open(journal)
@@ -500,6 +505,7 @@ export function interfaceFor(trees,state,api){
     const h=state.inside
     if(!h)return
     if(classroom()){
+      roomsLife.menu()
       if(/形体|舞房/.test(h.room)){
         $('#classroom').insertAdjacentHTML('afterbegin',cmd('solo','PersonStanding','自由跳舞',true));decorate()
         $('#solo').onclick=()=>{state.pose='dance';close()}
@@ -510,6 +516,7 @@ export function interfaceFor(trees,state,api){
     const switches=h.controls.map(c=>`<label class="envSwitch">${c.label}<input id="room-${c.id}" ${c.colors?'type="color"':'type="checkbox" role="switch"'}></label>`).join('')
     const seats=h.locations.filter(l=>l.kind==='seat')
     panel('roomTools','SlidersHorizontal',h.room||h.site.name,`<div id="environment"><section>${switches}</section></div><div class="grid">${menu.map((p,i)=>cmd('indoor'+i,'',p.label)).join('')}${seats.length?cmd('pickChair','',state.meal?'选座享用'+state.meal:'选择座位'):''}${h.seats.length?cmd('readBook','BookOpen','自习选座'):''}${/形体|舞房/.test(h.room)?cmd('solo','PersonStanding','自由跳舞'):''}</div>`)
+    roomsLife.menu()
     if(h.stairs.length){
       $('#environment').insertAdjacentHTML('beforebegin',`<div class="grid stairLinks">${h.stairs.map(n=>cmd('stairs'+n,'Footprints',`走楼梯去 ${n} 楼`)).join('')}</div>`)
       decorate()
@@ -683,5 +690,5 @@ export function interfaceFor(trees,state,api){
     document.body.classList.toggle('onDeck',!!state.deck)
     audio.step(t,speed,state.mode!=='walk')
   }
-  return {panel,cmd,close,specialWarning,activities,notice,clearNotice,seeds,swans,life,invite,lesson,towerWind,hideWind,shortcut,update,talk,visitor,guard,directory,selectSeat,wish,auntie,campus,story,dinner,closed,chime:audio.chime,audio,soundtrack,interactAt,classroom,roomTools,commerce,hudControls}
+  return {panel,cmd,close,specialWarning,activities,notice,clearNotice,seeds,swans,life,invite,lesson,towerWind,hideWind,shortcut,update,talk,visitor,guard,directory,selectSeat,wish,auntie,campus,story,dinner,closed,chime:audio.chime,audio,soundtrack,interactAt,classroom,roomTools,roomsLife,commerce,hudControls}
 }

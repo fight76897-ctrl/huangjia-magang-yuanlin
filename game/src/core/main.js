@@ -567,6 +567,15 @@ async function boot(){
     const h=state.inside
     if(h?.stairs?.includes(to))enter(h.site,'楼梯间',h.floor,h.exit,false,to)
   }
+  let doorFade
+  function doorway(){
+    if(!load.hidden)return
+    ui.audio.event('door')
+    doorFade?.cancel()
+    if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      doorFade=canvas.animate([{opacity:1},{opacity:.04,offset:.38},{opacity:1}],{duration:300,easing:'ease-in-out'})
+    }
+  }
   function enter(site,room='',floor=1,exit=state.inside?.site===site?state.inside.exit:null,byWindow=false,stairTo=null){
     mp?.carpool.getOff(true)
     if(room===danceRoom&&(site.id!==3||floor!==1))room=''
@@ -577,6 +586,7 @@ async function boot(){
       start('window',{site,arrive:()=>{memory.set('late'+site.id);enter(site,room,floor,exit,true)}})
       return
     }
+    doorway()
     const parent=state.inside?.room
     if(site.id===1&&!stairTo)floor=room==='四楼赠书专区'?4:room==='三楼中文社科书库'?3:room?2:Math.max(2,floor)
     if([14,24,41].includes(site.id)&&room&&!stairTo)floor=room.startsWith('三楼')?3:room.startsWith('二楼')?2:1
@@ -617,6 +627,7 @@ async function boot(){
     if(state.deck)return enter(sites[state.deck.start.site],'',2)
     if(!state.inside)return
     const {site,room,floor,parent,exit}=state.inside
+    if(!room||state.inside.shop)doorway()
     if(state.inside.shop)return travel(shopDoor)
     if(room)return enter(site,room==='卫浴'?parent:room.startsWith('研讨室 ')?'研讨室':'',site.id===1?2:floor)
     travel(exit||site)
@@ -751,6 +762,7 @@ async function boot(){
   let mp,party,social,weapons,chat
   const ui=interfaceFor(trees,state,{clear,jump,travel,pose,photo:lens.open,overview:()=>aerial.open(),resize,enter,leave,sail,hangWish,crossGallery,changeMode,gender,hair,dress,look,applyLook,start,rest,climb,eat,sit,wear,rooftop,rooftops,freePlay,openStop,cats:cats.cats,multiplayer:()=>mp?.open(),party:()=>party?.open(),
     mapYaw(){camera.getWorldDirection(mapForward);return Math.atan2(mapForward.x,-mapForward.z)},
+    task:()=>quests?.current,
     mapGuards:()=>rules.wanted?pursuit.guards:null,mapFriends:()=>mp.remotes.count?mp.remotes.values():null,
     dinnerBlocked:()=>!!(named.companion||lens.active||rules.wanted||session||detention||dive),
     goDinner({site,room,floor,x,z}){
@@ -1389,6 +1401,7 @@ async function boot(){
     }
     const h=state.inside,story=ui.story
     ui.dinner.offer(offer)
+    ui.roomsLife.offer(offer)
     named.offer(offer)
     if(state.deck){
       for(const exit of state.deck.gallery.exits){

@@ -1,3 +1,5 @@
+#modal #roomLife{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,154px),1fr));gap:7px;margin-bottom:14px}
+#modal #roomLife .cmd{min-height:44px;white-space:normal}
 #game {
   --hud-scale:1;--hud-opacity:1;--hud-alpha:var(--hud-opacity);
   --hud-bg:rgba(12,32,37,.71);--hud-panel:rgba(13,35,39,.94);--hud-line:#ffffff52;

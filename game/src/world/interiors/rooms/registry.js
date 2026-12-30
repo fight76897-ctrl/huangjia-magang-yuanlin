@@ -17,6 +17,8 @@ import {staffRoom} from './staff.js'
 import {clinic} from './clinic.js'
 import {rotunda} from './rotunda.js'
 import {towerRoom} from './tower.js'
+import {roomActivities} from './activities.js'
+import {livedIn} from './lived-in.js'
 
 function arena(k,ctx){
   const {room,width,depth}=ctx
@@ -67,4 +69,6 @@ export function buildRoom(k,ctx){
   if(!hall&&(['staff','clinic','tower','fitness','rotunda','kitchen'].includes(roomType)||room.endsWith('报告厅')))publicRoom(k,ctx)
   if(!commercial&&!hall&&!dorm&&!library&&!teaching&&!['clinic','rotunda'].includes(roomType)&&!room.endsWith('报告厅'))k.sign(room,0,3.92,-depth+.32,4.33,.66,0,true)
   if(teaching)k.sign(room,0,ceiling-.53,depth-.32,4.33,.66,Math.PI,true)
+  roomActivities(ctx)
+  livedIn(k,ctx)
 }

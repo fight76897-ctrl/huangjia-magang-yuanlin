@@ -69,6 +69,8 @@ export function decorate(k,ctx){
   const [gx,gz]=ctx.guidePos,used=[]
   const busy=(x,z,a,b)=>{
     if(Math.abs(x)+a>W-.12||Math.abs(z)+b>D-.12)return true
+    // A teacher and a student can pass each other all the way up to the front wall.
+    if(teaching&&Math.abs(x)<1.05+a)return true
     if(Math.hypot(x-gx,z-gz)<1.5||Math.abs(x)<1.25&&z>D-4.8)return true
     for(const d of doors)if(Math.hypot(x-(d.x??99),z-(d.z??99))<1.35+a)return true
     for(const q of [...seats,...locations])if(Math.hypot(x-(q.x??99),z-(q.z??99))<.62+Math.max(a,b))return true

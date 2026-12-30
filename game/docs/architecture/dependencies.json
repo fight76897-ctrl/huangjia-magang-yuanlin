@@ -459,6 +459,10 @@
     "src/actors/avatar/avatar-mesh.js",
     "src/actors/avatar/avatar-student.js"
   ],
+  "src/gameplay/dormitory/room-life.js": [
+    "src/world/interiors/rooms/profile.js",
+    "src/world/map/places.js"
+  ],
   "src/gameplay/economy/commerce-wallet.js": [
     "src/gameplay/shopping/commerce-catalog.js"
   ],
@@ -1140,6 +1144,7 @@
     "src/actors/wardrobe/character-editor.js",
     "src/actors/wardrobe/character-look.js",
     "src/gameplay/dormitory/dorm.js",
+    "src/gameplay/dormitory/room-life.js",
     "src/gameplay/interaction/campus-rules.js",
     "src/gameplay/interaction/kitchen-garden.js",
     "src/gameplay/photography/album.js",
@@ -1426,6 +1431,7 @@
   "src/world/interiors/room-themes.js": [
     "src/shared/utils/draw.js"
   ],
+  "src/world/interiors/rooms/activities.js": [],
   "src/world/interiors/rooms/auditorium.js": [],
   "src/world/interiors/rooms/bathroom.js": [
     "src/world/interiors/rooms/palette.js"
@@ -1451,6 +1457,7 @@
   "src/world/interiors/rooms/kitchen.js": [
     "src/world/interiors/rooms/palette.js"
   ],
+  "src/world/interiors/rooms/lived-in.js": [],
   "src/world/interiors/rooms/lobby.js": [
     "src/world/interiors/rooms/palette.js"
   ],
@@ -1466,6 +1473,7 @@
     "src/world/buildings/library.js",
     "src/world/interiors/room-public.js",
     "src/world/interiors/room-reading.js",
+    "src/world/interiors/rooms/activities.js",
     "src/world/interiors/rooms/auditorium.js",
     "src/world/interiors/rooms/bathroom.js",
     "src/world/interiors/rooms/clinic.js",
@@ -1473,6 +1481,7 @@
     "src/world/interiors/rooms/dorm.js",
     "src/world/interiors/rooms/fitness.js",
     "src/world/interiors/rooms/kitchen.js",
+    "src/world/interiors/rooms/lived-in.js",
     "src/world/interiors/rooms/lobby.js",
     "src/world/interiors/rooms/rotunda.js",
     "src/world/interiors/rooms/staff.js",

@@ -1,5 +1,5 @@
 import {ambientPerson} from './named-actors.js'
-import {beat,studyPose} from '../animation/social-poses.js'
+import {beat,studyPose,reach} from '../animation/social-poses.js'
 import {eat,lunchRoute} from './dining-line.js'
 import {Ray} from 'three'
 import {contactImpact} from '../../physics/collision/life.js'
@@ -180,6 +180,14 @@ export function indoorLife(){
         person.talking=discuss>.18&&Math.floor(t/1.86)%2===i
         person.activity=discuss?'discussion':studyTogether?'reading':role==='dining'?'eating':role
         person.pose(t,role==='dining'?'lunch':role,range)
+        if(role==='roommate'&&i===0&&person.model&&!person.down){
+          const nap=beat(t%32,0,22,1.4),skin=person.model.skin
+          if(nap>.5)person.activity='napping'
+          skin.getObjectByName('Chest').rotateX(-nap*(.93+.023*Math.sin(t*1.9)))
+          skin.getObjectByName('Skull').rotateX(-nap*.53)
+          for(const side of [-1,1])reach(root,side,-side*.09,.735,-.51,side,-.32,-1,nap)
+          skin.userData.correctClothing?.()
+        }
         if(studyTogether)studyPose(person,t,i,discuss,true)
         if(role==='dining')eat(person,t)
         person.lastPose=t
