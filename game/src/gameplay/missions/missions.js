@@ -50,10 +50,12 @@ export function missions({scene,world,state,hero,camera,named,actors,ui,api,gara
   }
   const kit={scene,world,state,hero,camera,named,actors,ui,api,garage,rules,memory,account,gear,box,place,
     gates:arches,get phone(){return phone},mission:()=>current,touch:()=>document.body.classList.contains('hud-touch'),
-    available(what){
-      if(current){ui.notice(`先完成或放弃“${current.title}”，再开始${what}。`);return false}
-      if(rules.wanted){ui.notice('先甩掉保安再说。');return false}
-      if(state.activity||state.fall||state.air||state.boat||state.swim||state.lookout||state.deck||state.seat||state.rest){ui.notice('先回到地面站稳，再开始'+what+'。');return false}
+    available(what,silent=false){
+      // A scheduled invitation may not pre-empt a dinner, a phone screen or another interaction.
+      if(silent&&(state.paused||state.ride||state.meal||state.eating||state.phoneOpen||state.crowdFocus||state.hold||state.wheelOpen||state.emote||state.grabbed||named.companion||document.getElementById('overlay').open))return false
+      if(current){if(!silent)ui.notice(`先完成或放弃“${current.title}”，再开始${what}。`);return false}
+      if(rules.wanted){if(!silent)ui.notice('先甩掉保安再说。');return false}
+      if(state.activity||state.fall||state.air||state.boat||state.swim||state.lookout||state.deck||state.seat||state.rest){if(!silent)ui.notice('先回到地面站稳，再开始'+what+'。');return false}
       return true
     },
     begin(mission){
@@ -62,6 +64,7 @@ export function missions({scene,world,state,hero,camera,named,actors,ui,api,gara
     },
     clear(mission){
       if(current!==mission)return
+      mission.dispose?.()
       if(mission.id==='race'){
         boost=0;state.nitro=false;state.tune=1;drift.reset()
         nitro.b.hidden=true;tools.hidden=honk.b.hidden&&hat.b.hidden
@@ -213,7 +216,7 @@ export function missions({scene,world,state,hero,camera,named,actors,ui,api,gara
   return {update,key,phone,hand,account,gear,box,delivery,story,race,events,fight,orient,toys:toybox,street,drift,
     friendRace:(id,config,net,done)=>friendRace({kit,id,config,net,done,chime:ui.chime}),
     get current(){return current},
-    prompt:()=>current?.prompt?.()??null,
+    prompt:()=>current?current.prompt?.()??null:state.near?null:street.prompt(),
     damage:(type,v)=>current?.damage?.(type,v),
     caught(){current?.caught?.()},
     salute:t=>current?.salute?.(t),

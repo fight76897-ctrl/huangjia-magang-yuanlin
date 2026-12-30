@@ -250,6 +250,10 @@ export function createRemotePlayers({scene,world,effects={}}){
       a.ride.update(mode,t,speed,a.odo,i.s,env.night,i.br,{signedSpeed:i.rv?-speed:speed,lights:i.lt??undefined,roughness:.11})
       return
     }
+    // A bed also sets the legacy seated flag. Apply its explicit pose before the seat fallback.
+    if(i.st&&i.po==='lie'&&env.inside?.locations?.some(p=>p.kind==='bed')){
+      person.animate(t,a.phase,0,false,0,false,false,false,null,{pose:'lie',support:{height:i.sp??0}});return
+    }
     if(i.st){person.animate(t,a.phase,0,false,0,false,false,true,floor,null);return}
     const heading=-a.yaw,dx=root.position.x-a.px,dz=root.position.z-a.pz,length=Math.hypot(dx,dz)
     const forward=length>1e-4?(dx*Math.sin(heading)-dz*Math.cos(heading))/length:1

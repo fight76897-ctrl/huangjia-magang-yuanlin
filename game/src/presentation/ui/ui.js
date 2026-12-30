@@ -645,8 +645,9 @@ export function interfaceFor(trees,state,api){
   const hudControls=hud({state,api,actions})
   const atlas=maps(trees,state,api,campus)
   const fireButton=$('#tankFire')
-  const alert=document.createElement('div'),alertText=document.createElement('span')
-  alert.id='securityStatus';alert.hidden=true;alert.append(icon('ShieldAlert'),alertText);$('#game').append(alert)
+  const alert=document.createElement('div'),alertText=document.createElement('span'),stars=document.createElement('span')
+  stars.id='securityStars';stars.setAttribute('aria-hidden','true');stars.hidden=true
+  alert.id='securityStatus';alert.hidden=true;alert.append(icon('ShieldAlert'),stars,alertText);$('#game').append(alert)
   function shortcut(key){
     if(dialog.open){if(key===focused)close();return}
     actions[key]?.()
@@ -657,6 +658,8 @@ export function interfaceFor(trees,state,api){
     fireButton.hidden=!state.tank
     fireButton.disabled=!state.saluteReady
     alert.hidden=!state.securityLabel
+    const count=state.securityStars||0
+    if(stars.textContent.length!==count){stars.hidden=!count;stars.textContent='★'.repeat(count)}
     alert.classList.toggle('warning',!!state.securityWarning)
     if(!alert.hidden&&alertText.textContent!==state.securityLabel)alertText.textContent=state.securityLabel
     const riding=boat||state.mode!=='walk'

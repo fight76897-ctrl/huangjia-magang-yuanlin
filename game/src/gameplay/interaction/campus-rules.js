@@ -1,3 +1,9 @@
+import {lanes,nearPath} from '../../world/map/layout.js'
+
+const footpaths=lanes.filter(l=>l.foot&&l.width<=4)
+const onSidePath=state=>state.mode==='walk'&&state.speed>1&&!state.air&&!state.ride&&!state.fall&&
+  !state.deck&&!state.swim&&!state.boat&&footpaths.some(path=>nearPath(path,state.pos.x,state.pos.z))
+const garmentKeys=['layer','outer','lower','tint','pantsTint','design']
 const warningAt=10,pursuitAt=15,backupEvery=2,maxOfficers=5
 const staffing=count=>count<pursuitAt?0:Math.min(maxOfficers,1+Math.floor((count-pursuitAt)/backupEvery))
 // Fists warn a punch sooner, and bring a squad that can close a ring.
@@ -8,7 +14,8 @@ const brawlWarningAt=9,brawlSquad=3
 export function campusRules(memory,pursuit,notice){
   const incidents=new Map()
   let wanted=!!memory.get('security:wanted'),far=0,ban=memory.get('security:ban')||0
-  let nearest=Infinity
+  let nearest=Infinity,hidden=0,sidePath=0
+  function resetEscape(){far=hidden=sidePath=0}
   // Whether the case is about a fight; one chance per chase to wriggle free.
   let fist=!!memory.get('security:fist'),holding=false,struggled=false,grace=0
   const squad=()=>{const n=staffing(count);return fist&&n?Math.max(brawlSquad,n):n}
@@ -23,7 +30,7 @@ export function campusRules(memory,pursuit,notice){
     expire(t)
     const repeat=incidents.has(person)
     incidents.set(person,t)
-    far=0
+    resetEscape()
     if(repeat)return
     fist=false
     count++
@@ -41,7 +48,7 @@ export function campusRules(memory,pursuit,notice){
     const before=count,squadBefore=squad()
     for(let i=0;i<weight;i++)incidents.set({},t)
     count=wanted?count+weight:incidents.size
-    far=0;fist=true;memory.set('security:fist',true)
+    resetEscape();fist=true;memory.set('security:fist',true)
     if(count<pursuitAt){
       if(before<brawlWarningAt&&count>=brawlWarningAt)notice('再动手就要叫保安了！')
       return
@@ -53,7 +60,7 @@ export function campusRules(memory,pursuit,notice){
     }else if(squad()>squadBefore)notice(`增援赶到，已有 ${squad()} 名保安在围堵。`)
   }
   function settle(caught){
-    incidents.clear();wanted=false;far=count=0
+    incidents.clear();wanted=false;count=0;resetEscape();nearest=Infinity;grace=0
     holding=struggled=false
     const fought=fist
     fist=false;memory.set('security:fist',false)
@@ -93,10 +100,14 @@ export function campusRules(memory,pursuit,notice){
       }
       return arrest(officer)
     }
-    far=Number.isFinite(distance)&&distance>28?far+dt:0
-    if(far>=8){settle(false);return {label:''}}
+    const outdoors=!state.inside&&Number.isFinite(distance)
+    far=outdoors&&distance>28?far+dt:0
+    hidden=state.inside&&!state.inside.stairTo?hidden+dt:0
+    sidePath=outdoors&&distance>16&&onSidePath(state)?sidePath+dt:0
+    if(far>=8||hidden>=6||sidePath>=4){settle(false);return {label:''}}
     if(grabbing>.1)return {label:`${officers} 名保安追捕 · 已到车旁，即将拦下`,warning:true}
-    const detail=far?`脱离还需 ${Math.ceil(8-far)} 秒`:Number.isFinite(distance)?`最近 ${Math.ceil(distance)} 米`:'正在搜寻'
+    const detail=hidden?`室内躲避 ${Math.ceil(6-hidden)} 秒`:sidePath&&4-sidePath<=8-far?`小路脱身 ${Math.ceil(4-sidePath)} 秒`:
+      far?`脱离还需 ${Math.ceil(8-far)} 秒`:Number.isFinite(distance)?`最近 ${Math.ceil(distance)} 米`:'正在搜寻'
     return {label:`${officers} 名保安追捕 · ${detail}`}
   }
   function arrest(officer){
@@ -104,14 +115,19 @@ export function campusRules(memory,pursuit,notice){
     settle(true);return result
   }
   // Out of the officer's grip: a moment's head start, and no second chance.
-  function breakFree(t){holding=false;grace=t+2.5;far=0}
+  function breakFree(t){holding=false;grace=t+2.5;resetEscape()}
+  function changeOutfit(inside,before,after){
+    if(!wanted||holding||inside?.site?.type!=='dorm'||!inside.room?.endsWith(' 宿舍'))return false
+    if(!garmentKeys.some(key=>before[key]!==after[key]))return false
+    settle(false);return true
+  }
   // A disguise only works when nobody stands close enough to look under it.
   function slip(){
     if(!wanted)return 'none'
     if(nearest<10)return 'near'
     settle(false);return 'gone'
   }
-  return {report,brawl,update,slip,arrest,breakFree,get banned(){return Math.ceil(ban)},get wanted(){return wanted},get count(){return count},get officers(){return squad()}}
+  return {report,brawl,update,slip,changeOutfit,arrest,breakFree,get banned(){return Math.ceil(ban)},get wanted(){return wanted},get count(){return count},get officers(){return squad()}}
 }
 
 export const specialCode='unaaaaaax'

@@ -6,6 +6,7 @@ import {stops} from '../narrative/characters/named-profiles.js'
 import {bridgeVault,lakeJump,lakeWade,lakeExit,lakeReturn,canSwim} from '../physics/movement/lake-entry.js'
 import {railVaultPose} from '../actors/animation/rail-vault.js'
 import {campusSocial} from '../actors/npc/campus-social.js'
+import {campusRhythm} from '../actors/npc/campus-rhythm.js'
 import {clubActivities,createClubGames,isClubGame} from '../gameplay/sports/club-games.js'
 import {tennisCourt} from '../gameplay/sports/court/racket-match.js'
 import {settleEvent} from '../gameplay/social/student-union.js'
@@ -54,7 +55,7 @@ import {traffic,roadVehicles} from '../vehicles/traffic/traffic.js'
 import {stairwell} from '../world/interiors/stairwell.js'
 import {buildRooftops,rooftops} from '../world/interiors/rooftop.js'
 import {buildExercise,exerciseSession} from '../gameplay/sports/exercise.js'
-import {wardrobe,deskDecor} from '../gameplay/dormitory/dorm.js'
+import {wardrobe,deskDecor,outfits} from '../gameplay/dormitory/dorm.js'
 import {dining} from '../gameplay/dormitory/eating.js'
 import { interfaceFor } from '../presentation/ui/ui.js'
 import { studyDesk } from '../gameplay/study/study.js'
@@ -183,15 +184,24 @@ async function boot(){
     if(lookData.lower!=null&&lower!==lookData.lower){lookData.lower=lower;memory.set('lower',lower)}
   }
   gender(!!memory.get('female'))
-  const look=()=>sanitize(lookData,!!memory.get('female'))
+  function look(){
+    const data=sanitize(lookData,!!memory.get('female')),shirt=memory.get('shirt')
+    if(!data.tint&&shirt&&outfits[shirt])data.tint=outfits[shirt][1]
+    return data
+  }
   const stored=Object.fromEntries(Object.keys(fields).map(k=>[k,memory.get(k)]))
   Object.assign(lookData,sanitize(stored,!!memory.get('female')))
   function applyLook(next){
-    const outfit=sanitize(next,!!memory.get('female'))
+    const before=look(),outfit=sanitize(next,!!memory.get('female'))
     for(const [key,value] of Object.entries(outfit)){lookData[key]=value;memory.set(key,value)}
     clothes.wear(0)
+    rules.changeOutfit(state.inside,before,look())
   }
-  function wear(index){lookData.tint=0;memory.set('tint',0);clothes.wear(index)}
+  function wear(index){
+    const before=look()
+    lookData.tint=0;memory.set('tint',0);clothes.wear(index)
+    rules.changeOutfit(state.inside,before,look())
+  }
   function hair(style){
     if(!Number.isInteger(style)||style<0||style>=cuts[+!!memory.get('female')].length)return
     hero.root.getObjectByName('Portrait').userData.hair=style;memory.set('hair',style)
@@ -199,7 +209,9 @@ async function boot(){
   function dress(key,value){
     if(!['layer','lower'].includes(key)||!Number.isInteger(value)||value<0||value>(key==='layer'?7:4))return
     if(key==='lower')value=lowerFor(value,!!memory.get('female'))
+    const before=look()
     hero.root.getObjectByName('Portrait').userData[key]=value;memory.set(key,value)
+    rules.changeOutfit(state.inside,before,look())
   }
   const guide=student(scene,0x74aaa6,0x335964),auntie=shopKeeper(scene)
   let host=guide
@@ -556,6 +568,7 @@ async function boot(){
     standUp()
     state.fall=null;invulnerableUntil=t+.35
     if(state.inside){
+      mp?.detachRoom(state.inside.scene)
       residents.leave();scene.add(hero.root);host.root.removeFromParent();state.inside.dispose();state.inside=null
     }
     state.near=null;state.boat=state.swim=state.canSail=false;state.lookout=false;state.deck=null;state.arrival=null;eyeFloor=0
@@ -769,7 +782,7 @@ async function boot(){
     task:()=>quests?.current,
     mainStory:()=>quests.story.journal(),
     mapGuards:()=>rules.wanted?pursuit.guards:null,mapFriends:()=>mp.remotes.count?mp.remotes.values():null,
-    dinnerBlocked:()=>!!(named.companion||lens.active||rules.wanted||session||detention||dive),
+    dinnerBlocked:()=>!!(named.companion||lens.active||rules.wanted||session||detention||dive||quests?.current?.streetId),
     goDinner({site,room,floor,x,z}){
       enter(sites[site],room,floor);pos.set(x,0,z);state.yaw=heading=Math.PI/2;lastHud=-1
     },
@@ -898,6 +911,7 @@ async function boot(){
     eyeFloor=pos.y;hero.root.rotation.y=-heading;lastHud=-1
   }
   quests=missions({scene,world,state,hero,camera,named,actors,ui,garage,rules,place,chat,raceFriends:game=>{ui.close();party.open(game)},api:{clear,changeMode,travel,enter,openStop,
+    streetSeatFree:()=>!mp.carpool.passengers.length,
     photo:()=>lens.open('photo'),
     turn(x,y){if(state.paused)return;state.yaw+=x;pitch=clamp(pitch+y,-.8,.94)},
     bump(kept){motion.scale(kept);shake(.35,'thud')},
@@ -937,6 +951,7 @@ async function boot(){
     if(session?.simulation||!state.phoneOpen||e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.target.closest?.('input,textarea,select,[contenteditable]'))return special.reset()
     if(special.press(e.code,e.timeStamp)){e.preventDefault();e.stopImmediatePropagation()}
   },true)
+  const rhythm=campusRhythm({scene,world,state,ui})
   openStop(firstStop)
   addEventListener('hashchange',()=>openStop(location.hash.slice(1)))
   addEventListener('resize',resize);addEventListener('blur',clear)
@@ -1531,6 +1546,7 @@ async function boot(){
           else pet()
         })
       }
+      rhythm.offer(offer)
       if(!state.near)crowd.people.forEach(s=>{if(s.root.visible&&!s.down&&!s.riding)offer(s.root.position,2.7,s.visitor!=null?'和国际访客交谈':'交谈',()=>s.visitor!=null?ui.visitor(s.visitor):ui.talk(s.role,s))})
       if(state.mode==='walk'){
         const v=garage.nearest(pos)
@@ -1616,6 +1632,7 @@ async function boot(){
     vegetableGarden.update(t,state.raining)
     plants(t,dt,state)
     if(!state.inside)nature(t,dt,state)
+    rhythm.update(t,dt)
     state.crowdFocus=lens.active||aerial.active?camera.position:null
     shadows.update(t,camera)
     if(aerial.active){
@@ -1703,6 +1720,7 @@ async function boot(){
     quests.update(t,dt,speed)
     const enforcement=rules.update(t,dt,state)
     state.securityLabel=enforcement.label
+    state.securityStars=rules.wanted?rules.officers:0
     state.securityWarning=enforcement.warning
     if(enforcement.grab)social.grab(enforcement.officer)
     if(enforcement.caught){

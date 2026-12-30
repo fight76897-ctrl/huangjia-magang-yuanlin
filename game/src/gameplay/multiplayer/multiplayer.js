@@ -6,6 +6,7 @@ import {createRoomManager} from './webrtc-room.js'
 import {createRemotePlayers,makeTextSprite} from './remote-players.js'
 import {createRoomView} from './room-view.js'
 import {createCarpool} from './carpool.js'
+import {setWeather} from '../../presentation/weather/environment.js'
 import './multiplayer.css'
 
 const NAME_KEY='smu:mp-name'
@@ -87,7 +88,9 @@ export function createMultiplayer({scene,world,hero,state,look,ui,bridge,getLift
     },
     onWorld(msg){
       if(Number.isFinite(msg.h))state.hour=msg.h
-      if(Number.isInteger(msg.w))state.weather=msg.w
+      // Legacy hosts only send the preset. Current hosts can also tune its sliders.
+      setWeather(state,msg.w)
+      for(const k of ['rain','wind','fog'])if(Number.isFinite(msg[k])&&msg[k]>=0&&msg[k]<=1)state[k]=msg[k]
       if(typeof msg.sc==='boolean')state.syncClock=msg.sc
     }
   })
@@ -187,7 +190,8 @@ export function createMultiplayer({scene,world,hero,state,look,ui,bridge,getLift
     }
     if(room.role==='host'&&t-lastWorld>=1.2){
       lastWorld=t
-      room.sendWorld({h:+curState.hour.toFixed(3),w:curState.weather,sc:!!curState.syncClock})
+      room.sendWorld({h:+curState.hour.toFixed(3),w:curState.weather,sc:!!curState.syncClock,
+        rain:curState.rain,wind:curState.wind,fog:curState.fog})
     }
     remotes.update(t,dt,environment(curState))
     emit('frame',{t,dt,state:curState})
@@ -212,6 +216,11 @@ export function createMultiplayer({scene,world,hero,state,look,ui,bridge,getLift
   room.setName(loadName())
 
   return {open,update,after,room,remotes,carpool,view,session,effects,on,emit,
+    detachRoom(scene){
+      // These objects outlive the room and own reusable avatar textures and labels.
+      if(remotes.group.parent===scene)remotes.group.removeFromParent()
+      if(tag?.parent===scene)tag.removeFromParent()
+    },
     handle(fn){handlers.push(fn)},
     send:(kind,data,to)=>room.sendEvent(kind,data,to),
     roomKey:roomKeyOf,sprite:makeTextSprite,

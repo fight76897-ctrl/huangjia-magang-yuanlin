@@ -124,6 +124,13 @@
     "src/actors/wardrobe/stature.js",
     "src/world/map/layout.js"
   ],
+  "src/actors/npc/campus-rhythm.js": [
+    "src/actors/animation/avatar-gait.js",
+    "src/actors/npc/evade.js",
+    "src/actors/npc/named-actors.js",
+    "src/shared/utils/draw.js",
+    "src/world/map/layout.js"
+  ],
   "src/actors/npc/campus-social.js": [
     "src/actors/animation/avatar-gait.js",
     "src/actors/animation/npc-motion.js",
@@ -309,6 +316,7 @@
     "src/actors/animation/rail-vault.js",
     "src/actors/avatar/avatar-runtime.js",
     "src/actors/npc/athletes.js",
+    "src/actors/npc/campus-rhythm.js",
     "src/actors/npc/campus-social.js",
     "src/actors/npc/crowds.js",
     "src/actors/npc/indoor-life.js",
@@ -471,7 +479,9 @@
     "src/vehicles/bicycle/cycling.js",
     "src/world/map/layout.js"
   ],
-  "src/gameplay/interaction/campus-rules.js": [],
+  "src/gameplay/interaction/campus-rules.js": [
+    "src/world/map/layout.js"
+  ],
   "src/gameplay/interaction/kitchen-garden.js": [
     "src/actors/avatar/avatar-mesh.js",
     "src/world/map/layout.js"
@@ -503,6 +513,7 @@
     "src/actors/npc/campus-couples.js",
     "src/actors/npc/named-actors.js",
     "src/actors/wardrobe/stature.js",
+    "src/gameplay/missions/street-events.js",
     "src/world/map/layout.js"
   ],
   "src/gameplay/missions/events.js": [
@@ -588,6 +599,23 @@
     "src/vehicles/traffic/traffic.js",
     "src/world/map/layout.js"
   ],
+  "src/gameplay/missions/street-event-rules.js": [
+    "src/world/map/layout.js",
+    "src/world/map/routes.js"
+  ],
+  "src/gameplay/missions/street-events.js": [
+    "src/actors/animals/feline-runtime.js",
+    "src/actors/animation/avatar-gait.js",
+    "src/actors/avatar/avatar-mesh.js",
+    "src/actors/npc/named-actors.js",
+    "src/actors/player/people.js",
+    "src/gameplay/missions/street-event-rules.js",
+    "src/gameplay/multiplayer/seat-poses.js",
+    "src/gameplay/multiplayer/seats.js",
+    "src/vehicles/scooter/board-scooter.js",
+    "src/vehicles/traffic/traffic.js",
+    "src/world/map/layout.js"
+  ],
   "src/gameplay/missions/toys.js": [
     "src/actors/avatar/avatar-mesh.js",
     "src/actors/npc/torch.js",
@@ -617,7 +645,8 @@
     "src/gameplay/multiplayer/multiplayer.css",
     "src/gameplay/multiplayer/remote-players.js",
     "src/gameplay/multiplayer/room-view.js",
-    "src/gameplay/multiplayer/webrtc-room.js"
+    "src/gameplay/multiplayer/webrtc-room.js",
+    "src/presentation/weather/environment.js"
   ],
   "src/gameplay/multiplayer/remote-players.js": [
     "src/actors/animation/avatar-gait.js",

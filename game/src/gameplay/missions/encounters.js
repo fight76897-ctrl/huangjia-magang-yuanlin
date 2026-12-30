@@ -6,6 +6,7 @@ import {ground,canStep} from '../../world/map/layout.js'
 import {gaitPhase} from '../../actors/animation/avatar-gait.js'
 import {modelFor} from '../../actors/npc/named-actors.js'
 import {stranger} from '../../actors/npc/campus-couples.js'
+import {streetEvents,streetIds} from './street-events.js'
 
 export const landmarks=[['图书馆',6,-493],['行政楼',3,-378],['春华堂',60,-277],['秋实堂',-99,-286],['综合馆',432,-37],['如意坊',447,-435],['陶然轩',351,-425],['凌云塔',174,-503],['北大门',2,4],['春草园',374,-505],['田径场',560,-211]]
 // Which way a place lies for somebody looking along `yaw`.
@@ -25,9 +26,10 @@ const mornings={id:'eight',place:['春华堂一栋',59,-249]}
 
 export function encounters(kit){
   const {scene,state,ui,memory,account}=kit
+  const events=streetEvents(kit)
   let wait=70+Math.random()*50,last='',actor=null,eight=-1
   const title=()=>kit.hero.female??state.memory.get('female')?'学姐':'学长'
-  const idle=()=>!kit.mission()&&!kit.rules.wanted&&state.mode==='walk'&&!state.inside&&!state.activity&&!state.seat&&!state.rest&&!state.swim&&!state.boat&&!state.air&&!state.fall&&!state.aerial&&!state.deck&&!state.lookout&&!state.photo&&!state.quiet&&!kit.phone.shown&&!document.querySelector('#overlay')?.open
+  const idle=()=>state.mode==='walk'&&!state.inside&&!state.aerial&&!state.photo&&!state.quiet&&!kit.phone.shown&&kit.available('街头事件',true)
   function leave(){if(actor)actor.off=true}
   function talk(e,extra){
     state.paused=true
@@ -89,13 +91,21 @@ export function encounters(kit){
     kit.begin(mission)
   }
   return {
-    try:id=>appear(asks.find(a=>a.id===id)),
+    try(id){const ask=asks.find(a=>a.id===id);if(ask&&!actor&&!events.active&&idle())appear(ask)},
+    offer:id=>!actor&&events.offer(id),prompt:events.prompt,get active(){return !!actor||events.active},
     update(t,dt){
+      events.update(t,dt)
+      if(events.active)return
       if(actor)return walk(t,dt)
       if(!idle()||state.near)return // never in front of somebody or something the player is about to use
-      morning();wait-=dt
+      morning()
+      if(kit.mission())return
+      wait-=dt
       if(wait>0)return
       wait=95+Math.random()*90
-      const list=asks.filter(a=>a.id!==last),e=list[Math.floor(Math.random()*list.length)];last=e.id;appear(e)
+      const list=[...asks.map(a=>a.id),...streetIds].filter(id=>id!==last&&(id!=='umbrella'||state.raining))
+      const id=list[Math.floor(Math.random()*list.length)],ask=asks.find(a=>a.id===id)
+      if(ask){last=id;appear(ask)}
+      else if(events.offer(id))last=id
     }}
 }
