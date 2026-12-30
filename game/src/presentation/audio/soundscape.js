@@ -2,7 +2,7 @@ import {score,trackFor} from './score.js'
 import {rainAmount,stormPhase,nearestShore,campusEmitters} from '../lighting/sky.js'
 import {entrance,stadium} from '../../world/map/layout.js'
 
-export const volumeDefaults={ambient:.5,footsteps:.53,motor:.54,rain:.54,music:.28,effects:.58}
+export const volumeDefaults={ambient:.5,footsteps:.53,motor:.54,rain:.54,music:.28,effects:.58,radio:.32}
 const defaults=volumeDefaults
 const dining=[14,24,41].map(id=>entrance(id)),bells=[2,3,5,16,21].map(id=>entrance(id))
 const courts=[{x:-320,z:-549},{x:621,z:-180},{x:619,z:-249}]
@@ -96,7 +96,7 @@ export function soundscape(state={},createScore=score){
     if(selected===undefined&&lastMix===-Infinity)return
     const index=selected===undefined?trackFor(state):selected
     dialogue()
-    return mixer.select(volume('music')?index:null,state)
+    return mixer.select(index,state)
   }
   function select(index){
     selected=index

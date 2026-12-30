@@ -21,6 +21,7 @@ import {toys} from './toys.js'
 import {encounters} from './encounters.js'
 import {phoneHand} from './phone-hand.js'
 import {createDrift} from '../../vehicles/drift.js'
+import {createRadio} from '../../presentation/audio/radio.js'
 import {characterQuests,questStyle} from '../quests/chains.js'
 import '../quests/quests.css'
 import './missions.css'
@@ -32,6 +33,7 @@ export function missions({scene,world,state,hero,camera,named,actors,ui,api,gara
   const {memory}=state,account=ui.commerce.account,gear=gearStore(undefined,fitCar,()=>state.progress?.level??1),box=inbox()
   const light=beacon(scene),arrows=trailMarks(scene),bag=deliveryBox(hero),arches=gates(scene),ribbon=rainbow(scene),dust=sparks(scene,420,.26),show=fireworks(scene,{chime:ui.chime,event:ui.audio.event})
   const drift=createDrift({scene,state,hero,ui,flames:dust})
+  const radio=createRadio(state)
   const route=routes(),customRoute=routes(),target={x:0,z:0}
   let current=null,phone,carrying=false,boost=0,horn=0,lastRoute=null,routeAt=-Infinity,now=0,hooked=null
 
@@ -140,7 +142,7 @@ export function missions({scene,world,state,hero,camera,named,actors,ui,api,gara
     if(code==='KeyU'){phone.toggle();return true}
     if(code==='KeyN')return useNitro()
     if(code==='KeyK')return useHorn()
-    return false
+    return radio.key(code)
   }
 
   // --------------------------------------------------------------- every frame
@@ -212,7 +214,7 @@ export function missions({scene,world,state,hero,camera,named,actors,ui,api,gara
     ribbon.update(t,state.pos,-hero.root.rotation.y,speed,gear.has('trail')&&!state.inside&&state.mode!=='walk'&&!state.tank)
     events.watch(dt)
     if(t-drawAt>.09||t<drawAt){
-      drawAt=t;draw();phone.tick()
+      drawAt=t;draw();phone.tick();radio.tick(t)
       const drive=driving()
       const bottles=gear.count('nitro')+(state.mode==='car'||state.mode==='scooter'?drift.stock:0)
       nitro.b.hidden=!canBoost()||!bottles;nitro.n.textContent=bottles

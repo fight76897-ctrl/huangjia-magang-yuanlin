@@ -43,7 +43,7 @@ function sceneFor(state,panel,phase){
   if(state.securityStars>0||state.wanted||activity==='detention')return 'chase'
   if(panel==='ending'||state.ending||storyPanels.has(panel)&&state.memory?.get('unsigned:chapter')>=6)return 'ending'
   if(storyPanels.has(panel)||state.storyActive||state.memory?.get('order:phase')>0)return 'story'
-  if(car&&radioStation&&lists.has('station:'+radioStation))return 'station:'+radioStation
+  if(car&&!activity&&radioStation&&lists.has('station:'+radioStation))return 'station:'+radioStation
   if(panel==='dinner'||state.inside?.site?.type==='food'&&hour>=16&&hour<20)return 'evening'
   if(panel==='dinnerAlbum'||panel==='album')return 'ending'
   if(panel==='medical'||state.seat||state.inside?.site?.type==='library'||/自习|阅览/.test(state.inside?.room))return 'rain'
@@ -100,12 +100,13 @@ function loopPoints(source,clip){
 }
 
 export function score(ctx,buses,load=readAudio){
-  const music=ctx.createGain(),voices=new Set(),layers=new Map(),last=new Map()
+  const music=ctx.createGain(),radio=ctx.createGain(),voices=new Set(),layers=new Map(),last=new Map()
   const pending=new Map(),buffers=new Map(),unavailable=new Set(),jobs=new Set()
   const playlist=rotation()
   let gap,panelDuck=false,sceneDuck=false
   let active=null,outgoing=null,requested=null,generation=0,revision=0,disposed=false,duckers=0,bytes=0
   music.connect(buses.music)
+  radio.connect(buses.radio??buses.music)
 
   // Decode on first use. Active nodes keep their own buffer even after LRU eviction.
   function decode(file){
@@ -145,6 +146,7 @@ export function score(ctx,buses,load=readAudio){
     duckers+=delta
     const lower=duckers>0||panelDuck||sceneDuck
     music.gain.setTargetAtTime(lower?10**(-10/20):1,ctx.currentTime,lower?.035:.14)
+    if(buses.radio)radio.gain.setTargetAtTime(lower?10**(-10/20):1,ctx.currentTime,lower?.035:.14)
   }
   function dialogue(on){
     if(sceneDuck===on||disposed)return
@@ -190,7 +192,7 @@ export function score(ctx,buses,load=readAudio){
       const track=tracks[candidate],buffer=await decode(track.file)
       if(disposed||token!==revision)return
       if(!buffer)continue
-      const v=voice(buffer,music),now=ctx.currentTime
+      const v=voice(buffer,String(key).startsWith('station:')?radio:music),now=ctx.currentTime
       try{
         loopPoints(v.source,track);v.source.loop=!roam
         v.level.gain.setValueAtTime(0,now);v.level.gain.linearRampToValueAtTime(1,now+crossfade)
@@ -216,7 +218,9 @@ export function score(ctx,buses,load=readAudio){
     const contextual=request?.index===index&&request!=null
     const lower=contextual&&request.dialogue
     if(lower!==panelDuck){panelDuck=lower;duck()}
-    const key=tracks[index]?(contextual?request.key:tracks[index].scene??index):null
+    const selected=tracks[index]?(contextual?request.key:tracks[index].scene??index):null
+    const bus=String(selected).startsWith('station:')?'radio':'music'
+    const key=state?.volumes?.[bus]===0?null:selected
     if(key===requested)return
     clearTimeout(gap);requested=key;revision++
     if(key===null){switchMusic(null,.3);return}
@@ -291,7 +295,7 @@ export function score(ctx,buses,load=readAudio){
   }
   function dispose(){
     if(disposed)return
-    silence();disposed=true;music.disconnect();buffers.clear();pending.clear();last.clear()
+    silence();disposed=true;music.disconnect();radio.disconnect();buffers.clear();pending.clear();last.clear()
   }
   return {select,cue,sound,event:sound,layer,dialogue,ready,silence,dispose}
 }

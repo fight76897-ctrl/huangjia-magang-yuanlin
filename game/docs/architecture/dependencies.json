@@ -562,6 +562,7 @@
     "src/gameplay/quests/chains.js",
     "src/gameplay/quests/quests.css",
     "src/gameplay/shopping/wrap-shop.js",
+    "src/presentation/audio/radio.js",
     "src/presentation/phone/phone-apps.js",
     "src/presentation/phone/phone.js",
     "src/vehicles/car/car-models.js",
@@ -1191,6 +1192,12 @@
   "src/presentation/audio/credits.js": [
     "src/presentation/audio/audio.json",
     "src/presentation/audio/special.json"
+  ],
+  "src/presentation/audio/radio-program.js": [],
+  "src/presentation/audio/radio.css": [],
+  "src/presentation/audio/radio.js": [
+    "src/presentation/audio/radio-program.js",
+    "src/presentation/audio/radio.css"
   ],
   "src/presentation/audio/score.js": [
     "src/presentation/audio/audio.json",
