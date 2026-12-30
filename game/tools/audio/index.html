@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>校园录音室 · 试听台</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.6 system-ui,sans-serif;background:#f4f6f3;color:#1a302e}main{max-width:1100px;margin:auto;padding:28px 18px}h1{margin:0}header{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}a{color:#106357}h2{margin:0;font-size:17px}select,button{border:1px solid #a2b8af;background:white;color:inherit;font:inherit;border-radius:5px;max-width:100%;padding:6px 10px}button{background:#155747;color:white;border:none;cursor:pointer}button:disabled{opacity:.4}article{border-top:1px solid #c7d4cf;margin:20px 0;padding-top:14px}.compare{display:grid;grid-template-columns:1fr 1fr;gap:22px}.track{display:grid;align-content:start;gap:8px;min-width:0}audio{width:100%}small{color:#51675d;overflow-wrap:anywhere}output{font-variant-numeric:tabular-nums}summary{cursor:pointer}details{margin-top:24px}table{width:100%;border-collapse:collapse}th,td{padding:7px;text-align:left;border-bottom:1px solid #c7d4cf}td:last-child{font-size:14px}td audio{min-width:220px}section{overflow:auto}@media(max-width:650px){.compare{grid-template-columns:1fr}h1{font-size:26px}}
+</style>
+<main><header><h1>校园录音室</h1><a href="/">返回校园</a></header><p id="count"></p><div id="tracks"></div>
+<details><summary>音效样本与循环位置</summary><section><table><thead><tr><th>声音</th><th>旧版</th><th>新版</th><th>采样帧</th></tr></thead><tbody id="effects"></tbody></table></section></details></main>
+<script type="module" src="./listen.js"></script></html>

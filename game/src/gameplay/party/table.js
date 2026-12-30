@@ -3,6 +3,9 @@
 // just draws it and sends back what they do.
 import * as T from 'three'
 import './table.css'
+import {seeded} from './arena.js'
+import {tableAI} from './tour.js'
+import {guide,watchTools} from './tour-ui.js'
 
 export const seatColors=['#ef5b5b','#4d8ef0','#f3b23c','#4fb46a','#a06be0','#27bcbc','#f07ab0','#97a355']
 const REWARD=[120,60,30]
@@ -12,6 +15,8 @@ export function createTable(kit,game,config,net,done){
   const authority=config.authority===config.selfId
   const seats=config.players.map((p,index)=>({...p,index,bot:!!p.bot}))
   const me=Math.max(0,seats.findIndex(p=>p.id===config.selfId))
+  const ai=tableAI(config.seed,config.options?.level),tour=done.tour
+  let lesson,watch,fast=false,following=-1,turns=0
   const names=i=>i===me?'我':seats[i]?.name??'同学'
 
   const root=document.createElement('section');root.id='partyTable';root.dataset.game=game.id
@@ -24,6 +29,19 @@ export function createTable(kit,game,config,net,done){
   el('header b').textContent=game.name
   el('.tb-exit').onclick=()=>kit.finish()
   el('.tb-help').onclick=()=>rules(!card.dataset.show)
+  if(tour){
+    root.classList.add('tour-table')
+    const tools=document.createElement('div');tools.className='tour-table-tools';root.append(tools)
+    lesson=guide(root,game,tour,game.rules,tools,kit.finish)
+    el('.tb-help').textContent=tour.online?'规则':'暂停'
+    el('.tb-help').title=tour.online?'回顾规则':'暂停和回顾'
+    el('.tb-help').onclick=()=>{if(!over)lesson.review()}
+    watch=watchTools(tools,()=>{
+      const live=last?.alive??[]
+      following=live[(live.indexOf(following)+1)%live.length]??-1
+      highlight()
+    },()=>fast=canFast()&&!fast)
+  }
 
   function rules(show){
     if(!show){delete card.dataset.show;return}
@@ -47,7 +65,8 @@ export function createTable(kit,game,config,net,done){
     center:el('.tb-center'),hand:el('.tb-hand'),actions:el('.tb-actions'),
     color:i=>seatColors[i%seatColors.length],
     send(action){
-      if(over)return
+      if(over||lesson?.paused)return
+      if(lesson?.showing)lesson.hide()
       if(authority)play(me,action)
       else net.send({t:'act',action,sid:config.sid},config.authority)
     },
@@ -64,6 +83,14 @@ export function createTable(kit,game,config,net,done){
 
   // ---------------------------------------------------------------- drawing
   let last=null,seen=0,deadline=0,over=false,leaving=false
+  const canFast=()=>authority&&!over&&!!last?.seats?.[me]?.out&&seats.every((s,i)=>s.bot||last.seats[i]?.out)
+  function highlight(){
+    const watching=last?.seats?.[me]?.out&&!over
+    if(watching&&!last.alive.includes(following))following=last.alive[0]??-1
+    for(const [i,li] of [...seatList.children].entries())li.classList.toggle('tour-follow',!!watching&&i===following)
+    if(watching)status.textContent='观战 '+names(following)+(fast?' · 4 倍':'')
+    watch?.(watching&&last.alive.length>1,canFast())
+  }
   function draw(v){
     last=v
     status.textContent=v.status??''
@@ -86,6 +113,12 @@ export function createTable(kit,game,config,net,done){
       return li
     }))
     screen.render(v)
+    if(tour){
+      turns=v.actions??turns
+      if(!canFast())fast=false
+      highlight()
+      if(!v.seats?.[me]?.out)status.textContent=tour.goal+' · '+(v.status??'')
+    }
   }
 
   // ---------------------------------------------------------------- the authority
@@ -99,14 +132,16 @@ export function createTable(kit,game,config,net,done){
     const pending=logic.over()?[]:logic.pending()
     for(const seat of [...timers.keys()])if(!pending.includes(seat))timers.delete(seat)
     for(const seat of pending)if(!timers.has(seat))
-      timers.set(seat,clock+(seats[seat].bot?(logic.delay?.(seat)??.7+Math.random()*.9):logic.limit??30))
+      timers.set(seat,clock+(seats[seat].bot?ai.delay(logic,seat):logic.limit??30))
   }
   function sync(){
     arm()
     for(const s of seats){
       if(s.bot)continue
       const v=logic.view(s.index)
-      const at=timers.get(s.index)??(timers.size?Math.min(...timers.values()):null)
+      v.actions=turns
+      const human=[...timers].filter(([i])=>!seats[i].bot).map(([,at])=>at)
+      const at=timers.get(s.index)??(human.length?Math.min(...human):null)
       v.left=at!=null&&[...timers.keys()].some(k=>!seats[k].bot)?Math.max(0,at-clock):undefined
       v.events=events
       if(s.index===me)draw(v)
@@ -120,6 +155,7 @@ export function createTable(kit,game,config,net,done){
   }
   function play(seat,action){
     if(over||!action||!logic.act(seat,action))return false
+    turns++
     timers.delete(seat)
     settle()
     return true
@@ -140,6 +176,8 @@ export function createTable(kit,game,config,net,done){
     const won=winners?team:place===0
     const draw=winners?.length===0||winners?.length===seats.length
     const settlement=done.result?.(draw?0:won?1:-1)
+    lesson?.finish();watch?.(false,false)
+    tour?.record(rank.map(i=>seats[i].id),last?.score?.[me]??rank.length-place,winners?.map(i=>seats[i].id),draw)
     shout(draw?'平局':won?'胜利！':winners?'惜败':`第 ${place+1} 名`,won?'good':'')
     chime(won?784:392,.3,.12,won?1568:220)
     // A short pause, so that the last card or move can be seen.
@@ -160,6 +198,7 @@ export function createTable(kit,game,config,net,done){
       const again=ui.button(authority?'再来一局':'等房主开下一局',()=>{again.disabled=true;done.again?.()},{main:true,disabled:!authority})
       row.append(again,ui.button('返回校园',()=>kit.finish()))
       card.append(h,p,done.receipt??'',list,row);card.dataset.show='result'
+      if(tour){p.append(`\n共 ${turns} 手`);tour.result(card,row)}
     },1400)
   }
 
@@ -192,14 +231,19 @@ export function createTable(kit,game,config,net,done){
 
   const scene=new T.Scene();scene.background=new T.Color(0x0b332d)
   if(authority){
-    logic=game.host({seats,config,say,name:i=>seats[i].name,random:Math.random})
+    logic=game.host({seats,config,say,name:i=>seats[i].name,random:seeded(config.seed)})
     settle()
   }else status.textContent='发牌中…'
 
   function update(t,dt){
     if(leaving)return
+    lesson?.tick(dt)
+    if(lesson?.paused){if(deadline)deadline+=dt*1000;return}
+    if(fast&&canFast())dt*=4
     if(deadline&&!over){
-      const left=Math.max(0,Math.ceil((deadline-performance.now())/1000))
+      const at=timers.get(me)??Math.min(...[...timers].filter(([i])=>!seats[i].bot).map(([,v])=>v))
+      const left=Math.max(0,Math.ceil(authority&&Number.isFinite(at)?at-clock:(deadline-performance.now())/1000))
+      timeText.dataset.urgent=String(left<=5)
       const text=`${left}s`
       if(timeText.textContent!==text){
         timeText.textContent=text
@@ -214,7 +258,7 @@ export function createTable(kit,game,config,net,done){
       if(at>clock)continue
       timers.delete(seat)
       const bot=seats[seat].bot
-      if(!play(seat,bot?logic.bot(seat):logic.auto(seat)))play(seat,logic.auto(seat))
+      if(!play(seat,bot?ai.move(logic,seat):logic.auto(seat)))play(seat,logic.auto(seat))
       break
     }
   }

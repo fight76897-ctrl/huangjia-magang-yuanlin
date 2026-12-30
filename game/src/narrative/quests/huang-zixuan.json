@@ -1,0 +1,15 @@
+{
+  "id":"huang-zixuan","name":"黄子轩","title":"不按秒表的那圈",
+  "gift":{"name":"西直道松绿","color":"#197F67","outfit":{"name":"西直道训练衫","layer":4,"tint":"#254942"}},
+  "episodes":[
+    {"title":"号码布","requires":{"affinity":0,"level":1,"hours":[6,21]},
+     "dialogue":{"start":"西直道上有张号码布，背面写着第一次参赛的日期。能帮我带回来吗？","end":"那天我跑了倒数第一。照片里倒是笑得比谁都开心。"},
+     "steps":[{"kind":"find","at":"track","item":"旧号码布","shape":"paper"}],"reward":{"coins":22,"affinity":5}},
+    {"title":"换个节奏","requires":{"affinity":40,"level":2,"hours":[7,21]},
+     "dialogue":{"start":"今天换个练法。去综合馆主球场，五次罚球命中两次，找找出手前的节奏。","end":"第二球之前你停了一下。跑步也是，每次出发前都该给自己留这一秒。"},
+     "steps":[{"kind":"ball","at":"arena","hits":2}],"reward":{"coins":36,"affinity":6}},
+    {"title":"把终点留在身后","requires":{"affinity":80,"level":3,"hours":[15,21]},
+     "dialogue":{"start":"到田径场西入口集合吧。四园书院穿梭赛，不看名次，完整跑过每一道门就好。","end":"这次我没问你用了多少秒。过线前你回头看了一眼，那一眼比成绩有意思。"},
+     "steps":[{"kind":"race","at":"field","race":"dorms"}],"reward":{"coins":60,"affinity":8,"gift":true}}
+  ]
+}

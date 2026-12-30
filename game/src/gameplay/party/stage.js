@@ -9,6 +9,8 @@ import {sanitize} from '../../actors/wardrobe/character-editor.js'
 import {makeTextSprite} from '../multiplayer/remote-players.js'
 import {courtPad} from '../sports/court/court-pad.js'
 import {shapes,seeded} from './arena.js'
+import {botDriver,eligible} from './tour.js'
+import {guide,watchTools} from './tour-ui.js'
 import './party.css'
 
 const {clamp}=T.MathUtils
@@ -291,6 +293,7 @@ export function createStage(kit,game,config,net,done){
     }
   }
   function press(id){
+    if(lesson?.showing){lesson.hide();return}
     const a=S.self
     if(S.phase==='over')return
     if(!a.alive){if(id==='punch')spectate++;return}
@@ -409,6 +412,11 @@ export function createStage(kit,game,config,net,done){
     if(!config.options?.stake)kit.account.earn('派对游戏 · '+game.name,reward)
     const won=ev.winners?team:place===0
     const settlement=done.result?.(draw?0:won?1:-1)
+    if(tour){
+      lesson.finish();watch(false,false);fast=false
+      const stat=['hex','spinner','brawl','chairs','bomb'].includes(game.id)?S.actors.length-place:self.score
+      tour.record(ev.rank,stat,ev.winners,draw)
+    }
     S.shout(draw?'平局':won?'胜利！':ev.winners?'惜败':`第 ${place+1} 名`,ev.note,!draw&&won?'good':'')
     if(!draw)chime(won?784:392,.3,.12,won?1568:220)
     card.innerHTML=''
@@ -421,6 +429,7 @@ export function createStage(kit,game,config,net,done){
       const name=document.createElement('span');name.textContent=a.isSelf?'我':a.name
       const mark=document.createElement('em');mark.textContent=draw?'平局':ev.winners?(ev.winners.includes(a.id)?'胜':''):i<3?['冠军','亚军','季军'][i]:''
       if(game.firstPerson)mark.textContent=[mark.textContent,`${a.score} 次击倒`].filter(Boolean).join(' · ')
+      if(tour)mark.textContent=[mark.textContent,a.score?String(+a.score.toFixed(1)):a.alive?'在场':'淘汰'].filter(Boolean).join(' · ')
       li.append(dot,name,mark);list.append(li)
     }
     const row=document.createElement('div')
@@ -429,6 +438,7 @@ export function createStage(kit,game,config,net,done){
     again.onclick=()=>{again.disabled=true;done.again?.()}
     const exit=document.createElement('button');exit.type='button';exit.textContent='返回校园';exit.onclick=()=>kit.finish()
     row.append(again,exit);card.append(h,p,done.receipt??'',list,row);card.dataset.show='result'
+    tour?.result(card,row)
   }
 
   // ---------------------------------------------------------------- movement
@@ -684,9 +694,20 @@ export function createStage(kit,game,config,net,done){
   function panel(){
     const h=G.hud?.()??{}
     text(info,h.info??'')
+    if(tour){
+      const alive=S.alive(),observing=!S.self.alive&&S.phase==='play',allow=canFast()
+      if(!allow)fast=false
+      watch(observing&&alive.length>1,allow)
+      const target=observing?alive[spectate%alive.length]:S.self
+      const focus=observing?`观战 ${target?.name??''}${fast?' · 4 倍':''}`:tour.goal
+      const value=target&&target.score?` · ${+target.score.toFixed(1)} 分`:''
+      text(summary,`${tour.label?tour.label+' · ':''}${focus}${value} · 剩 ${alive.length}/${S.actors.length}`)
+    }
     if(dashes){const left=DASH_WAIT-(S.now-S.self.dashAt);S.label('dash',left>0?`冲刺 ${Math.ceil(left)}`:'冲刺')}
     if(canSidestep){const left=STEP_WAIT-(S.now-S.self.stepAt);S.label('evade',left>0?`闪避 ${Math.ceil(left)}`:'闪避')}
     text(timeText,h.time!=null?`${Math.floor(Math.max(0,h.time)/60)}:${String(Math.floor(Math.max(0,h.time)%60)).padStart(2,'0')}`:'')
+    if(tour&&S.phase==='intro')text(timeText,`${Math.max(0,Math.ceil(3.5-S.now))} 秒`)
+    else if(tour&&h.time==null)text(timeText,`已过 ${Math.floor(S.time)} 秒`)
     const rows=(h.order??S.actors).map(a=>[a,h.tag?.(a)??(a.alive?'':'出局')])
     text(rosterCount,`${rows.filter(([a])=>a.alive).length}/${rows.length}`)
     const key=rows.map(([a,t])=>a.id+':'+t+a.alive).join('|')
@@ -808,6 +829,19 @@ export function createStage(kit,game,config,net,done){
   card.querySelector('small').textContent='参考：'+game.ref
   card.querySelector('p').textContent=G.rules??game.brief
   card.dataset.show='intro'
+  const tour=eligible(game.id)?done.tour:null
+  const choose=eligible(game.id)&&config.options?.level?botDriver(config.seed,config.options.level):null
+  let lesson,watch,summary,fast=false
+  const canFast=()=>authority&&S.phase==='play'&&!S.self.alive&&S.alive().length>0&&S.alive().every(a=>a.bot)
+  if(tour){
+    hud.classList.add('tour-arena')
+    summary=document.createElement('small');el('header').append(summary)
+    lesson=guide(hud,game,tour,G.rules,tools,kit.finish)
+    watch=watchTools(tools,()=>{spectate++;snapped=false},()=>fast=canFast()&&!fast)
+    card.querySelector('p').textContent=tour.goal
+    card.querySelector('small').textContent=tour.label
+    card.classList.add('tour-countdown')
+  }
 
   function evadeCharge(a,intent){
     if(!canSidestep||!canAct(a)||a.dash||!a.ground||S.now-a.stepAt<STEP_WAIT||intent.jump||!(intent.x||intent.z))return false
@@ -827,6 +861,15 @@ export function createStage(kit,game,config,net,done){
   }
   function update(t,dt){
     if(leaving)return
+    lesson?.tick(dt)
+    if(lesson?.paused)return
+    const steps=fast&&canFast()?4:1
+    for(let i=0;i<steps;i++){
+      step(t,dt)
+      if(S.phase==='over'||leaving)break
+    }
+  }
+  function step(t,dt){
     // A slow renderer must not stretch the countdown. Keep movement steps bounded.
     S.now+=Math.min(dt,S.phase==='intro'?.12:.05)
     dt=Math.min(dt,.05)
@@ -866,7 +909,7 @@ export function createStage(kit,game,config,net,done){
         }
         a.wantJump=false
       }else if(S.phase==='play'&&a.alive&&!G.protected?.(a)){
-        intent=G.bot(a,dt)??intent
+        intent=(choose?choose(a,dt,(actor,elapsed)=>G.bot(actor,elapsed)):G.bot(a,dt))??intent
         if(!evadeCharge(a,intent)){
           if(intent.punch)startPunch(a,intent.face??a.yaw)
           if(intent.dash!=null)startDash(a,intent.dash)

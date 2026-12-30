@@ -73,6 +73,7 @@ export function inPatrolSight(guard,pos,world){
   return !wall||wall.distance>=d-.15
 }
 
+export {evidence as trailEvidence}
 function evidence(scene,index,step,at){
   const paper=index===1&&!step,pen=index===5
   const root=new Group()
@@ -126,7 +127,7 @@ export function orderTrails(kit){
     function complete(){
       if(!end())return
       memory.set(key(index,'done'),true)
-      ui.chime(1047,.2,.1)
+      ui.sound?.(index===2?'whistle':'reward')
       if(index===5)kit.call('录音到手','15:00 至 18:00 · 秋实堂一栋五楼语音室',3)
       else if(index===2)kit.call('哨响！','三道门全部通过',1.6)
       onDone()
@@ -147,7 +148,7 @@ export function orderTrails(kit){
       }
     }
     function checkpoint(){
-      step=1;memory.set(key(index,'step'),1);ui.chime(784,.12,.08)
+      step=1;memory.set(key(index,'step'),1);ui.sound?.('confirm')
     }
     function placeGate(){
       const p=points[step]
@@ -229,7 +230,7 @@ export function orderTrails(kit){
       if(near(points[step],4)){
         if(step===3)return complete()
         kit.call(step===1?'第一拍':'第二拍',step===1?'继续往前':'下一道是终点',1)
-        step++;placeGate();ui.chime(740,.13,.09)
+        step++;placeGate();ui.sound?.('confirm')
       }
     }
     function tail(t,dt,moved){

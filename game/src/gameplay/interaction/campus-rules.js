@@ -14,8 +14,15 @@ const brawlWarningAt=9,brawlSquad=3
 export function campusRules(memory,pursuit,notice){
   const incidents=new Map()
   let wanted=!!memory.get('security:wanted'),far=0,ban=memory.get('security:ban')||0
-  let nearest=Infinity,hidden=0,sidePath=0
+  let nearest=Infinity,hidden=0,sidePath=0,entry=null
   function resetEscape(){far=hidden=sidePath=0}
+  // Only the outdoor threshold has campus coordinates. Rooms share this decision.
+  function enterBuilding(state){
+    if(!wanted||state.inside)return
+    const {x,y,z}=state.pos,distance=pursuit.distanceTo(state.pos)
+    entry={door:{x,y,z},canHide:Number.isFinite(distance)&&distance>15}
+    resetEscape()
+  }
   // Whether the case is about a fight; one chance per chase to wriggle free.
   let fist=!!memory.get('security:fist'),holding=false,struggled=false,grace=0
   const squad=()=>{const n=staffing(count);return fist&&n?Math.max(brawlSquad,n):n}
@@ -60,7 +67,7 @@ export function campusRules(memory,pursuit,notice){
     }else if(squad()>squadBefore)notice(`增援赶到，已有 ${squad()} 名保安在围堵。`)
   }
   function settle(caught){
-    incidents.clear();wanted=false;count=0;resetEscape();nearest=Infinity;grace=0
+    incidents.clear();wanted=false;count=0;resetEscape();nearest=Infinity;grace=0;entry=null
     holding=struggled=false
     const fought=fist
     fist=false;memory.set('security:fist',false)
@@ -89,8 +96,9 @@ export function campusRules(memory,pursuit,notice){
       if(count>=warningAt)return {label:`校卫警告 · 已撞飞 ${count}/${pursuitAt} 人`,warning:true}
       return {label:ban?`暂时禁驾 · ${Math.ceil(ban)} 秒`:''}
     }
-    const officers=squad()
-    const {caught,distance,officer,grabbing=0}=pursuit.update(t,dt,state,officers)
+    if(!state.inside)entry=null
+    const officers=squad(),guarding=state.inside&&!entry?.canHide
+    const {caught,distance,officer,grabbing=0}=pursuit.update(t,dt,state,officers,guarding?entry?.door:null)
     nearest=distance
     if(holding)return {label:'被保安抓住了！',warning:true}
     if(caught&&t>=grace&&!state.air&&!state.fall&&!state.ride){
@@ -102,11 +110,11 @@ export function campusRules(memory,pursuit,notice){
     }
     const outdoors=!state.inside&&Number.isFinite(distance)
     far=outdoors&&distance>28?far+dt:0
-    hidden=state.inside&&!state.inside.stairTo?hidden+dt:0
+    hidden=entry?.canHide&&!state.inside.stairTo?hidden+dt:0
     sidePath=outdoors&&distance>16&&onSidePath(state)?sidePath+dt:0
     if(far>=8||hidden>=6||sidePath>=4){settle(false);return {label:''}}
     if(grabbing>.1)return {label:`${officers} 名保安追捕 · 已到车旁，即将拦下`,warning:true}
-    const detail=hidden?`室内躲避 ${Math.ceil(6-hidden)} 秒`:sidePath&&4-sidePath<=8-far?`小路脱身 ${Math.ceil(4-sidePath)} 秒`:
+    const detail=guarding?'保安守在门口':hidden?`室内躲避 ${Math.ceil(6-hidden)} 秒`:sidePath&&4-sidePath<=8-far?`小路脱身 ${Math.ceil(4-sidePath)} 秒`:
       far?`脱离还需 ${Math.ceil(8-far)} 秒`:Number.isFinite(distance)?`最近 ${Math.ceil(distance)} 米`:'正在搜寻'
     return {label:`${officers} 名保安追捕 · ${detail}`}
   }
@@ -127,7 +135,7 @@ export function campusRules(memory,pursuit,notice){
     if(nearest<10)return 'near'
     settle(false);return 'gone'
   }
-  return {report,brawl,update,slip,changeOutfit,arrest,breakFree,get banned(){return Math.ceil(ban)},get wanted(){return wanted},get count(){return count},get officers(){return squad()}}
+  return {report,brawl,update,enterBuilding,slip,changeOutfit,arrest,breakFree,get banned(){return Math.ceil(ban)},get wanted(){return wanted},get count(){return count},get officers(){return squad()}}
 }
 
 export const specialCode='unaaaaaax'

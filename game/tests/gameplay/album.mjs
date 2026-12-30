@@ -24,8 +24,9 @@ function panel(id,icon,title,body,back){
 }
 window.album=()=>openAlbum({panel,cmd:(id,icon,text)=>'<button id="'+id+'">'+text+'</button>',back:()=>{modal.parentElement.close();modal.replaceChildren()}})
 `
-const server=await createServer({configFile:false,logLevel:'error',server:{host:'127.0.0.1',port:0,forwardConsole:false},
-  optimizeDeps:{include:['three','lucide','three/addons/postprocessing/Pass.js']},
+const server=await createServer({configFile:false,logLevel:'error',cacheDir:'local/temp/album-vite',
+  server:{host:'127.0.0.1',port:0,forwardConsole:false,watch:null,hmr:false},
+  optimizeDeps:{noDiscovery:true,include:['three','lucide','three/addons/postprocessing/Pass.js']},
   plugins:[{name:'album-fixture',resolveId(id){if(id==='/album-test.js')return id},load(id){if(id==='/album-test.js')return fixture},
     configureServer(dev){dev.middlewares.use('/test-page',(_,res)=>{
       res.setHeader('Content-Type','text/html; charset=utf-8')

@@ -35,7 +35,7 @@ export function conversation(id,state,earn){
       if(!memory.get(flag)){
         coins=effect.coins??0
         if(coins&&!earn?.(story.title,coins))return {error:'奖励暂时无法入账，稍后再试。'}
-        gained=changeAffinity(memory,id,effect.affinity??0)
+        gained=changeAffinity(memory,id,effect.affinity??0,state.progress)
         memory.set(flag,true)
       }
     }

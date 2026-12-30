@@ -3,6 +3,8 @@
 import * as T from 'three'
 import {createElement,Navigation2,X,Zap,Megaphone,HatGlasses,Soup,Trophy,Gift,Radar,PartyPopper,ShieldCheck,Droplets,Compass,Bell} from 'lucide'
 import {createPhone,el} from '../../presentation/phone/phone.js'
+import {today} from '../../presentation/phone/today.js'
+import {featureHints} from '../../presentation/phone/feature-hints.js'
 import {iconOf,phoneApps} from '../../presentation/phone/phone-apps.js'
 import {navigator as routes} from '../../world/map/routes.js'
 import {beacon,deliveryBox,fireworks,gates,rainbow,sparks,trailMarks} from './mission-scene.js'
@@ -13,6 +15,7 @@ import {friendRace} from './friend-race.js'
 import {campusEvents} from './events.js'
 import {waterFight} from './water-fight.js'
 import {gearStore,wraps} from './props.js'
+import {createWrapShop} from '../shopping/wrap-shop.js'
 import {carModel} from '../../vehicles/car/car-models.js'
 import {inbox} from './inbox.js'
 import {orienteering} from './orienteering.js'
@@ -20,14 +23,19 @@ import {toys} from './toys.js'
 import {encounters} from './encounters.js'
 import {phoneHand} from './phone-hand.js'
 import {createDrift} from '../../vehicles/drift.js'
+import {createRadio} from '../../presentation/audio/radio.js'
+import {characterQuests,questStyle} from '../quests/chains.js'
+import '../quests/quests.css'
 import './missions.css'
 
 const icon=glyph=>createElement(glyph,{'aria-hidden':'true'})
 const marks={Soup,Trophy,Gift,Radar,PartyPopper,ShieldCheck,Droplets,Compass,Bell}
 export function missions({scene,world,state,hero,camera,named,actors,ui,api,garage,rules,place,chat,raceFriends}){
-  const {memory}=state,account=ui.commerce.account,gear=gearStore(),box=inbox()
-  const light=beacon(scene),arrows=trailMarks(scene),bag=deliveryBox(hero),arches=gates(scene),ribbon=rainbow(scene),dust=sparks(scene,420,.26),show=fireworks(scene,{chime:ui.chime,event:ui.audio.event})
+  const fitCar=(style,lit)=>garage.setStyle(questStyle(state.memory,style),state.quality,lit)
+  const {memory}=state,account=ui.commerce.account,gear=gearStore(undefined,fitCar,()=>state.progress?.level??1),box=inbox()
+  const light=beacon(scene),arrows=trailMarks(scene),bag=deliveryBox(hero),arches=gates(scene),ribbon=rainbow(scene),dust=sparks(scene,420,.26),show=fireworks(scene,ui.audio)
   const drift=createDrift({scene,state,hero,ui,flames:dust})
+  const radio=createRadio(state)
   const route=routes(),customRoute=routes(),target={x:0,z:0}
   let current=null,phone,carrying=false,boost=0,horn=0,lastRoute=null,routeAt=-Infinity,now=0,hooked=null
 
@@ -87,22 +95,28 @@ export function missions({scene,world,state,hero,camera,named,actors,ui,api,gara
       if(!gear.take('firework'))return
       phone.close();show.launch(now,state.pos);ui.notice(state.night>.4?'抬头看！':'白天也能放，不过晚上更好看。')
     },
-    wrap(mode,i){gear.paint(mode,i);garage.repaint(mode,wraps[i][1])},
+    wrap(mode,i){kit.chains.clearWrap(mode);gear.paint(mode,i);if(mode==='scooter')garage.repaint(mode,wraps[i][1])},
     // The body of the player's own car. Changing it needs both feet on the ground.
     carBody(id){
       if(garage.active?.id==='car')return false
-      gear.useBody(id);garage.restyle(carModel(id));return true
+      gear.useBody(id);return true
     }}
   kit.raceFriends=game=>{phone.close();raceFriends?.(game)}
   const delivery=kit.delivery=deliveries(kit)
   const story=kit.story=mainStory(kit)
   const race=kit.race=racing(kit),events=kit.events=campusEvents(kit),fight=kit.fight=waterFight(kit),orient=kit.orient=orienteering(kit),toybox=kit.toys=toys(kit),street=encounters(kit)
   const hand=phoneHand({hero,camera,world,state,scene})
+  const shop=createWrapShop(kit,()=>now)
   kit.chat=chat
-  phone=createPhone({state,box,hand,apps:phoneApps(kit),clear:api.clear,chime:hz=>ui.chime(hz,.09,.05),place:()=>document.querySelector('#place').textContent,extra:()=>chat?.unread??0})
+  const chains=kit.chains=characterQuests(kit)
+  kit.street=street
+  kit.today=today(kit)
+  phone=createPhone({state,box,hand,apps:phoneApps(kit),clear:api.clear,sound:ui.sound,place:()=>document.querySelector('#place').textContent,extra:()=>chat?.unread??0})
+  const hints=featureHints(kit)
   chat?.attach(phone)
-  for(const mode of ['scooter','car'])if(gear.data.wrap[mode])garage.repaint(mode,wraps[gear.data.wrap[mode]][1])
-  if(gear.data.body!=='mini')garage.restyle(carModel(gear.data.body))
+  if(gear.data.wrap.scooter)garage.repaint('scooter',wraps[gear.data.wrap.scooter][1])
+  fitCar(gear.data.style,gear.has('glow'))
+  chains.restoreWraps()
 
   // ------------------------------------------------------------------ gadgets
   const driving=()=>['car','scooter','bike','board'].includes(state.mode)&&!state.tank
@@ -110,14 +124,14 @@ export function missions({scene,world,state,hero,camera,named,actors,ui,api,gara
   function useNitro(){
     if(!canBoost()||state.hold||boost>0)return false
     // What drifting filled goes first; bought bottles last a little longer.
-    if(drift.take()){boost=2.5;ui.chime(300,.5,.08,1500);return true}
+    if(drift.take()){boost=2.5;ui.sound?.('confirm');return true}
     if(!gear.take('nitro')){ui.notice(state.mode==='car'||state.mode==='scooter'?'没有氮气了：漂移可以攒，手机商城也有卖。':'没有氮气瓶了，手机商城有卖。');return true}
-    boost=3;ui.chime(300,.5,.08,1500);return true
+    boost=3;ui.sound?.('confirm');return true
   }
   function useHorn(){
     if(state.mode==='walk'||state.mode==='board'||!gear.has('horn'))return false
     if(horn>1.1)return true
-    horn=1.7;ui.audio.event(state.mode==='bike'?'bikeBell':'horn',state.pos);ui.chime(330,.32,.12);ui.chime(415,.32,.1);return true
+    horn=1.7;ui.sound(state.mode==='bike'?'bikeBell':'horn',state.pos);return true
   }
   function useCap(){
     if(!rules.wanted)return false
@@ -133,7 +147,7 @@ export function missions({scene,world,state,hero,camera,named,actors,ui,api,gara
     if(code==='KeyU'){phone.toggle();return true}
     if(code==='KeyN')return useNitro()
     if(code==='KeyK')return useHorn()
-    return false
+    return radio.key(code)
   }
 
   // --------------------------------------------------------------- every frame
@@ -190,9 +204,11 @@ export function missions({scene,world,state,hero,camera,named,actors,ui,api,gara
     state.nitro=boost>0&&canBoost()
     drift.update(dt,speed,boost)
     horn=Math.max(0,horn-dt)
+    garage.wrapLighting(state.night,state.quality)
     toybox.update(t,dt);street.update(t,dt)
     state.tune=(gear.has('motor')&&state.mode==='scooter'?1.18:1)*(garage.active?.id==='car'&&state.mode==='car'?carModel(gear.data.body).speed:1)*(boost>0?1.42:drift.kicking?1.22:1)*(state.mode==='walk'&&!state.swim?toybox.pace*(current?.pace??1):1)
     state.hull.horn=horn>0?1.5:0;state.spring=gear.has('spring')
+    chains.update()
     current?.update(t,dt,speed)
     way=guide(t)
     const at=current?.goal;state.goalMark=at?{x:at.x,z:at.z}:null
@@ -203,7 +219,8 @@ export function missions({scene,world,state,hero,camera,named,actors,ui,api,gara
     ribbon.update(t,state.pos,-hero.root.rotation.y,speed,gear.has('trail')&&!state.inside&&state.mode!=='walk'&&!state.tank)
     events.watch(dt)
     if(t-drawAt>.09||t<drawAt){
-      drawAt=t;draw();phone.tick()
+      drawAt=t;draw();phone.tick();radio.tick(t)
+      kit.today.tick();hints.tick(t)
       const drive=driving()
       const bottles=gear.count('nitro')+(state.mode==='car'||state.mode==='scooter'?drift.stock:0)
       nitro.b.hidden=!canBoost()||!bottles;nitro.n.textContent=bottles
@@ -213,16 +230,16 @@ export function missions({scene,world,state,hero,camera,named,actors,ui,api,gara
     }
   }
   card.addEventListener('click',e=>{if(!e.target.closest('button'))current?.tap?.()})
-  return {update,key,phone,hand,account,gear,box,delivery,story,race,events,fight,orient,toys:toybox,street,drift,
-    friendRace:(id,config,net,done)=>friendRace({kit,id,config,net,done,chime:ui.chime}),
+  return {update,key,phone,hand,chains,account,gear,box,delivery,story,race,events,fight,orient,toys:toybox,street,drift,
+    friendRace:(id,config,net,done)=>friendRace({kit,id,config,net,done,sound:ui.sound}),
     get current(){return current},
-    prompt:()=>current?current.prompt?.()??null:state.near?null:street.prompt(),
+    prompt:()=>current?current.prompt?.()??null:shop.prompt()??(state.near?null:street.prompt()),
     damage:(type,v)=>current?.damage?.(type,v),
     caught(){current?.caught?.()},
     salute:t=>current?.salute?.(t),
     welcome(){
       if(memory.get('phone:hello'))return
       memory.set('phone:hello')
-      kit.tell({from:'马岗 One',icon:'Bell',text:`这是你的手机。${kit.touch()?'点右上角的手机图标':'按 U '}打开，接外卖、参加比赛、看活动都在里面。操作手册也搬进来了。`,action:'orders',label:'看看附近的外卖单'})
+      kit.tell({from:'校园生活台',icon:'Bell',text:`${kit.touch()?'点右上角手机':'按 U 打开手机'}，在“今天”点主线的“带我去”。送完第一单，再回来找红书签。`,app:'today',action:'today',label:'打开今天'})
     }}
 }

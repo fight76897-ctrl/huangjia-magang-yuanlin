@@ -25,6 +25,7 @@ export function mainStory(kit){
   }
   function start(){
     const {index,order,entry,phase,wait,next}=status()
+    if(wait&&state.blockGuestClock?.())return
     if(wait&&mission()?.order?.story){
       state.syncClock=false;state.hour=next;ui.close();return
     }

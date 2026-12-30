@@ -2,6 +2,8 @@
 // they arrive, and the final order. The event itself is played by its own
 // session, which is handed `versus` to read the seed and report its score.
 import './contest.css'
+import {contestAI} from './tour.js'
+import {guide} from './tour-ui.js'
 
 const node=(tag,props={},...children)=>{const e=Object.assign(document.createElement(tag),props);e.append(...children);return e}
 const medals=['🥇','🥈','🥉']
@@ -21,6 +23,8 @@ export function createContest({game,config,net,done,chime,finish}){
   const board=node('section',{id:'contestHud'},node('header',{},title,clock),list,quit)
   const count=node('div',{id:'contestCount'})
   const result=node('div',{id:'contestResult',hidden:true})
+  const tour=done.tour
+  let lesson,lastTick=0
 
   // Left the room last, then by score.
   const order=()=>[...rows.values()].sort((a,b)=>a.left-b.left||b.score-a.score||b.done-a.done)
@@ -50,6 +54,7 @@ export function createContest({game,config,net,done,chime,finish}){
       node('div',{},...[again,back].filter(Boolean)),
       ...(host?[]:[node('p',{textContent:'房主可以再开一局'})]))
     result.hidden=false
+    tour?.result(result,result.querySelector('div'))
   }
 
   function flash(text){
@@ -69,7 +74,9 @@ export function createContest({game,config,net,done,chime,finish}){
     document.body.classList.add('contest-over')
     const ranked=order(),first=ranked[0]
     const draw=ranked.some(r=>r.left||!r.done)||ranked[1]?.score===first.score
-    done.result?.(draw?0:first.id===me?1:-1)
+    done.result?.(draw?0:first.id===me?1:-1,!!rows.get(me)?.done&&!ranked.some(r=>r.left))
+    lesson?.finish()
+    tour?.record(ranked.map(r=>r.id),rows.get(me).score,undefined,draw)
     chime?.(first.id===me?784:392,.4,.1,first.id===me?1568:262)
     quit.hidden=true
     render()
@@ -78,19 +85,24 @@ export function createContest({game,config,net,done,chime,finish}){
     for(const row of rows.values()){
       if(!row.bot||row.done||row.left)continue
       let plan=plans.get(row.id)
-      if(!plan){plan=game.bot(Math.random);plans.set(row.id,plan)}
-      const p=Math.min(1,Math.max(0,((now-started)/1000-(game.lead??0))/plan.secs))
-      const next=plan.at(p)
-      if(next.text===row.text&&p<1&&!next.speed)continue
+      if(!plan){
+        plan=contestAI(game,config.seed,config.players.findIndex(p=>p.id===row.id),config.options?.level)
+        plans.set(row.id,plan)
+      }
+      const next=plan((now-started)/1000-(game.lead??0))
+      if(next.text===row.text&&!next.done&&!next.speed)continue
       // Running events move all the time; a few updates a second are plenty.
-      if(p<1&&now-row.at<400)continue
-      Object.assign(row,next,{done:p>=1,at:now})
+      if(!next.done&&now-row.at<400)continue
+      Object.assign(row,next,{at:now})
       tell({t:'bot',id:row.id,...next,done:row.done})
       render()
     }
   }
   function tick(){
     const now=performance.now()
+    const elapsed=lastTick?now-lastTick:0
+    lastTick=now;lesson?.tick(elapsed/1000)
+    if(lesson?.paused){opened+=elapsed;started+=elapsed;return}
     if(phase==='wait'){
       const waited=(now-opened)/1000
       if(host?waited>gather||friends().every(r=>here.has(r.id)):waited>gather+4)signal()
@@ -131,6 +143,13 @@ export function createContest({game,config,net,done,chime,finish}){
 
   function attach(running){
     session=running
+    if(tour){
+      lesson=guide(board,game,tour,game.brief,board,finish)
+      board.classList.add('tour-event')
+      board.querySelector('header').append(node('small',{textContent:tour.goal}))
+      const update=running.update
+      if(update)running.update=function(...args){if(!lesson.paused)return update.apply(this,args)}
+    }
     const dispose=running.dispose
     // The player leaving the event is how they leave the contest.
     running.dispose=()=>{dispose.call(running);session=null;left()}
@@ -153,6 +172,7 @@ export function createContest({game,config,net,done,chime,finish}){
   function close(){
     if(closed)return
     closed=true;clearInterval(timer);clearTimeout(expiry)
+    lesson?.finish()
     board.remove();count.remove();result.remove()
     document.body.classList.remove('contest-over')
     done.closed()

@@ -15,7 +15,7 @@ const product=p=>`<span class="cm-name"><i style="background:#${p.color.toString
 // The existing shopDoor, .shop flag and shopkeeper belong to 7-Eleven only.
 export function createCommerce({state,panel,cmd,close,api,audio}){
   const account=wallet(),{data}=account,props=commerceProps(state,audio,data.carts)
-  const tone=(hz=780)=>audio.chime(hz,.09,.06)
+  const tone=(id='confirm')=>audio.sound(id)
   const on=(id,fn)=>{$(id).onclick=fn}
   const error=text=>{$('cm-status').textContent=text}
   function show(title,body,back,icon='Layers'){
@@ -49,7 +49,7 @@ export function createCommerce({state,panel,cmd,close,api,audio}){
       return
     }
     const input=$('cm-amount')
-    input.oninput=()=>tone(630)
+    input.oninput=()=>tone()
     for(const b of document.querySelectorAll('.cm [data-amount]'))b.onclick=()=>{
       input.value=b.dataset.amount;tone();error('');input.focus()
     }
@@ -59,7 +59,7 @@ export function createCommerce({state,panel,cmd,close,api,audio}){
       if(!/^\d{1,12}$/.test(amount))return error('请输入正整数金额')
       const issue=account.move(tab,Number(amount))
       if(issue)return error(issue)
-      tone(945)
+      tone('cash')
       if(tab==='card')return atm(p,tab,'校园卡已充值 '+money(Number(amount)))
       close();props.transfer(p,tab,Number(amount))
     }
@@ -116,13 +116,13 @@ export function createCommerce({state,panel,cmd,close,api,audio}){
   }
   function pay(p){
     const order=account.summary(p.store)
-    tone(1210)
+    tone('cash')
     show('扫码结算',`<div class="cm-scan"></div><div class="cm-row"><b>${p.store.slice(2)}</b>${totalLine(order)}</div>
       <div class="cm-pay">${Object.entries(methods).map(([key,title])=>cmd('pay-'+key,null,`${title} · ${money(data[key])}`)).join('')}</div><small>电子支付从游戏银行余额扣款</small>`,()=>cart(p),'ScanEye')
     for(const key of Object.keys(methods))on('pay-'+key,()=>{
       const issue=account.pay(p.store,key)
       if(issue)return error(issue)
-      props.syncHands();tone(1030)
+      props.syncHands();tone('confirm')
       show('已放入背包',`<div class="cm-row"><b>${methods[key]}支付成功</b>${totalLine(order)}</div><div class="foot">${cmd('cm-bag','Layers','打开背包',true)}${cmd('cm-done','Check','完成')}</div>`,null,'Check')
       on('cm-done',close);on('cm-bag',bag)
     })

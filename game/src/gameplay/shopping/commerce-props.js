@@ -113,7 +113,7 @@ export function commerceProps(state,audio,carts){
     transaction={point,action,age:0,room:state.inside}
     syncHands()
     state.commerceReceipt={label:`${action==='withdraw'?'已取款':'已存款'} ¥${amount}`,remaining:2.7}
-    audio.chime(105,.46,.08,235)
+    audio.sound?.('cash')
   }
   function animateCash(dt){
     const tx=transaction,{point:p,room,action}=tx

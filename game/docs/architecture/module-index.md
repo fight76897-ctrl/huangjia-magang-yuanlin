@@ -4,10 +4,17 @@
 
 第二輪另見[實作決策](../development/decisions.md)、[驗收畫面](../verification/phase2/)及[室內快照變更](../development/phase2-rooms.md)。拍照取證由[攝影](../../src/gameplay/photography/photography.js)的 `onCapture` 回報；搭車前檢查[好友乘客](../../src/gameplay/multiplayer/carpool.js)，借用[現有坐姿](../../src/gameplay/multiplayer/seats.js)但不登記為聯機乘客。
 
+第三輪：[分步進度](../development/phase3-progress.md)、[試玩與驗收報告](../development/phase3-report.md)、[逐檔結果](../verification/phase3/tests.md)、[錄音與授權](../../src/presentation/audio/CREDITS.md)。
+
 ## 按需求尋找
 
 | 需求 | 先看這裡 | 修改與驗證要點 |
 | --- | --- | --- |
+| 聲望、委託與每日任務 | [聲望](../../src/gameplay/progression/progress.js)、[成就表](../../src/gameplay/progression/data.js)、[委託](../../src/gameplay/quests/chains.js)、[今天](../../src/presentation/phone/today.js)、[每日獎勵](../../src/gameplay/today/daily.js) | 所有經驗由 `state.progress.award()` 結算。日曆與遊戲時鐘獨立。跑 `tests/gameplay/progression.mjs`、`character-quests-play.mjs`、`today-play.mjs`。 |
+| 聲音與車載電台 | [處理器](../../scripts/build-audio.mjs)、[錄音清單](../../src/presentation/audio/sources.json)、[缺檔](../../src/presentation/audio/AUDIO-SHOPPING-LIST.md)、[電台](../../src/presentation/audio/radio.js) | `npm run audio:build`、`npm run audio:check`；試聽頁在開發工具 `tools/audio/`。只用已核實的本機素材。 |
+| 駕駛與改裝 | [車損](../../src/vehicles/driving/durability.js)、[式樣與定價](../../src/vehicles/car/wrap-style.js)、[店鋪](../../src/gameplay/shopping/wrap-shop.js)、[位置](../../src/world/roads/wrap-bay.js) | 先預覽再付款；沿用原購買 ID 和 `ve`。測 `tests/vehicles/driving.mjs`、`tests/gameplay/wrap-shop-play.mjs`。 |
+| 派對與圖層 | [派對杯](../../src/gameplay/party/tour.js)、[教學與戰績](../../src/gameplay/party/tour-ui.js)、[地圖分類](../../src/presentation/ui/map-layers.js) | 只有白名單項目接入派對擴展；地圖不把室內局部座標當目的地。跑 `party-tour-play.mjs`、`map-layers.mjs`。 |
+| 存檔、操作與效能 | [匯入](../../src/gameplay/settings/save-data.js)、[操作](../../src/gameplay/settings/settings.js)、[50 次換房](../../tests/world/rooms-50.mjs)、[室外預算](../../tests/gameplay/wrap-shop-perf.mjs) | 原字串、確認、備份、還原；僅替換 `smu:`。測 `tests/gameplay/save-data.mjs`、`save-play.mjs`。 |
 | 小地圖、目的地與路線 | [地圖入口](../../src/presentation/ui/map.js)、[小地圖](../../src/presentation/ui/minimap.js)、[投影](../../src/presentation/ui/map-projection.js)、[路網](../../src/world/map/routes.js) | 底圖只建一次。`missions.trail` 共用地面箭頭，自訂目的地優先；抵達或取消後恢復任務。跑 `npm run test:minimap`、`node tests/presentation/hud.mjs`。 |
 | 樣板房與宿舍據點 | [合批道具](../../src/world/interiors/rooms/lived-in.js)、[互動點](../../src/world/interiors/rooms/activities.js)、[處理器](../../src/gameplay/dormitory/room-life.js)、[室內人物](../../src/actors/npc/indoor-life.js) | 互動點掛 `interactions`，不要覆蓋門、座位或走道。測 `tests/world/room-life.mjs`、`tests/world/room-directory.mjs --geometry`。 |
 | 好感、對話與路人反應 | [關係](../../src/gameplay/social/affinity.js)、[人物互動](../../src/gameplay/social/named-social.js)、[對話圖](../../src/narrative/dialogue/dialogue.js)、[路人台詞](../../src/narrative/dialogue/passers.js)、[短期記憶](../../src/gameplay/social/npc-reactions.js) | 依角色 ID 登記 JSON，舊紀錄只初始化一次。跑 `tests/narrative/npc-dialogue.mjs`、`tests/actors/npc-social-play.mjs`、`tests/actors/npc-reactions.mjs`。 |

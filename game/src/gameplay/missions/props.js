@@ -1,6 +1,7 @@
 // Things from the phone shop that change how the campus plays.
 import {carModels} from '../../vehicles/car/car-models.js'
-export const wraps=[['原厂薄荷',null],['樱花粉',0xf2a0b8],['落日橙',0xf07a35],['电光蓝',0x2f7df0],['磨砂黑',0x2a2d35],['香槟金',0xd8b36a]]
+import {wraps,wrapPrice,normalizeStyle,quoteStyle,styleKeys} from '../../vehicles/car/wrap-style.js'
+export {wraps,wrapPrice}
 export const groups=[['road','上路'],['campus','跟着你的'],['fun','好玩的'],['dorm','宿舍布置']]
 export const props=[
   {id:'box',name:'防洒保温箱',price:300,level:1,icon:'Package',text:'送餐颠簸减少四成，汤也不怕。'},
@@ -29,8 +30,8 @@ export const props=[
 export const propById=Object.fromEntries(props.map(p=>[p.id,p]))
 
 const key='smu:gear:1',whole=n=>Number.isSafeInteger(n)&&n>0?Math.min(n,99):0
-export function gearStore(storage){
-  const data={owned:{},off:{},count:{},wrap:{scooter:0,car:0},wraps:{},bodies:{},body:'mini'}
+export function gearStore(storage,onStyle,level=()=>1){
+  const data={owned:{},off:{},count:{},wrap:{scooter:0,car:0},wraps:{},bodies:{},body:'mini',style:normalizeStyle(),styleOwned:{}}
   try{
     storage??=localStorage
     const saved=JSON.parse(storage.getItem(key))
@@ -38,13 +39,40 @@ export function gearStore(storage){
       if(p.use)data.count[p.id]=whole(saved?.count?.[p.id])
       else{data.owned[p.id]=saved?.owned?.[p.id]===true;data.off[p.id]=saved?.off?.[p.id]===true}
     }
-    for(const mode in data.wrap)if(wraps[saved?.wrap?.[mode]])data.wrap[mode]=saved.wrap[mode]
+    for(const mode in data.wrap){
+      const i=saved?.wrap?.[mode]
+      if(Number.isInteger(i)&&wraps[i])data.wrap[mode]=i
+    }
     for(const i in wraps)data.wraps[i]=saved?.wraps?.[i]===true
     for(const m of carModels)data.bodies[m.id]=saved?.bodies?.[m.id]===true
-    if(data.bodies[saved?.body])data.body=saved.body
+    if(carModels.some(m=>m.id===saved?.body&&data.bodies[m.id]))data.body=saved.body
+    for(const k of styleKeys)if(saved?.styleOwned?.[k]===true)data.styleOwned[k]=true
+    const s=normalizeStyle({...saved?.style,body:data.body,preset:data.wrap.car})
+    if(!data.styleOwned.custom)s.color=null
+    if(!data.owned.glow)s.glow=null
+    for(const k of ['finish','decal','rim'])if(!data.styleOwned[k+':'+s[k]])s[k]=data.style[k]
+    data.style=s
   }catch{}
   const save=()=>{try{storage?.setItem(key,JSON.stringify(data))}catch{}}
+  const refresh=()=>onStyle?.(data.style,!!data.owned.glow&&!data.off.glow)
+  // The shop owns payment. Grant only the quoted items, after a successful durable write.
+  function saveStyle(draft,reputation=level()){
+    const {style,items,locked}=quoteStyle(data,draft,reputation)
+    if(locked||!storage)return false
+    const next={...data,style,body:style.body,wrap:{...data.wrap,car:style.preset},wraps:{...data.wraps},
+      bodies:{...data.bodies},owned:{...data.owned},off:{...data.off},styleOwned:{...data.styleOwned}}
+    for(const item of items){
+      if(item.key==='body')next.bodies[style.body]=true
+      else if(item.key==='preset')next.wraps[style.preset]=true
+      else if(item.key==='glow')next.owned.glow=true
+      else next.styleOwned[item.key]=true
+    }
+    if(style.glow&&style.glow!==data.style.glow)next.off.glow=false
+    try{storage.setItem(key,JSON.stringify(next))}catch{return false}
+    Object.assign(data,next);refresh();return true
+  }
   return {data,
+    saveStyle,
     has:id=>!!data.owned[id]&&!data.off[id],
     count:id=>data.count[id]||0,
     add(id,n=1){
@@ -53,10 +81,17 @@ export function gearStore(storage){
       save()
     },
     take(id){if(!data.count[id])return false;data.count[id]--;save();return true},
-    toggle(id){data.off[id]=!data.off[id];save()},
+    toggle(id){data.off[id]=!data.off[id];save();if(id==='glow')refresh()},
     ownWrap(i){data.wraps[i]=true;save()},
     ownBody(id){data.bodies[id]=true;save()},
-    useBody(id){data.body=id;save()},
-    paint(mode,i){data.wrap[mode]=i;save()}}
+    useBody(id){
+      if(!carModels.some(m=>m.id===id))return
+      data.body=id;data.style={...data.style,body:id};save();refresh()
+    },
+    paint(mode,i){
+      if(!Object.hasOwn(data.wrap,mode)||!Number.isInteger(i)||!wraps[i])return
+      data.wrap[mode]=i
+      if(mode==='car')data.style={...data.style,preset:i,color:null}
+      save();if(mode==='car')refresh()
+    }}
 }
-export const wrapPrice=120

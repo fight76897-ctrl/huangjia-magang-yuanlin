@@ -182,6 +182,13 @@ function screen(ui){
       info.append('当前颜色',swatch,`${colorName[v.color]} · ${v.dir>0?'顺时针 ↻':'逆时针 ↺'} · 牌堆 ${v.deck}`)
       ui.center.replaceChildren(pile,info,...(picking!=null?[pickBox()]:[]))
       const actions=[]
+      if(mine)actions.push(ui.button('提示',()=>{
+        const card=ui.hand.querySelector('.uno.can')
+        if(card){
+          card.classList.add('tour-pick');card.scrollIntoView({block:'nearest',inline:'center'})
+          ui.shout('可以出 '+card.getAttribute('aria-label'))
+        }else ui.shout(v.drawn==null?'没有合适的牌，摸一张':'可以选择不出')
+      }))
       if(mine&&v.drawn==null)actions.push(ui.button('摸牌',()=>ui.send({k:'draw'})))
       if(mine&&v.drawn!=null)actions.push(ui.button('不出',()=>ui.send({k:'pass'})))
       if(v.hand.length<=2&&!v.called&&(mine&&v.hand.length===2||v.catchable===ui.me))actions.push(ui.button('UNO！',()=>ui.send({k:'uno'}),{main:true}))

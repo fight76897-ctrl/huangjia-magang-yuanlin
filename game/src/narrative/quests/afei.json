@@ -1,0 +1,15 @@
+{
+  "id":"afei","name":"夜跑阿飞","title":"夜跑团的最后一盏灯",
+  "gift":{"name":"夜跑荧光黄","color":"#D4E955","outfit":{"name":"夜跑集合衫","layer":4,"tint":"#FFD575"}},
+  "episodes":[
+    {"title":"反光带","requires":{"affinity":0,"level":1,"hours":[19,1]},
+     "dialogue":{"start":"西入口那盒彩色反光带不见了。今天新来的同学多，我想每个人都分到一条。","end":"数一数，刚好多一条。给你，今晚别一个人压队尾。"},
+     "steps":[{"kind":"find","at":"field","item":"反光带收纳盒","shape":"case"}],"reward":{"coins":24,"affinity":5}},
+    {"title":"灯下的约定","requires":{"affinity":40,"level":2,"hours":[19,1]},
+     "dialogue":{"start":"先从西入口拍一张灯下的直道，再去综合馆投进一球。上回说好谁也不许悄悄溜走。","end":"照片里直道亮着，场馆里也有人。原来每天这么晚，还有这么多人等着搭个伴。"},
+     "steps":[{"kind":"photo","at":"field","subject":"straight"},{"kind":"ball","at":"arena","hits":1}],"reward":{"coins":38,"affinity":6}},
+    {"title":"收队的人","requires":{"affinity":80,"level":3,"hours":[19,1]},
+     "dialogue":{"start":"去北门值勤岗旁拿点名表，再跑完图书馆与凌云塔环线。最后一个回来的人，也得有人接。","end":"全员到齐。以前我总想当第一个冲出去的，今天才知道，站在终点也挺好。"},
+     "steps":[{"kind":"find","at":"gate","item":"夜跑团点名表","shape":"paper"},{"kind":"race","at":"gate","race":"avenue"}],"reward":{"coins":65,"affinity":8,"gift":true}}
+  ]
+}

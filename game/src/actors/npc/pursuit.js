@@ -86,6 +86,11 @@ export function createPursuit(scene,world){
     guard.nav.path.length=0;guard.nav.cellSize=.8;guard.nav.retry=guard.nav.hold=guard.nav.signal=guard.nav.look=0
   }
   function reset(){for(const guard of guards)hide(guard)}
+  function distanceTo(pos){
+    let distance=Infinity
+    for(const guard of guards)if(guard.root.visible&&!guard.nav.blast)distance=Math.min(distance,gap(guard.root.position,pos))
+    return distance
+  }
   // Round-only knockback. A vehicle impact in free roam still uses the normal get-up sequence.
   function blast(guard,flight){
     if(!flight||!guards.includes(guard)||!guard.root.visible||guard.down)return
@@ -258,8 +263,8 @@ export function createPursuit(scene,world){
     if(guard.model&&!nav.equipped){uniform(guard.model.skin);nav.equipped=true}
     return distance
   }
-  function update(t,dt,state,count=1){
-    if(state.inside||state.swim||state.boat||state.aerial||state.deck||state.lookout){
+  function update(t,dt,state,count=1,door){
+    if((state.inside&&!door)||state.swim||state.boat||state.aerial||state.deck||state.lookout){
       reset();return {caught:false,distance:Infinity,officer:null}
     }
     count=MathUtils.clamp(Math.trunc(count)||1,1,sectors.length)
@@ -267,7 +272,7 @@ export function createPursuit(scene,world){
     while(guards.length<count)recruit()
     for(let i=count;i<guards.length;i++)hide(guards[i])
     dt=MathUtils.clamp(dt,0,.12);searched=false
-    const quarry=state.pos,hull=state.hull?.active?state.hull:null,reach=hull?.12:state.mode==='car'?1.8:1.05
+    const quarry=door??state.pos,hull=!door&&state.hull?.active?state.hull:null,reach=hull?.12:state.mode==='car'?1.8:1.05
     const enclosed=state.mode==='car'
     let distance=Infinity,catchDistance=Infinity,officer=null,grabbing=0
     for(let i=0;i<count;i++){
@@ -286,11 +291,13 @@ export function createPursuit(scene,world){
         if(!guard.down){clearImpact(guard);guard.protectedUntil=t+.5}
         guard.speed=0;nav.hold=0;nav.path.length=0
         const d=gap(pos,quarry)
-        guard.pose(t,'guard',d);distance=Math.min(distance,d)
+        guard.pose(t,'guard',d);if(!door)distance=Math.min(distance,d)
         continue
       }
       if(hull&&(dodge(guard,t,dt,hull)||block(guard,t,dt,hull))){distance=Math.min(distance,gap(pos,quarry));continue}
       const d=advance(guard,t,dt,hull?approach(guard,hull,nav.aim):quarry,reach,hull,quarry)
+      // The entrance is a navigation target, never an arrestable player.
+      if(door){nav.hold=0;continue}
       distance=Math.min(distance,d)
       const close=(hull?hull.gap(pos.x,pos.z)<=arm:d<=reach)&&Math.abs(pos.y-quarry.y)<.65&&clear(pos,hull?nav.aim:quarry)
       if(!hull){if(close&&d<catchDistance){catchDistance=d;officer=guard}continue}
@@ -305,12 +312,12 @@ export function createPursuit(scene,world){
   }
   // After dark the chase is lit by torches, all of them on you.
   function shine(t,dt,state){
-    const dark=state.hour>=18.7||state.hour<6
+    const dark=!state.inside&&(state.hour>=18.7||state.hour<6)
     for(const guard of guards){
       if(dark&&!state.flightPosition&&guard.root.visible&&!guard.down&&guard.nav.signal<=0)guard.light.update(t,dt,guard,ground,state.pos)
       else guard.light.hide()
     }
   }
-  function patrolling(t,dt,state,count){const result=update(t,dt,state,count);shine(t,dt,state);return result}
-  return Object.assign(team,{root:guards[0].root,guards,update:patrolling,reset,blast})
+  function patrolling(t,dt,state,count,door){const result=update(t,dt,state,count,door);shine(t,dt,state);return result}
+  return Object.assign(team,{root:guards[0].root,guards,update:patrolling,distanceTo,reset,blast})
 }

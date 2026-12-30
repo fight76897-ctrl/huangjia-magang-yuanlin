@@ -142,7 +142,7 @@ function controls(){
     aim:find('.ft-aim'),aimZone:find('.ft-aim i'),arrow:find('.ft-aim em')}
 }
 
-export function basketballSession({state,hero,camera,finish,chime=()=>{},kind,versus}){
+export function basketballSession({state,hero,camera,finish,chime=()=>{},kind,versus,onQuestBasket}){
   const {scene}=state.inside,{root}=hero,ball=basketball(),pose=shootingPose(hero),shot=flight(scene,ball,chime)
   const visible=root.visible,yaw=root.rotation.y,fov=camera.fov,position=camera.position.clone(),rotation=camera.rotation.clone()
   const ui=controls(),talk=speech(ui.panel),pick=lines(),head=root.getObjectByName('Head')
@@ -220,6 +220,7 @@ export function basketballSession({state,hero,camera,finish,chime=()=>{},kind,ve
     }
     ui.message.textContent=`${record?'新纪录':'本局'} · 5 投 ${score} 中`
     state.memory?.set(kind==='cup'?'cup':'basket',score)
+    if(!versus&&kind==='basket')onQuestBasket?.(score)
     if(kind==='cup')ui.message.textContent=`${state.memory.school||'南医'} ${score} : 2 ${score>2?'胜出':score===2?'平局':'惜败'}`
     ui.value.textContent=`${score*20}%`;ui.action.disabled=false;ui.aim.hidden=true
     ui.action.replaceChildren(icon(RotateCcw),versus?'返回':'再来一局')

@@ -11,7 +11,9 @@ import {part} from '../../actors/avatar/avatar-mesh.js'
 import {playerCar} from '../../vehicles/car/player-car.js'
 import {campusTank} from '../../vehicles/car/campus-tank.js'
 import {boardScooter} from '../../vehicles/scooter/board-scooter.js'
-import {rideDresser} from '../../vehicles/traffic/fleet-models.js'
+import {rideDresser,disposeWrap} from '../../vehicles/traffic/fleet-models.js'
+import {unpackWrap} from '../../vehicles/car/wrap-style.js'
+import {setWrapNight} from '../../vehicles/car/wrap-finish.js'
 import {crankAngle,oarTransform} from '../../vehicles/bicycle/cycling.js'
 import {knockdown} from '../../physics/impact/knockdown.js'
 import {ground} from '../../world/map/layout.js'
@@ -73,6 +75,7 @@ export function createRemotePlayers({scene,world,effects={}}){
     const a=actors.get(id)
     if(!a)return
     actors.delete(id)
+    if(a.car)disposeWrap(a.root)
     a.root.removeFromParent();a.tank?.dispose();a.boat?.removeFromParent()
     drop(a.label);drop(a.bubble)
   }
@@ -148,6 +151,7 @@ export function createRemotePlayers({scene,world,effects={}}){
       sp:Number.isFinite(msg.sp)?msg.sp:null,
       tk:Array.isArray(msg.tk)?[num(msg.tk[0]),num(msg.tk[1],.1)]:null,
       ve:Array.isArray(msg.ve)?msg.ve:null,
+      cw:a.mode==='car'&&!msg.tk?unpackWrap(msg.cw):null,
       pa:Array.isArray(msg.pa)?[String(msg.pa[0]),num(msg.pa[1])]:null,
       gun:Array.isArray(msg.gun)?[num(msg.gun[0]),!!msg.gun[1]]:null,
       dr:!!msg.dr,ni:!!msg.ni,
@@ -180,13 +184,13 @@ export function createRemotePlayers({scene,world,effects={}}){
     if(a.boat)a.boat.visible=false
   }
 
-  function dress(a,mode){
-    const ve=a.info.ve,key=mode+':'+(ve?ve.join():'')
+  function dress(a,mode,quality=2){
+    const {ve,cw}=a.info,key=mode+':'+(ve?ve.join():'')+(cw?':'+JSON.stringify(cw)+':'+quality:'')
     if(key===a.dressed)return
     a.dressed=key
     a.dresser??=rideDresser(a.root)
     const [color,style,model,glass,w,h,l,r]=ve??[],[length,width,height]=sizes[mode]
-    a.dresser({mode,id:'friend-'+a.id,color:num(color,paints[mode]),style:typeof style==='string'?style:undefined,
+    a.dresser({mode,id:'friend-'+a.id,color:num(color,paints[mode]),style:typeof style==='string'?style:undefined,wrap:cw,quality,
       model:Number.isInteger(model)&&model>=0?model:undefined,glass:!!glass,
       width:num(w,width)||width,height:num(h,height)||height,length:num(l,length)||length,radius:num(r)||undefined})
   }
@@ -238,7 +242,8 @@ export function createRemotePlayers({scene,world,effects={}}){
         a.tank.animate(t);return
       }
       a.car??=playerCar(person)
-      dress(a,'car')
+      dress(a,'car',env.quality)
+      setWrapNight(a.root.getObjectByName('PlayerCar'),env.night)
       a.car.update(t,speed,a.odo,i.s,env.night,i.br,{signedSpeed:i.rv?-speed:speed,door:false,lights:i.lt??undefined,roughness:.11})
       return
     }

@@ -1,0 +1,15 @@
+{
+  "id":"liang-jiawen","name":"梁嘉文","title":"最后一格底片",
+  "gift":{"name":"桥面暮紫","color":"#835E99"},
+  "episodes":[
+    {"title":"丢了镜头盖","requires":{"affinity":0,"level":1,"hours":[6,21]},
+     "dialogue":{"start":"拍完升旗广场，我才发现镜头盖不在兜里。黑色小盒子上贴着一条蓝胶带。","end":"找到了！盖子里还夹着一张去年写的拍摄清单。"},
+     "steps":[{"kind":"find","at":"square","item":"蓝胶带镜头盒","shape":"case"}],"reward":{"coins":22,"affinity":5}},
+    {"title":"正午的门廊","requires":{"affinity":40,"level":2,"hours":[9,17]},
+     "dialogue":{"start":"清单第一行是“最普通的一天”。站在图书馆前廊，把正门和门楣一起留下来。","end":"看，门刚好开了一条缝。那一格光，是这张照片最好的地方。"},
+     "steps":[{"kind":"photo","at":"library","subject":"libraryDoor"},{"kind":"find","at":"library","item":"光影社冲印单","shape":"paper"}],"reward":{"coins":32,"affinity":6}},
+    {"title":"桥的另一头","requires":{"affinity":80,"level":3,"hours":[16,19]},
+     "dialogue":{"start":"还剩一格底片。拿上桥头那只滤镜盒，站在清辉路这一侧，朝得月桥的另一头拍。","end":"我原本想等一个人走过桥。后来发现，等的人其实一直站在我旁边。"},
+     "steps":[{"kind":"find","at":"bridgeHead","item":"夕照滤镜盒","shape":"case"},{"kind":"photo","at":"bridgeHead","subject":"bridge"}],"reward":{"coins":60,"affinity":8,"gift":true}}
+  ]
+}

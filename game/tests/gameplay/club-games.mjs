@@ -118,7 +118,8 @@ async function run(touch){
       if(panel().querySelector('.cg-score').getBoundingClientRect().bottom>panel().querySelector('.cg-deck').getBoundingClientRect().top)throw Error(kind+' overlapping HUD')
       for(const b of panel().querySelectorAll('button:not([hidden])')){
         const r=b.getBoundingClientRect()
-        if(r.height<44||r.width<44||!b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)))throw Error(kind+' inaccessible button '+b.innerText)
+        const target=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)
+        if(r.height<44||r.width<44||!b.contains(target))throw Error(`${kind} inaccessible button ${b.innerText} ${innerWidth}x${innerHeight} ${JSON.stringify(r)} hit ${target?.tagName}.${target?.className}`)
         if(r.top<0||r.left<0||r.bottom>innerHeight+.1||r.right>innerWidth+.1||b.scrollWidth>b.clientWidth+1)throw Error(kind+' clipped controls '+b.innerText)
       }
       return pixels.reduce((s,x)=>Math.imul(s^x,16777619),0)

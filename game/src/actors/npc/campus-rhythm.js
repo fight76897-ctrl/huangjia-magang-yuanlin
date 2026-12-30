@@ -167,7 +167,7 @@ export function campusRhythm({scene,world,state,ui}){
     const pos=state.pos
     if((x-pos.x)**2+(z-pos.z)**2<(state.mode==='walk'?.48:8))return
     const point=probe.start.set(x,ground(x,z),z)
-    if(vehicleThreat(point,state.hull,.95).side)return
+    if(vehicleThreat(point,state.hull,.95,false).side)return
     for(const p of world.impactObstacles??[]){
       if(p.root.visible&&distance(p.root.position,point)<1.8)return
     }

@@ -17,7 +17,7 @@ export function social({state,camera,lens,hero,clear,follow,photo,stopFollowing,
   const dialog=document.querySelector('#overlay'),modal=document.querySelector('#modal'),memory=state.memory
   const key=(p,action)=>`named:${p.id}:${action}`
   const count=(p,action)=>memory.get(key(p,action))||0
-  const mark=(p,action)=>recordAction(memory,p.id,action)
+  const mark=(p,action)=>recordAction(memory,p.id,action,state.progress)
   let observer,indicator
   function companion(p){
     indicator?.remove();indicator=null

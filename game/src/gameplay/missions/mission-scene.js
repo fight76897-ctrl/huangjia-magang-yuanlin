@@ -218,7 +218,7 @@ export function fireworks(scene,audio){
       for(let i=rockets.length-1;i>=0;i--){
         const r=rockets[i]
         if(t<r.at)continue
-        if(!r.lit){r.lit=true;audio.chime(420,.7,.04,1250)}
+        if(!r.lit){r.lit=true;audio.sound?.('notify',{volume:.25})}
         r.x+=r.vx*dt;r.z+=r.vz*dt;r.y+=r.vy*dt;r.vy-=9*dt;r.fuse-=dt
         field.emit(r.x,r.y,r.z,(Math.random()-.5),-1.5,(Math.random()-.5),0xffd9a0,.45,2)
         if(r.fuse<=0){

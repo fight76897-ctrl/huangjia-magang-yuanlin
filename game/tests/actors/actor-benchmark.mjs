@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto'
 import {PNG} from 'pngjs'
 import assert from 'node:assert/strict'
 const tracing=process.argv.includes('--trace')
-const out=tracing?'local/renders/toon/trace':'local/renders/toon/performance'
+const out=tracing?'local/test-output/actor-benchmark/trace':'local/test-output/actor-benchmark/performance'
 mkdirSync(out,{recursive:true})
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--enable-precise-memory-info']})
 try{
@@ -13,10 +13,11 @@ try{
     const file=name==='original'?(process.env.BEFORE_HTML||'../local/archive/2026-12-18/html/Shunde-Explorer.original-20261218.html'):'dist/index.html'
     if(name==='original')assert.notEqual(createHash('sha256').update(readFileSync(file)).digest('hex'),createHash('sha256').update(readFileSync('dist/index.html')).digest('hex'),'Baseline must be historical')
     const html=readFileSync(file,'utf8'),tail=html.slice(html.lastIndexOf('powerPreference:'))
-    const state=tail.match(/(\w+)=\{pos:\w+,memory:/)[1]
-    const hook=tail.match(/(\w+)\.setAnimationLoop\((\w+)\)\}/)[0]
-    const renderer=hook.split('.')[0]
-    const test=html.replace(hook,`window.probe={renderer:${renderer},state:${state}};${hook}`)
+    const state=tail.match(/([\w$]+)=\{pos:[\w$]+,memory:/)?.[1]
+    const hooks=[...tail.matchAll(/([\w$]+)\.setAnimationLoop\((?!null\))([\w$]+)\)/g)]
+    assert(state&&hooks.length===1,'Cannot locate game clock and renderer')
+    const [[hook,renderer]]=hooks
+    const test=html.replace(hook,()=>`(window.probe={renderer:${renderer},state:${state}},${hook})`)
     const errors=[],page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,hasTouch:width<500})
     page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,180))})
     await page.route('**/*',r=>r.request().isNavigationRequest()?r.fulfill({contentType:'text/html',body:test}):r.abort())

@@ -59,7 +59,8 @@ export function choose(board,who,random,careless=0){
   return scored[pick]?.i??board.indexOf(0)
 }
 
-function host({seats,say,name,random}){
+function host({seats,say,name,random,config}){
+  const careless=({easy:.52,normal:.18,hard:.02})[config?.options?.level]??.18
   const board=Array(N*N).fill(0)
   const black=random()<.5?0:1
   let turn=black,last=null,line=null,winner=null,moves=0
@@ -89,7 +90,7 @@ function host({seats,say,name,random}){
         seats:seats.map(s=>({tag:stone(s.index)===1?'● 黑':'○ 白',turn:s.index===turn})),
         status:winner!=null?winner<0?'和棋':`${name(winner)} 赢了`:turn===seat?`轮到你（${stone(seat)===1?'黑':'白'}棋）`:`${name(turn)} 在想…`}
     },
-    bot:seat=>({k:'put',i:choose(board,stone(seat),random,.18)}),
+    bot:seat=>({k:'put',i:choose(board,stone(seat),random,careless)}),
     auto:seat=>({k:'put',i:choose(board,stone(seat),random)}),
     over(){
       if(winner==null)return null
@@ -146,6 +147,12 @@ function screen(ui){
     render(v){
       view=v
       if(!canvas.isConnected)ui.center.replaceChildren(canvas)
+      hover=-1
+      ui.actions.replaceChildren()
+      if(v.turn===ui.me&&!v.line)ui.actions.append(ui.button('提示',()=>{
+        hover=choose(v.board,ui.me%2===v.black?1:2,()=>.5)
+        paint()
+      }))
       paint()
     },
     dispose(){window.removeEventListener('resize',paint)}
