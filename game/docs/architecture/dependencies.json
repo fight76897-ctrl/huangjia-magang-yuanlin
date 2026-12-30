@@ -181,7 +181,9 @@
     "src/actors/animation/social-poses.js",
     "src/actors/avatar/avatar-mesh.js"
   ],
-  "src/actors/npc/evade.js": [],
+  "src/actors/npc/evade.js": [
+    "src/vehicles/driving/handling.js"
+  ],
   "src/actors/npc/indoor-life.js": [
     "src/actors/animation/social-poses.js",
     "src/actors/npc/dining-line.js",
@@ -384,6 +386,7 @@
     "src/vehicles/bicycle/cycling.js",
     "src/vehicles/boat/boat.js",
     "src/vehicles/car/player-car.js",
+    "src/vehicles/driving/index.js",
     "src/vehicles/scooter/board-scooter.js",
     "src/vehicles/traffic/rides.js",
     "src/vehicles/traffic/traffic.js",
@@ -1400,6 +1403,24 @@
     "src/gameplay/missions/mission-scene.js",
     "src/vehicles/drift.css"
   ],
+  "src/vehicles/driving/driving.css": [],
+  "src/vehicles/driving/durability.js": [
+    "src/vehicles/driving/tuning.js"
+  ],
+  "src/vehicles/driving/effects.js": [
+    "src/vehicles/driving/handling.js",
+    "src/vehicles/driving/tuning.js"
+  ],
+  "src/vehicles/driving/handling.js": [
+    "src/vehicles/driving/tuning.js"
+  ],
+  "src/vehicles/driving/index.js": [
+    "src/vehicles/driving/driving.css",
+    "src/vehicles/driving/durability.js",
+    "src/vehicles/driving/effects.js",
+    "src/vehicles/driving/handling.js"
+  ],
+  "src/vehicles/driving/tuning.js": [],
   "src/vehicles/scooter/board-scooter.js": [
     "src/actors/avatar/avatar-mesh.js",
     "src/actors/avatar/avatar-student.js",

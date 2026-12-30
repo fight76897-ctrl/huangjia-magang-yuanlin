@@ -1,3 +1,4 @@
+import {warningLead} from '../../vehicles/driving/handling.js'
 // Getting out of the way of a moving vehicle. Every walker in the campus uses
 // the same rule: judge the time left, pick the nearer kerb, run, then look back.
 const {abs,sign,hypot,max}=Math
@@ -9,10 +10,10 @@ export const alertness=(id,least=0)=>least+.5*((abs(Math.trunc(Number(id))||0)*3
 
 const none={x:0,z:0,time:Infinity,side:0,need:0}
 // The player's vehicle and any others on a race (hull.others): the nearest in time counts.
-export function vehicleThreat(p,hull,alert=1){
-  let worst=threatOf(p,hull,alert)
+export function vehicleThreat(p,hull,alert=1,anticipate=true){
+  let worst=threatOf(p,hull,alert+(anticipate?warningLead(hull,alert):0))
   if(hull?.others)for(const other of hull.others){
-    const next=threatOf(p,other,alert)
+    const next=threatOf(p,other,alert+(anticipate?warningLead(other,alert):0))
     if(next.side&&next.time<worst.time)worst=next
   }
   return worst

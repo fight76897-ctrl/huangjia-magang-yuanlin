@@ -28,6 +28,7 @@ import {shopKeeper} from '../gameplay/shopping/convenience.js'
 import {setWishText,hillHeight} from '../world/vegetation/wish-tree.js'
 import {campusLife,impact,contactImpact,pathBikes} from '../physics/collision/life.js'
 import {vehicleHull,speedKept} from '../physics/collision/vehicle-hull.js'
+import {createDurability,createDriveEffects,createChase,motionAllowed,walkScale} from '../vehicles/driving/index.js'
 import {crowds} from '../actors/npc/crowds.js'
 import {athletes} from '../actors/npc/athletes.js'
 import {overview} from '../presentation/camera/overview.js'
@@ -242,6 +243,9 @@ async function boot(){
   const state={pos,memory,mode:'walk',bike:false,sideView:false,run:false,paused:false,yaw:0,lookout:false,
     hour:10.5,weather:0,night:0,boat:false,swim:false,inside:null,near:null,first:false,aerial:false,fall:null,pet:null,hull}
   initEnvironment(state,small)
+  const condition=createDurability({state,garage}),chase=createChase()
+  state.condition=condition
+  const driveEffects=createDriveEffects({state,scene,condition})
   socialLife.remark=text=>ui.notice(text)
   state.onTorch=guard=>{
     const lines=['同学，几点了？又是刚从图书馆出来的吧，早点回宿舍。','别躲了，手电照到你了。明早还有早八呢。','你们学医的怎么一个个半夜在外面晃，肝不要啦？','身份证后四位……算了，回去睡觉。','这么晚还背书？背到我这儿来了。']
@@ -1077,6 +1081,7 @@ async function boot(){
     controlId=null;joyX=joyZ=0;stick.firstElementChild.style.transform=''
   }
   function struckFleet(mass,speed){
+    condition.hit('vehicle',speed,t)
     motion.scale(1-.9*mass/(hull.mass+mass))
     shake(speed/(hull.kind==='tank'?30:14),'crash');quests.damage('wall',speed*.5)
   }
@@ -1092,7 +1097,10 @@ async function boot(){
       pos.x=x;pos.z=z
       if(t-scraped>.3){
         motion.scale(1-.7*Math.sin(off)**2)
-        if(speed*Math.abs(Math.sin(off))>1.4)quests.damage('scrape',speed),shake(speed*Math.abs(Math.sin(off))/9,'scrape')
+        const normalSpeed=speed*Math.abs(Math.sin(off))
+        if(normalSpeed>1.4){
+          condition.hit('scrape',normalSpeed,t);quests.damage('scrape',speed);shake(normalSpeed/9,'scrape')
+        }
       }else motion.scale(Math.exp(-dt*(.5+2.1*Math.abs(Math.sin(off)))))
       scraped=t
       // Let the wall bring the nose round so holding the throttle frees it.
@@ -1100,7 +1108,7 @@ async function boot(){
       if(fitsCar(x,z,heading+align)){heading+=align;if(!state.tank)state.yaw+=align}
       return true
     }
-    if(speed>2.2)shake(speed/9,'crash'),quests.damage('wall',speed)
+    if(speed>2.2){condition.hit('wall',speed,t);shake(speed/9,'crash');quests.damage('wall',speed)}
     motion.rebound(speed>2.2?.15:0)
     scraped=t
     return false
@@ -1148,6 +1156,7 @@ async function boot(){
     const strafe=state.first||state.shoulder||(!boost&&zInput>=0&&!!(xInput||zInput))
     const {speed:signed,rotation,steering,braking,drifting,slip,running}=motion.advance({mode:state.swim?'swim':state.boat?'boat':state.tank?'tank':state.mode,
       x:xInput,z:zInput,yaw:state.yaw,heading,boost,brisk:key('KeyC'),strafe,brake:state.brake||key('Space'),
+      topScale:motor?condition.topScale:walkScale(state,key('KeyC'),boost),
       wet:isRaining(state),surface:state.surface,air:lift>0,tune:state.tune},dt)
     state.runningContact=running&&signed>=3.5
     let canTurn=!driving||!rotation||fitsCar(pos.x,pos.z,heading+rotation)
@@ -1272,6 +1281,10 @@ async function boot(){
   }
   function follow(dt){
     const driving=state.mode==='car'
+    const motor=driving||state.mode==='scooter',back=motor&&(keys.has('KeyC')||state.rearView)
+    const reduced=driveEffects.reduced,canMove=motionAllowed(state,reduced)
+    const followCar=chase.sample(state,dt,{rear:back,heading,drag:!!drag,reduced})
+    const effectsEnabled=canMove&&(!motor||followCar.enabled)
     if(state.tank&&quests.current?.id==='balloons'){quests.current.view(pitch);return}
     head.visible=!(driving&&state.first)
     if(state.rest){
@@ -1287,10 +1300,10 @@ async function boot(){
       return
     }
     if(driving&&state.first){
-      hero.root.visible=!state.tank;camera.fov=68;camera.updateProjectionMatrix()
+      hero.root.visible=!state.tank;camera.fov=68+followCar.fov;camera.updateProjectionMatrix()
       if(state.tank)camera.position.set(0,2.22,-.71).applyAxisAngle(T.Object3D.DEFAULT_UP,-state.yaw).add(pos)
       else camera.position.set(-.344,1.27,.077).applyQuaternion(hero.root.quaternion).add(pos)
-      camera.rotation.set(state.tank?.21-pitch:-pitch,keys.has('KeyC')?-heading-pi:-state.yaw,0,'YXZ');return
+      camera.rotation.set(state.tank?.21-pitch:-pitch,back?-heading-pi:-state.yaw,0,'YXZ');return
     }
     if(state.ride&&state.first){
       hero.root.visible=false
@@ -1322,14 +1335,13 @@ async function boot(){
     // Orbit the camera independently of the steering direction when watching the crank.
     const side=state.bike&&state.sideView
     const fall=state.fall?Math.sin(pi*clamp((t-state.fall.start)/state.fall.reaction.duration,0,1)):0
-    const back=(driving||state.mode==='scooter')&&keys.has('KeyC')
-    const yaw=back?heading+pi:side?heading-pi/2:state.yaw,tilt=side?.038:pitch+fall*.16
-    cameraBoost=T.MathUtils.damp(cameraBoost,state.cameraMotion?T.MathUtils.smoothstep(state.speed||0,2.4,driving?16:8):0,4,dt)
+    const yaw=side?heading-pi/2:followCar.yaw,tilt=side?.038:pitch+fall*.16
+    cameraBoost=motor||!canMove?0:T.MathUtils.damp(cameraBoost,T.MathUtils.smoothstep(state.speed||0,2.4,8),4,dt)
     const shoulder=state.shoulder&&!side&&!state.first&&state.mode==='walk'&&!state.swim&&!state.boat
     shoulderOffset=T.MathUtils.damp(shoulderOffset,shoulder?.46:0,8,dt)
     vehicleOffset=T.MathUtils.damp(vehicleOffset,driving||state.ride?2:state.bike?.8:0,7,dt)
-    let distance=side?clamp(camDist*.65,2.7,6)*Math.max(1,1.06/camera.aspect):camDist*(shoulder?.69:1)+vehicleOffset+cameraBoost*(driving?1.35:.33)
-    const fov=state.lookout?clamp(camDist*13,30,78):side?38:(camera.aspect<.83?68:state.first||state.inside?64:54)+cameraBoost*(driving?9:4)
+    let distance=side?clamp(camDist*.65,2.7,6)*Math.max(1,1.06/camera.aspect):camDist*(shoulder?.69:1)+vehicleOffset+cameraBoost*.33+followCar.extra
+    const fov=state.lookout?clamp(camDist*13,30,78):side?38:(camera.aspect<.83?68:state.first||state.inside?64:54)+cameraBoost*4+followCar.fov
     // Fit the outer beds on narrow screens without moving the player out of reach.
     if(camera.aspect<1.2&&!state.inside&&!state.first&&!shoulder&&state.mode==='walk'){
       const bed=vegetableGarden.plots[1],range=Math.hypot(pos.x-bed.x,pos.z-bed.z)
@@ -1349,7 +1361,7 @@ async function boot(){
     }
     ray.origin.set(pos.x,eyeFloor+lift*.34+(side?.92:1.49),pos.z)
     lag.lerp(vel,1-Math.exp(-dt*9))
-    if(!side&&state.cameraMotion)ray.origin.addScaledVector(lag,driving?-.013:-.025)
+    if(!side&&effectsEnabled)ray.origin.addScaledVector(lag,driving?-.013:-.025)
     if(shoulderOffset>.01){
       ray.direction.set(Math.cos(yaw),0,Math.sin(yaw))
       const wall=(state.inside?.world||world).rayIntersect(ray)
@@ -1392,7 +1404,7 @@ async function boot(){
     if(!state.inside&&!state.boat&&hillHeight(pos.x,pos.z)>0){
       camera.position.y=Math.max(camera.position.y,hillHeight(camera.position.x,camera.position.z)+1.06)
     }
-    if(jolt&&state.cameraMotion!==false){
+    if(jolt&&effectsEnabled){
       camera.position.y+=.055*jolt*Math.sin(t*61);camera.rotateZ(.011*jolt*Math.sin(t*47))
     }
     if(state.swim&&hero.root.visible&&orbitRange<1.75){
@@ -1625,6 +1637,7 @@ async function boot(){
     ui.soundtrack(session?.mode)
     adaptQuality(elapsed)
     t+=dt
+    driveEffects.update(dt,heading,lens.active)
     if(state.lookout&&!lens.active){
       if(!lookoutTime)windAt=12+Math.random()*6
       lookoutTime+=dt
@@ -1710,6 +1723,7 @@ async function boot(){
         }
         if(strike.player){hit??=strike;if(!hull.active)break}
       }
+      if(contact&&state.mode==='scooter'&&wallImpact)condition.hit('wall',wallImpact.force,t)
       if(contact&&state.mode!=='car'&&(wallImpact||hit?.player))fallOver(wallImpact||hit)
       for(const npc of volunteers){
         const p=npc.root.position
@@ -1771,6 +1785,7 @@ async function boot(){
       if(task)state.near=task
       else if(!quests.current)state.npcReactions.rideBy(crowd.people)
       ui.update(t,speed);lastHud=t
+      driveEffects.paint(keys.has('KeyC')||state.rearView)
     }
     if(t>4&&load.hidden)quests.welcome()
     renderer.render(state.inside?.scene||scene,camera)
