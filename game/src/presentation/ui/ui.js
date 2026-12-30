@@ -589,7 +589,7 @@ export function interfaceFor(trees,state,api){
       const notes=[0,2,4,5,7,9,11,12,14,16,17,19,21,23,24]
       panel('piano','Volume2','钢琴',`<div class="piano">${notes.map((n,i)=>`<button aria-label="琴键 ${i+1}">${'CDEFGAB'[i%7]}</button>`).join('')}</div>`,p.label?roomTools:activities)
       document.querySelectorAll('.piano button').forEach((b,i)=>{
-        const play=()=>{const hz=261.63*2**(notes[i]/12);audio.chime(hz,1.8,.14);audio.chime(hz*2,.77,.035)}
+        const play=()=>audio.sound('piano',{semitones:notes[i]})
         b.onpointerdown=play;b.onclick=e=>{if(!e.detail)play()}
       });return
     }

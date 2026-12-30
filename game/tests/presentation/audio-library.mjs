@@ -35,10 +35,10 @@ try{
   assert.equal(await p.locator('article').count(),8)
   await p.locator('article button:enabled').first().click()
   await p.waitForFunction(()=>[...document.querySelectorAll('audio')].some(a=>!a.paused&&a.currentTime>1))
-  await p.screenshot({path:'docs/verification/phase3/02-listen.jpg',quality:79})
+  await p.screenshot({path:'local/test-output/phase3-library/02-listen.jpg',quality:79})
   await p.goto(pathToFileURL('dist/index.html').href+'#north');await p.waitForSelector('#load[hidden]',{state:'attached',timeout:75000})
   await p.keyboard.press('Escape');await p.click('#creditsSound');await p.waitForSelector('.audioCredits')
   const names=await p.innerText('.audioCredits');for(const item of all)assert(names.includes(item.file.split('/').at(-1)))
-  await p.screenshot({path:'docs/verification/phase3/02-credits.jpg',quality:73})
+  await p.screenshot({path:'local/test-output/phase3-library/02-credits.jpg',quality:73})
   assert.deepEqual(errors,[])
 }finally{await browser.close();await server.close()}

@@ -38,7 +38,7 @@ try{
           const b=e.getBoundingClientRect();return b.width>0&&a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom
         }).map(e=>e.id)
       })
-      assert.deepEqual(blocked,[]);await p.screenshot({path:`docs/verification/phase3/08-radio-${width}.jpg`,quality:71})
+      assert.deepEqual(blocked,[]);await p.screenshot({path:`local/test-output/phase3-radio/08-radio-${width}.jpg`,quality:71})
     }
     await p.evaluate(()=>{receiver.state.racing=true});await p.waitForSelector('#campusRadio',{state:'hidden'})
     await p.evaluate(()=>{receiver.state.racing=false;receiver.changeMode('walk',null,true)})

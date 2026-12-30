@@ -4,7 +4,7 @@ import {chromium} from 'playwright'
 import {PNG} from 'pngjs'
 
 // Exercise the production modules independently of the map loader and game loop.
-const server=await createServer({configFile:false,logLevel:'error',server:{host:'127.0.0.1',port:0,forwardConsole:false},
+const server=await createServer({configFile:false,logLevel:'error',server:{host:'127.0.0.1',port:0,hmr:false,watch:null,forwardConsole:false},
   optimizeDeps:{noDiscovery:true,include:['three','lucide','three/addons/objects/Reflector.js','three/addons/math/Octree.js']},
   plugins:[{name:'environment-test',configureServer(server){
     server.middlewares.use('/test.html',(req,res)=>{

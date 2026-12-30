@@ -198,7 +198,7 @@ export function streetEvents(kit){
       return ask(e.route.places[i].at,3.1,'PackageOpen',i===e.correct?'核对蓝扣餐袋':'核对橙扣餐袋',()=>{
         if(i!==e.correct){
           e.checked=i;e.goal=e.route.places[e.correct].at;e.label=e.route.places[e.correct].name
-          e.bar.label='橙扣是 62 号 · 再找蓝扣';ui.chime(440,.13,.08);return
+          e.bar.label='橙扣是 62 号 · 再找蓝扣';ui.sound?.('error');return
         }
         e.bags[i].removeFromParent();e.phase='return-bag';e.goal=e.route.start;e.label='把餐袋还给小禾';e.bar.label='蓝扣 26 号 · 已核对'
       })
@@ -237,7 +237,7 @@ export function streetEvents(kit){
     e.ride=v;e.vehicle={root:hero.root,kind}
     if(kind!=='scooter')Object.assign(e.vehicle,{sx:(v?.width??1.66)/1.66,
       sy:Math.max(.973,(v?.height??1.63)/1.63),sz:(v?.length??3.36)/3.36})
-    e.goal=e.route.end;e.label=e.route.name;e.bar.label='小岚已上车 · 到路口停稳';ui.chime(780,.13,.08)
+    e.goal=e.route.end;e.label=e.route.name;e.bar.label='小岚已上车 · 到路口停稳';ui.sound?.('confirm')
   }
 
   function share(e,dt,moved){

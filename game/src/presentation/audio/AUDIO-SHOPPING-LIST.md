@@ -28,6 +28,8 @@
 
 优先 3–6 个变体。缺项不以合成音替代。新来源请在清单对应条目填上作者、原页、CC0 或 CC BY 4.0、实际切点，核对后设 `verified: true`。搜索页不是许可证明。
 
+琴键暂用 `bell_02.ogg` 的单次铃声录音（主峰约 2908 Hz）变速播放，不是钢琴实录。如有已核实的钢琴中央 C 单音，放入 `sfx/piano-1.wav`（2–4 秒，单次），清单增加 `id: piano`、`keyboardHz: 261.625565`、`bus: effects` 的录音条目即可优先使用。[候选搜索：piano single note C4](https://freesound.org/search/?q=piano+single+note+C4)。
+
 |类别|文件名|长度／循环|搜索词与候选入口|已收录变体|
 |---|---|---|---|---|
 |石板脚步|`sfx/stepStone-6.wav`|0.2–3 秒，单次|[step stone](https://opengameart.org/art-search-advanced?keys=step%20stone)|5|

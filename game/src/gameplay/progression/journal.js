@@ -9,7 +9,10 @@ export function announce(change,notice,sound){
   if(!up&&!unlocked.length)return
   const first=badges.find(b=>b.id===unlocked[0])
   const item=first?first.name+(unlocked.length>1?` 等 ${unlocked.length} 项成就`:''):''
-  const text=up?`声望升级 · Lv.${level} ${title}${item?'　获得「'+item+'」':''}`:`达成成就 · ${item}`
+  const reward=up?`声望升级 · Lv.${level} ${title}${item?'　获得「'+item+'」':''}`:`达成成就 · ${item}`
+  // Street events tell their ending in the same HUD slot, immediately before the award.
+  const ending=change.source==='street'&&globalThis.document?.getElementById('campusNotice')?.textContent
+  const text=ending?`${ending}\n${reward}`:reward
   notice?.(text)
   const id=up?'level':'reward'
   if(typeof sound==='function')sound(id)

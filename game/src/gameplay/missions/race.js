@@ -311,8 +311,8 @@ export function racing(kit){
         if(phase==='count'){
           timer=versus?3.6-versus.elapsed():timer-dt
           const n=Math.ceil(timer-.6)
-          if(n<spoken&&n>=1){spoken=n;kit.call(String(n),race.text);ui.chime(520,.16,.1)}
-          if(timer<=.6){phase='run';state.hold=false;kit.call('出发！','',.9);ui.chime(1040,.4,.12)}
+          if(n<spoken&&n>=1){spoken=n;kit.call(String(n),race.text);ui.sound?.('notify')}
+          if(timer<=.6){phase='run';state.hold=false;kit.call('出发！','',.9);ui.sound?.('whistle')}
         }else if(phase==='run')time=versus?versus.elapsed()-3:time+dt
         const {pos}=state
         if(phase==='run'){
@@ -322,7 +322,7 @@ export function racing(kit){
           else wrong=Math.max(0,wrong-dt*2)
           if(found.off<24)progress=Math.min(found.s,target+16)
           if(state.mode===race.mode&&Math.abs(progress-target)<17&&crossed(pos.x,pos.z)){
-            next++;ui.chime(880,.12,.09);ui.chime(1175,.14,.08)
+            next++;ui.sound?.('confirm')
             if(next>marks*race.laps)return finish()
             missed=false;showGates()
           }else if(progress>target+5&&!missed){missed=true;kit.call('漏了检查点','回到拱门前再通过',1.5)}
@@ -340,7 +340,7 @@ export function racing(kit){
         rivals(t,dt)
         if(versus){versus.report(progress);bumps()}
         const now=order()
-        if(now!==place){if(phase==='run'&&time>2)ui.chime(now<place?1180:440,.14,.07);place=now}
+        if(now!==place){if(phase==='run'&&time>2)ui.sound?.(now<place?'confirm':'notify',{volume:.48});place=now}
       },
       prompt:()=>null,
       damage(type){if(type==='person'&&phase==='run'){penalty+=3;kit.call('+3 秒','撞到同学',1)}},
@@ -400,7 +400,7 @@ export function racing(kit){
         const result=time+penalty
         memory.set('race:runs',(memory.get('race:runs')||0)+1)
         if(!race.custom)book.time(race.id,result)
-        end();ui.chime(1319,.5,.12);versus.finish(result)
+        end();ui.sound?.('whistle');versus.finish(result)
         return
       }
       ai.advance(Infinity,total)
@@ -411,7 +411,7 @@ export function racing(kit){
       if(prize)kit.account.earn(`${race.name} · 第 ${rank} 名`,prize)
       memory.set('race:runs',(memory.get('race:runs')||0)+1);if(rank===1)memory.set('race:wins',(memory.get('race:wins')||0)+1)
       const xp=state.progress?.award('race',{won:rank===1})??0
-      end();ui.chime(rank===1?1319:784,.5,.12);if(rank===1)kit.celebrate()
+      end();ui.sound?.(rank===1?'reward':'notify');if(rank===1)kit.celebrate()
       ui.panel('race','Trophy',race.name,`<p class="speech">${rank===1?'冲线第一！':rank===2?'就差一点点，第二名。':rank===3?'站上领奖台了，不过……':'这回没进前三。'}</p>${rank>1?`<p class="mi-tease"><b>${table[0].name}</b>${raceTaunt(table[0].name,memory.get('race:runs'))}</p>`:''}
         <table class="mi-bill">${table.map((r,i)=>`<tr${r.me?' class="me"':''}><td>${i+1}. ${r.name}</td><td>${clockText(r.time)}</td></tr>`).join('')}${penalty?`<tr><td>含加时</td><td>${penalty} 秒</td></tr>`:''}<tr><th>奖金</th><th>¥${prize}</th></tr></table>
         ${fresh?`<p class="note">新的个人最好成绩：${clockText(result)}</p>`:''}<div class="foot">${ui.cmd('mi-stop','Check','结束')}${ui.cmd('mi-next','RotateCcw','再跑一次',true)}</div>`)

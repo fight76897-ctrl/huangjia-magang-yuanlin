@@ -2114,6 +2114,7 @@
       "id": "level",
       "source": "sfx/rubberduck-bell_02.ogg",
       "file": "fx/level-2.mp3",
+      "keyboardHz": 2908,
       "title": "100 CC0 SFX - bell_02.ogg",
       "author": "rubberduck",
       "url": "https://opengameart.org/content/100-cc0-sfx",

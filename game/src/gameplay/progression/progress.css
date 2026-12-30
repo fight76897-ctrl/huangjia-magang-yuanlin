@@ -32,7 +32,7 @@
 #rep-journal li:not(.earned) .rep-seal>:first-child,#rep-journal li.earned .rep-seal>:last-child{display:none}
 #rep-journal li p{margin-top:2px}
 #rep-journal #rep-empty{padding:24px 0;text-align:center}
-#campusNotice.rep-notice{border-left:4px solid #ffcf76;max-width:min(92vw,480px);overflow-wrap:anywhere}
+#campusNotice.rep-notice{border-left:4px solid #ffcf76;max-width:min(92vw,480px);overflow-wrap:anywhere;white-space:pre-line}
 @media(max-width:720px){
   #rep-journal ul{grid-template-columns:minmax(0,1fr)}
   #rep-journal .rep-tabs .cmd{min-height:42px;padding:7px 12px}

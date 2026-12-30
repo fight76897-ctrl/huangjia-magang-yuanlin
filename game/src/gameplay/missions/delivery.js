@@ -150,7 +150,7 @@ export function deliveries(kit){
         }
         if(phase==='fetch'){
           if(!state.inside&&Math.hypot(pos.x-door.x,pos.z-door.z)<5.2&&speed<6.5){
-            phase='carry';kit.pack(true);saveCarry();ui.chime(784);ui.chime(1047)
+            phase='carry';kit.pack(true);saveCarry();ui.sound?.('confirm')
             if(!order.story)spawn(order)
             kit.call('取餐成功',`${order.dish} · ${order.limit} 秒内送到`)
             if(!memory.get('delivery:hint')){memory.set('delivery:hint');setTimeout(()=>kit.mission()===mission&&ui.notice(kit.touch()?'点右下角的交通工具，骑小电驴更快。撞到人会洒餐。':'按 4 骑小电驴，按住 Shift 加速。撞到人会洒餐。'),2600)}
@@ -159,7 +159,7 @@ export function deliveries(kit){
         }
         seconds+=dt;motor||=state.mode==='scooter'||state.mode==='car'
         if((checkpoint||quest)&&Math.ceil(seconds)!==savedAt)saveCarry()
-        if(!warned&&order.limit-seconds<15){warned=true;ui.chime(620,.12,.1);ui.chime(620,.12,.1)}
+        if(!warned&&order.limit-seconds<15){warned=true;ui.sound?.('notify')}
         if(customer){
           const p=customer.root.position,range=Math.hypot(p.x-pos.x,p.z-pos.z)
           customer.previous.copy(p);customer.root.visible=!state.inside&&range<75
@@ -269,7 +269,7 @@ export function deliveries(kit){
       get goalLabel(){return state.inside?'先到室外':'去陶然轩门口'},bar:{label:'没有署名的客人留给你的',text:true},
       update(t,dt,speed){
         if(state.inside||speed>6||Math.hypot(state.pos.x-door.x,state.pos.z-door.z)>4.5)return
-        kit.clear(mission);remember(memory,'gift');kit.gear.add('box');kit.account.earn('没有署名的客人',200);ui.chime(1047)
+        kit.clear(mission);remember(memory,'gift');kit.gear.add('box');kit.account.earn('没有署名的客人',200);ui.sound?.('cash')
         ui.panel('unsigned','Gift','写着你名字的袋子',`<p class="speech">一只洗得发白的保温袋，内侧用马克笔写着六个人的名字，最后一行是新添的，是你。</p><p class="note">获得“防洒保温箱”和 ¥200。袋子里还有一张纸条：下次回马岗，换我请你。</p><div class="foot">${ui.cmd('mi-done','Check','收好',true)}</div>`)
         document.querySelector('#mi-done').onclick=ui.close
       },

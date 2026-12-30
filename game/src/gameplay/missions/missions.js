@@ -33,7 +33,7 @@ const marks={Soup,Trophy,Gift,Radar,PartyPopper,ShieldCheck,Droplets,Compass,Bel
 export function missions({scene,world,state,hero,camera,named,actors,ui,api,garage,rules,place,chat,raceFriends}){
   const fitCar=(style,lit)=>garage.setStyle(questStyle(state.memory,style),state.quality,lit)
   const {memory}=state,account=ui.commerce.account,gear=gearStore(undefined,fitCar,()=>state.progress?.level??1),box=inbox()
-  const light=beacon(scene),arrows=trailMarks(scene),bag=deliveryBox(hero),arches=gates(scene),ribbon=rainbow(scene),dust=sparks(scene,420,.26),show=fireworks(scene,{chime:ui.chime,event:ui.audio.event})
+  const light=beacon(scene),arrows=trailMarks(scene),bag=deliveryBox(hero),arches=gates(scene),ribbon=rainbow(scene),dust=sparks(scene,420,.26),show=fireworks(scene,ui.audio)
   const drift=createDrift({scene,state,hero,ui,flames:dust})
   const radio=createRadio(state)
   const route=routes(),customRoute=routes(),target={x:0,z:0}
@@ -111,8 +111,8 @@ export function missions({scene,world,state,hero,camera,named,actors,ui,api,gara
   const chains=kit.chains=characterQuests(kit)
   kit.street=street
   kit.today=today(kit)
-  const hints=featureHints(kit)
   phone=createPhone({state,box,hand,apps:phoneApps(kit),clear:api.clear,sound:ui.sound,place:()=>document.querySelector('#place').textContent,extra:()=>chat?.unread??0})
+  const hints=featureHints(kit)
   chat?.attach(phone)
   if(gear.data.wrap.scooter)garage.repaint('scooter',wraps[gear.data.wrap.scooter][1])
   fitCar(gear.data.style,gear.has('glow'))
@@ -124,9 +124,9 @@ export function missions({scene,world,state,hero,camera,named,actors,ui,api,gara
   function useNitro(){
     if(!canBoost()||state.hold||boost>0)return false
     // What drifting filled goes first; bought bottles last a little longer.
-    if(drift.take()){boost=2.5;ui.chime(300,.5,.08,1500);return true}
+    if(drift.take()){boost=2.5;ui.sound?.('confirm');return true}
     if(!gear.take('nitro')){ui.notice(state.mode==='car'||state.mode==='scooter'?'没有氮气了：漂移可以攒，手机商城也有卖。':'没有氮气瓶了，手机商城有卖。');return true}
-    boost=3;ui.chime(300,.5,.08,1500);return true
+    boost=3;ui.sound?.('confirm');return true
   }
   function useHorn(){
     if(state.mode==='walk'||state.mode==='board'||!gear.has('horn'))return false
@@ -231,7 +231,7 @@ export function missions({scene,world,state,hero,camera,named,actors,ui,api,gara
   }
   card.addEventListener('click',e=>{if(!e.target.closest('button'))current?.tap?.()})
   return {update,key,phone,hand,chains,account,gear,box,delivery,story,race,events,fight,orient,toys:toybox,street,drift,
-    friendRace:(id,config,net,done)=>friendRace({kit,id,config,net,done,chime:ui.chime}),
+    friendRace:(id,config,net,done)=>friendRace({kit,id,config,net,done,sound:ui.sound}),
     get current(){return current},
     prompt:()=>current?current.prompt?.()??null:shop.prompt()??(state.near?null:street.prompt()),
     damage:(type,v)=>current?.damage?.(type,v),

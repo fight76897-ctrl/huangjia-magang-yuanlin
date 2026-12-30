@@ -127,6 +127,20 @@ try{
     assert.equal(loop.end,Math.min(loop.duration,result.points[i].loopEnd/manifest.sampleRate))
   }
   console.log('Sample-frame loops, crossfade, repeated selection, edits, abort, missing files and layer reuse passed',real?'production':'local SFX fixtures')
+  if(real){
+    const keys=await page.evaluate(async()=>{
+      const ctx=new OfflineAudioContext(1,44100,44100),make=ctx.createBufferSource.bind(ctx),notes=[]
+      ctx.createBufferSource=()=>{const node=make();notes.push(node);return node}
+      const player=score(ctx,{effects:ctx.destination,music:ctx.destination})
+      const pitches=[0,2,4,5,7,9,11,12,14,16,17,19,21,23,24]
+      for(const semitones of pitches)await player.sound('piano',{semitones})
+      const rates=notes.map(n=>n.playbackRate.value),oneSample=new Set(notes.map(n=>n.buffer)).size===1
+      const rendered=await ctx.startRendering();player.dispose()
+      return {pitches,rates,oneSample,audible:rendered.getChannelData(0).some(x=>Math.abs(x)>.001)}
+    })
+    assert(keys.audible&&keys.oneSample);assert.equal(keys.rates.length,15)
+    keys.pitches.forEach((n,i)=>assert(Math.abs(keys.rates[i]/keys.rates[0]-2**(n/12))<1e-5))
+  }
   if(!real)await checkPlaylist(page)
   const routing=await page.evaluate(async()=>{
     const state=env.initEnvironment({pos:{x:0,z:0},speed:4,mode:'walk',hour:12}),routed=[],layers=[],duck=[]

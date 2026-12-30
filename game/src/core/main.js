@@ -731,7 +731,7 @@ async function boot(){
   function jump(fromRail=false){
     if(state.emote||state.grabbed||state.hold||state.paused||state.fall||state.rest||state.seat||session||lift>0||dive||state.mode!=='walk'||state.boat||state.swim||state.lookout||state.deck)return
     state.pose=null;vertical=state.spring?7.2:4.85
-    if(state.spring)ui.chime(260,.24,.07,620)
+    if(state.spring)ui.sound('confirm')
     if(state.inside)return
     const x=+keys.has('KeyD')-keys.has('KeyA')+joyX,z=+keys.has('KeyS')-keys.has('KeyW')+joyZ
     const yaw=state.yaw+(Math.hypot(x,z)>.1?Math.atan2(x,-z):0)
@@ -897,7 +897,7 @@ async function boot(){
   const together=()=>state.mode==='walk'&&!state.activity&&!state.fall&&!state.seat&&!state.rest&&!state.swim&&!state.boat&&
     !state.lookout&&!state.ride&&!session&&!dive&&!detention
   social=createInteractions({state,hero,scene,world,mp,rules,people:()=>[actors,crowd.people,residents.people,socialLife.coupleTargets??[]],api:{
-    notice:ui.notice,chime:ui.chime,sound:(kind,at)=>ui.audio.event(kind,at),
+    notice:ui.notice,sound:(kind,at)=>ui.audio.event(kind,at),
     shake:amount=>{jolt=Math.max(jolt,amount)},knockOver:fallOver,
     isGuard:p=>security.guards.includes(p)||pursuit.guards.includes(p),
     holds:together,

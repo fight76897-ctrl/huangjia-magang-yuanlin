@@ -22,6 +22,9 @@ for(const [i,track] of tracks.entries()){
   if(track.station)add(lists,'station:'+track.station,i)
 }
 for(const clip of manifest.sfx??[])add(variants,clip.id,clip)
+// The keyboard needs one stable, pitched recording, never a random UI variant.
+const keySample=manifest.sfx?.find(c=>c.id==='piano')??manifest.sfx?.find(c=>c.keyboardHz>0)
+if(keySample)variants.set('piano',[keySample])
 for(const clip of special.sfx)add(variants,'round:'+clip.id,clip)
 for(const [id,other] of Object.entries({stepTile:'stepStone',stepStair:'stepWood',six:'photo',seat:'chairs',reward:'cash',level:'reward',chain:'wheel',scooter:'wheel'})){
   if(!variants.has(id)&&variants.has(other))variants.set(id,variants.get(other))
@@ -234,7 +237,7 @@ export function score(ctx,buses,load=readAudio){
     return schedule((async()=>{
       const buffer=await decode(clip.file)
       if(!buffer||disposed||token!==generation||hidden()||edit.signal?.aborted)return
-      const {offset=0,length=buffer.duration,rate=1,volume=1,delay=0,pan,signal}=edit
+      const {offset=0,length=buffer.duration,rate=clip.scope==='special-only'?1:.975+Math.random()*.05,volume=1,delay=0,pan,signal}=edit
       const duration=Math.min(buffer.duration-offset,length)
       if(!(duration>0&&offset>=0&&rate>0&&volume>0))return
       const now=ctx.currentTime+Math.max(0,delay),end=now+duration/rate
@@ -285,6 +288,10 @@ export function score(ctx,buses,load=readAudio){
     })())
   }
   function sound(id,settings={}){
+    if(id==='piano'&&keySample){
+      const rate=261.625565*2**((settings.semitones??0)/12)/(keySample.keyboardHz||261.625565)
+      return cue(id,{volume:.58,length:1.8*rate,rate})
+    }
     if(settings.loop??variants.get(id)?.[0]?.loop)return layer(settings.key??id,id,settings)
     return cue(id,settings)
   }

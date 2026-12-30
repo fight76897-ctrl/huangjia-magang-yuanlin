@@ -7,13 +7,15 @@ import {PNG} from 'pngjs'
 // Only the development server gets the camera and clock probe.
 const probe={name:'crowd-capture',enforce:'pre',transform(code,id){
   if(!id.endsWith('/src/core/main.js'))return
-  return code.replace('renderer.setAnimationLoop(frame)',`
+  const hook='renderer.setAnimationLoop(frame)'
+  assert.equal(code.split(hook).length,2)
+  return code.replace(hook,`{
     const {setWeather:weatherForCapture}=await import('/src/presentation/weather/environment.js')
     window.probe={T,Capsule,extras:students,renderer,camera,scene,world,hero,state,sky,security,crowd,riders,volunteers,weatherForCapture,named,shadows}
-    load.hidden=true;document.body.classList.add('playing')`)
+    load.hidden=true;document.body.classList.add('playing')}`)
 }}
 const dev=await createServer({configFile:false,logLevel:'error',server:{host:'127.0.0.1',port:0,forwardConsole:false,watch:null},plugins:[probe]})
-const folder='local/renders/toon/crowd'
+const folder='local/test-output/crowds-capture'
 mkdirSync(folder,{recursive:true})
 let browser
 try{

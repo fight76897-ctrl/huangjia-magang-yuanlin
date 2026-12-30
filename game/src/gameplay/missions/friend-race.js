@@ -10,7 +10,7 @@ const patience=45 // after the first human finishes
 const node=(tag,props={},...children)=>{const e=Object.assign(document.createElement(tag),props);e.append(...children);return e}
 const centiseconds=t=>Math.round(t*100)/100
 
-export function friendRace({kit,id,config,net,done,chime}){
+export function friendRace({kit,id,config,net,done,sound}){
   const me=config.selfId,host=config.authority===me
   const base=races.find(r=>r.id===id)
   if(!base||config.players.length<2||config.players.length>8)return null
@@ -83,7 +83,7 @@ export function friendRace({kit,id,config,net,done,chime}){
     if(ranked[at].time!=null&&others().length){
       const prize=prizes[at]??0
       if(prize&&!config.options?.stake)kit.account.earn(`好友赛车 · 第 ${at+1} 名`,prize)
-      chime?.(at===0?784:440,.4,.1,at===0?1568:330)
+      sound?.(at===0?'reward':'notify')
       if(at===0)kit.celebrate()
     }
     quit.hidden=true

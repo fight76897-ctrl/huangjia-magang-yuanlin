@@ -5,7 +5,7 @@ import {chromium} from 'playwright'
 import {createServer} from 'vite'
 import {PNG} from 'pngjs'
 
-const out=process.env.NPC_OUTPUT||'local/renders/character/shadows'
+const out=process.env.NPC_OUTPUT||'local/test-output/character-shadows'
 mkdirSync(out,{recursive:true})
 const errors=[],captures=[],args=process.argv.slice(2)
 const report={captures,errors}
@@ -22,14 +22,16 @@ const probe={name:'shadow-test-only',enforce:'pre',transform(code,id){
   if(!id.endsWith('/src/core/main.js'))return
   const existing=code.match(/(\w+)\s*=\s*characterShadows\(/)?.[1]
   report.connected=!!existing
-  return code.replace('renderer.setAnimationLoop(frame)',`
+  const hook='renderer.setAnimationLoop(frame)'
+  assert.equal(code.split(hook).length,2)
+  return code.replace(hook,`{
     const {setWeather}=await import('/src/presentation/weather/environment.js')
     const driver=${existing||"(await import('/src/presentation/lighting/character-shadows.js')).characterShadows({renderer,scene,state,hero,floorAt})"}
     const {market,bank}=await import('/src/gameplay/shopping/commerce-catalog.js')
     window.probe={T,driver,named,market,bank,renderer,camera,hero,state,scene,ground,sky,plants,students,riders,security,crowd,
       volunteers,nature,cats,herd,swans,sites,enter,travel,sail,boatUpdate,ride,car,garage,residents,setWeather,
       getHost:()=>host,floorAt,frame,follow,resize,openStop,gender,ui,changeMode,gaitPhase,crankAngle}
-    load.hidden=true;document.body.classList.add('playing')`)
+    load.hidden=true;document.body.classList.add('playing')}`)
 }}
 if(args.includes('--models-only')){
   probe.transform(readFileSync('src/actors/avatar/avatar-runtime.js','utf8'),'/src/actors/avatar/avatar-runtime.js')

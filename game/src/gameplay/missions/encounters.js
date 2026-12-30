@@ -44,7 +44,7 @@ export function encounters(kit){
     choices.forEach(([,r],i)=>{document.querySelector('#en-'+i).onclick=()=>{
       if(r.cost&&!account.spend('路上 · 火腿肠',r.cost))return ui.notice('口袋里连三块钱都没有。')
       if(r.pay)account.earn('路上的小事',r.pay);if(r.fine)account.spend('赔一瓶水',Math.min(r.fine,account.total()))
-      memory.set('met:'+e.id,(memory.get('met:'+e.id)||0)+1);ui.close();ui.notice(r.say);ui.chime(r.pay?1047:520,.15,.07);leave()
+      memory.set('met:'+e.id,(memory.get('met:'+e.id)||0)+1);ui.close();ui.notice(r.say);ui.sound?.(r.pay?'cash':'confirm');leave()
     }})
   }
   // Somebody comes up to you from ahead, or something lies on the path.
@@ -85,8 +85,8 @@ export function encounters(kit){
     const mission={id:'eight',icon:'Bell',title:'冲早八',color:0xffd27a,goal:{x,z},goalLabel:name,get clock(){return left},bar:{label:'打铃前跑进教学楼门口',text:true},
       update(t,dt){
         left-=dt
-        if(Math.hypot(x-state.pos.x,z-state.pos.z)<5){kit.clear(mission);kit.account.earn('全勤奖',35);memory.set('eight:won',(memory.get('eight:won')||0)+1);kit.gear.add('coffee');ui.chime(1319,.4,.1);ui.notice('踩着铃声进门。毕老师推了推眼镜：“心率 160，坐下，正好讲窦性心动过速。” 全勤奖 ¥35，外加一杯冰美式。')}
-        else if(left<=0){kit.clear(mission);ui.chime(196,.5,.1);ui.notice('铃响了。毕老师的声音从窗户飘出来：“没来的同学，下节课请给大家讲讲昏迷评分。”')}
+        if(Math.hypot(x-state.pos.x,z-state.pos.z)<5){kit.clear(mission);kit.account.earn('全勤奖',35);memory.set('eight:won',(memory.get('eight:won')||0)+1);kit.gear.add('coffee');ui.sound?.('cash');ui.notice('踩着铃声进门。毕老师推了推眼镜：“心率 160，坐下，正好讲窦性心动过速。” 全勤奖 ¥35，外加一杯冰美式。')}
+        else if(left<=0){kit.clear(mission);ui.sound?.('error');ui.notice('铃响了。毕老师的声音从窗户飘出来：“没来的同学，下节课请给大家讲讲昏迷评分。”')}
       },prompt:()=>null,damage(){},caught(){kit.clear(mission)},cancel(){kit.clear(mission);ui.notice('你决定“身体不适”。群里已经有十一个人身体不适。')}}
     kit.begin(mission)
   }

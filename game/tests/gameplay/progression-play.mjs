@@ -20,7 +20,7 @@ try{
     await p.tap('#rep-all');await p.evaluate(()=>{const a=rep.state.progress.award;a('delivery',{stars:5});a('chapter',{id:1})})
     await p.waitForSelector('.rep-notice');assert.equal(await p.innerText('#rep-xp'),'105 XP')
     await p.evaluate(()=>{document.querySelector('#overlay').scrollTop=0})
-    await p.screenshot({path:'docs/verification/phase3/03-journal.jpg',quality:78});await p.reload()
+    await p.screenshot({path:'local/test-output/phase3-journal/03-journal.jpg',quality:78});await p.reload()
   }
   await p.tap('#back');await p.waitForSelector('#journal-main');assert.deepEqual(errors,[])
 }finally{await browser.close()}

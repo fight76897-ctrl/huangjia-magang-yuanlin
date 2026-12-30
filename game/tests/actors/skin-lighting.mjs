@@ -19,9 +19,9 @@ try{
       <script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js",
       "three/addons/":"/node_modules/three/examples/jsm/"}}</script>`})
     if(pathname==='/src/actors/assets/hero-toon.glb')return route.fulfill({contentType:'model/gltf-binary',body:glb})
-    if(!/^\/(src|node_modules\/three)\/.+\.(js|webp)$/.test(pathname))return route.abort()
+    if(!/^\/(src|node_modules\/three)\/.+\.(js|json|webp)$/.test(pathname))return route.abort()
     return route.fulfill({path:fileURLToPath(new URL('../..'+pathname,import.meta.url)),
-      contentType:pathname.endsWith('.webp')?'image/webp':'text/javascript'})
+      contentType:pathname.endsWith('.json')?'application/json':pathname.endsWith('.webp')?'image/webp':'text/javascript'})
   })
   await page.goto('https://skin.test/')
   const result=await page.evaluate(async images=>{

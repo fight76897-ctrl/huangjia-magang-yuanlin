@@ -106,7 +106,7 @@ export function kitchenGarden(scene,k,{x,z,name}){
           if(!ui.commerce.sellHarvest(ripe))return ui.notice('现金已达上限，存款后再来收菜。')
           beds.harvest(i)
           state.memory.set('garden:count',(state.memory.get('garden:count')||0)+1)
-          ui.chime(940);ui.notice(`${ripe.name}已送到食堂 · 现金 +¥${ripe.value}`)
+          ui.sound?.('cash');ui.notice(`${ripe.name}已送到食堂 · 现金 +¥${ripe.value}`)
         }else if(beds.water(i))ui.notice('浇透了，成熟时间缩短了四成。')
         else ui.notice(`${crop.name}还要 ${beds.inspect(i).left} 秒成熟。`)
         last=-Infinity

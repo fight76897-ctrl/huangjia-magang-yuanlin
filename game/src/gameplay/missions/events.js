@@ -62,7 +62,7 @@ export function campusEvents(kit){
           e.mesh.rotation.set(.35*Math.sin(t*1.7+e.spin),t*1.6+e.spin,.3*Math.cos(t*1.4+e.spin))
           if(Math.hypot(p.x-pos.x,p.z-pos.z)<1.25&&p.y-pos.y<2.1){
             const value=e.gold?20+Math.floor(Math.random()*9):1+Math.floor(Math.random()*6)
-            count++;money+=value;ui.chime(e.gold?1319:880+40*(count%6),.12,.09);kit.pop(p.x,p.y,p.z,e.gold?[0xffd45a,0xfff3c4]:[0xff6a4d,0xffd45a]);e.mesh.removeFromParent();list.splice(i,1)
+            count++;money+=value;ui.sound?.(e.gold?'reward':'cash',{volume:.45});kit.pop(p.x,p.y,p.z,e.gold?[0xffd45a,0xfff3c4]:[0xff6a4d,0xffd45a]);e.mesh.removeFromParent();list.splice(i,1)
           }else if(e.rest>6){e.mesh.removeFromParent();list.splice(i,1)}
         }
         if(time<=0){stop();if(money)kit.account.earn('午间红包雨',money);kit.call(`¥${money}`,`接到 ${count} 个红包`,2.2);memory.set('envelopes:best',Math.max(money,memory.get('envelopes:best')||0))}
@@ -92,12 +92,12 @@ export function campusEvents(kit){
       update(t,dt){
         range=state.inside?999:Math.hypot(state.pos.x-spot.x,state.pos.z-spot.z);ping-=dt
         mesh.rotation.y=t*.9;mesh.position.y=ground(spot.x,spot.z)+.3+.05*Math.sin(t*2);mesh.visible=range<80
-        if(ping<=0&&range<90){ping=Math.max(.22,range/42);ui.chime(1240,.05,.045)}
+        if(ping<=0&&range<90){ping=Math.max(.22,range/42);ui.sound?.('notify',{volume:.26,length:.1})}
       },
       prompt:()=>range<2.6&&state.mode==='walk'?{label:'打开时光胶囊',icon:'PackageOpen',act:openIt}:null,
       cancel(){mesh.removeFromParent();kit.clear(mission)}}
     function openIt(){
-      mesh.removeFromParent();kit.clear(mission);memory.set('capsule:'+c.id);memory.set('capsules',found());kit.account.earn('时光胶囊',60);ui.chime(1047,.5,.1)
+      mesh.removeFromParent();kit.clear(mission);memory.set('capsule:'+c.id);memory.set('capsules',found());kit.account.earn('时光胶囊',60);ui.sound?.('cash')
       const all=found()===capsules.length
       if(all)kit.gear.add('trail')
       ui.panel('capsule','PackageOpen',`时光胶囊 · ${found()}/${capsules.length}`,`<p class="speech">${c.text}</p><p class="note">胶囊里还夹着 ¥60 的旧饭票，食堂照样收。${all?'八封都找齐了，获得“彩虹尾迹”。':''}</p><div class="foot">${ui.cmd('mi-done','Check','收进日记',true)}</div>`)
@@ -177,12 +177,12 @@ export function campusEvents(kit){
         if(last&&!state.inside&&state.mode!=='walk'&&state.mode!=='board'&&!state.tank){const d=Math.hypot(pos.x-last.x,pos.z-last.z);if(d<4)metres+=d}
         last={x:pos.x,z:pos.z}
         if(metres>=need){
-          kit.clear(mission);kit.account.earn('安全驾驶奖',120);memory.set('calm:done',(memory.get('calm:done')||0)+1);memory.set('unsigned:favor');ui.chime(1047,.4,.1)
+          kit.clear(mission);kit.account.earn('安全驾驶奖',120);memory.set('calm:done',(memory.get('calm:done')||0)+1);memory.set('unsigned:favor');ui.sound?.('cash')
           kit.tell({from:'王叔',icon:'ShieldCheck',text:'九百米，一个人都没碰着，好！以后真被拦下来，登记我给你办快一点。禁驾从 30 秒减到 15 秒。'});kit.call('通过！','奖金 ¥120',2)
         }
       },
       prompt:()=>null,
-      damage(type){if(type==='scrape')return;if(metres>20){kit.call('重新开始',type==='person'?'碰到同学了':'撞上了',1.3);ui.chime(300,.2,.1)}metres=0},
+      damage(type){if(type==='scrape')return;if(metres>20){kit.call('重新开始',type==='person'?'碰到同学了':'撞上了',1.3);ui.sound?.('error')}metres=0},
       caught(){kit.clear(mission)},cancel(){kit.clear(mission)}}
     kit.begin(mission);ui.notice('连续行驶 900 米，不碰人、不撞墙。撞一次就从头来。')
   }
