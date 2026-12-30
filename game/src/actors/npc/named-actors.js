@@ -62,7 +62,7 @@ function grip(item,prop,female){
   }else if(prop==='chips'||prop==='sausage'||prop==='bun'){
     item.position.set(prop==='chips'?.012:.022,.045,-.028);item.rotation.set(-1.15,0,0)
   }else if(prop==='camera'){
-    item.position.set(.149,-.002,female?.033:.036);item.rotation.set(-.58,PI,0)
+    item.position.set(female?.167:.160,-.002,female?.033:.036);item.rotation.set(-.58,PI,0)
   }else if(prop==='repair'){
     item.position.set(.029,-.005,.009);item.rotation.set(-.1,PI,0)
   }
@@ -123,9 +123,13 @@ export function modelFor(person){
     if(wet){
       // Solve after torso gestures. The simpler hand has no corrective finger morphs.
       skin.root.worldToLocal(umbrella.localToWorld(origin.set(.046,-.802,0)))
-      gripProp(skin.root,1,origin,.6,close?.63:.3)
+      gripProp(skin.root,1,origin,.6,close?.52:.3,1,.31)
     }
     if(close)skin.root.userData.correctClothing?.()
+  }
+  // Keep the carrying elbow outside the coat as the greeting turns the shoulders.
+  function hold(x,y,z,slope,back=0){
+    reach(skin.root,-1,x,y,z,0,slope,-1,1,back,3)
   }
   function carry(prop,activity,t,beat,pulse,idle){
     // Follow the animated chest in model space, including on interpolated LOD frames.
@@ -135,19 +139,19 @@ export function modelFor(person){
     lastCarry=t
     const lift=Math.max(0,cos((t+seed)*1.23))**2*still
     // The mid-distance mesh has digit bones but no corrective finger morphs.
-    let curl=detail?.1:.4,thumb=.45
+    let curl=detail?(appearance.female?.19:.125):.4,thumb=.45
     if(prop==='notes'){
       const raise=activity==='read'?.116:activity==='brief'?0:.06
-      reach(skin.root,-1,x-.191,y-.025+raise+.012*pulse,z-.36,0,.58,-1,1,-.64)
+      hold(x-.191,y-.025+raise+.012*pulse,z-.36,.58,-.64)
     }else if(prop==='tea'||activity==='snack'){
-      reach(skin.root,-1,x-.21+.14*lift,y+.01+.215*lift,z-.36+.095*lift,0,-.13+.85*lift,-1,1,-.85)
-      curl=detail?.23:.45;thumb=.77
+      hold(x-.21+.14*lift,y+.01+.215*lift,z-.38+.095*lift,-.13+.85*lift,-.85)
+      curl=detail?.26:.52;thumb=.77
     }else if(prop==='camera'){
-      reach(skin.root,-1,x-.202+.097*lift,y+.038+.4*lift,z-.37+.079*lift,0,.52+.155*lift,-1,1,-.55)
-      head.rotateX(.16*lift);curl=detail?.43:.64
+      hold(x-.202+.097*lift,y+.038+.4*lift,z-.37+.079*lift,.52+.155*lift,-.55)
+      head.rotateX(.16*lift);curl=detail?.36:.64
     }else{
-      reach(skin.root,-1,x-.198,y-.018+.033*beat,z-.355-.024*pulse,0,.29,-1)
-      curl=detail?.16:.7
+      hold(x-.198,y-.018+.033*beat,z-.355-.024*pulse,.29)
+      curl=detail?.12:.58
     }
     for(const digit of digits)digit.rotation.set(0,0,digit.name==='LDigit4'?-thumb:-curl)
   }

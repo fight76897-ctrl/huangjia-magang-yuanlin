@@ -3,6 +3,7 @@ import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import * as T from 'three'
 import {prepareAvatar} from '../../src/actors/player/people.js'
+import {rollOver} from '../../src/actors/animation/stride-data.js'
 import {controller,gaitSpeeds,speeds,gaitBlend} from '../../src/physics/movement/motion.js'
 import {performer,takes} from './motion-scenes.mjs'
 import {meshProbe} from './motion-mesh.mjs'
@@ -46,8 +47,43 @@ for(const [mode,[cruise,max]] of Object.entries(previous)){
   }
 }
 assert.equal(gaitBlend(gaitSpeeds.walk).fast,0);assert.equal(gaitBlend(gaitSpeeds.run).run,1)
-assert.equal(report.clips.length,43)
-assert(report.clips.includes('Wave')&&report.clips.includes('Tread'))
+const expectedClips=[
+  'Backward','Breaststroke','Crouch','Dismount','Drive','Fall','Fast Walk','Get Up','Hard Stop','Idle',
+  'Impact Air','Impact Front','Impact Side','Jog','Jump','Land','Lie','Mount','Ride','Rise Prone','Run',
+  'Run Stop','Seated Idle','Seated Talk','Sit','Slow Walk','Sprint','Sprint Start','Stairs Down','Stairs Run',
+  'Stairs Up','Strafe Left','Strafe Right','Swim','Talk','Tread','Turn','Turn Around L','Turn Around R',
+  'Turn Left','Turn Right','Walk','Walk Start','Walk Stop','Wave'
+]
+assert.equal(report.clips.length,45)
+assert.deepEqual([...report.clips].sort(),expectedClips,'Unexpected campus animation library')
+
+// A shoe rolls from heel to toe. Reconstruct the stationary footprint from the
+// rendered ankle, not the IK target, and retain the raw moving tread measurement.
+function supportProbe(model,mesh,row){
+  const tread={samples:0,drift:0,penetration:0,contactHeight:0},locks=new Map()
+  const ankle=new T.Vector3(),offset=new T.Vector3(),basis=new T.Quaternion(),rotation=new T.Quaternion(),pad={}
+  const matrix=new T.Matrix4(),bone=new T.Quaternion()
+  return (floor,feet)=>{
+    mesh.ground(tread,floor,feet)
+    row.penetration=tread.penetration;row.contactHeight=tread.contactHeight;row.treadTravel=tread.drift
+    if(!feet){locks.clear();return}
+    for(const foot of feet){
+      if(!foot.planted){locks.delete(foot);continue}
+      basis.setFromRotationMatrix(matrix.extractRotation(model.matrixWorld)).multiply(foot.ground)
+      bone.setFromRotationMatrix(matrix.extractRotation(foot.ankle.matrixWorld))
+      rotation.copy(basis).invert().multiply(bone).multiply(foot.flat)
+      const roll=2*Math.atan2(rotation.x,rotation.w)
+      rollOver(Math.atan2(Math.sin(roll),Math.cos(roll)),pad)
+      offset.set(0,pad.y,pad.z).applyQuaternion(basis).multiplyScalar(model.matrixWorld.getMaxScaleOnAxis())
+      ankle.setFromMatrixPosition(foot.ankle.matrixWorld).sub(offset)
+      const prior=locks.get(foot)
+      if(prior&&prior.cycle===foot.cycle){
+        row.samples++;row.drift=Math.max(row.drift,prior.point.distanceTo(ankle)*1000)
+      }else locks.set(foot,{point:ankle.clone(),cycle:foot.cycle})
+    }
+    assert.equal(row.samples,tread.samples,'Lost a support sample')
+  }
+}
 const extra=['backward','strafe','brisk','jog','run','sprint'].map(key=>[key,1.8])
 for(const id of ['A','B','NPC']){
   const actor=performer(id)
@@ -55,7 +91,7 @@ for(const id of ['A','B','NPC']){
     actor.begin(name)
     const mesh=meshProbe(actor.model),label=`${id}/${fps}/${name}`
     const row={id,fps,name,soles:mesh.soles,arms:mesh.arms,frames:Math.round(len*fps),samples:0,drift:0,penetration:0,contactHeight:0}
-    const reference=actor.model
+    const reference=actor.model,ground=supportProbe(reference,mesh,row)
     let minHead=10,lastHead=0,lastPhase,coast=0,brake=0,entry=0,exit=0
     for(let i=0;i<row.frames;i++){
       const p=actor.step(i,fps)
@@ -63,7 +99,7 @@ for(const id of ['A','B','NPC']){
       const head=p.at('Skull').matrixWorld.elements[13]-p.pos.y
       if(p.fall&&row.handoff===undefined)row.handoff=Math.abs(head-lastHead)*1000
       assert(Number.isFinite(head));minHead=Math.min(minHead,head);lastHead=head
-      mesh.ground(row,p.floor,p.riding||p.fall||p.transfer?null:p.actor.feet)
+      ground(p.floor,p.riding||p.fall||p.transfer?null:p.actor.feet)
       if(name==='cycle'){
         if(p.transfer){if(p.transfer.entering)entry++;else exit++}
         if(p.riding&&!p.transfer&&p.v>.81){
@@ -83,6 +119,8 @@ for(const id of ['A','B','NPC']){
       Object.assign(row,{coast,brake,entry,exit})
       check(coast&&brake&&entry&&exit&&row.grips>fps&&row.wraps===row.grips&&row.palm<5&&row.digits<5&&row.pad<5,label+' bike contact')
     }else check(row.samples>2,label+' missing support samples')
+    // These flat-footed takes must also keep the actual tread vertex fixed.
+    if(['up','down','pivot'].includes(name))check(row.treadTravel<.1,label+' tread drift')
     check(row.penetration<2&&row.drift<.1&&row.contactHeight<2,label+' ground')
     report.rows.push(row)
   }

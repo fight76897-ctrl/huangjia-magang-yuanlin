@@ -9,7 +9,7 @@ import {zijing,hallAxes,residenceLinks} from '../../src/world/map/official-plan.
 import {roads,bridges,streetEntrances,segmentDistance,lakeSteps,scenicPoints,yiCourt,waterLevel,screenBeds,gatePosts,deyue,ruyiPassage} from '../../src/world/map/layout.js'
 import {guide} from '../../src/world/map/guide.js'
 import {deckHeight,galleries,labSideDoors,onDeck} from '../../src/world/interiors/teaching-access.js'
-import {gateway,flagBase,screenWall,stadium,trackPoint,trackGaps,trackEdge,standApron,towerWalk,mixPoint,clinicDoor,tower,terraces,chunfengSites,entrance,ground,stands,libraryArcade} from '../../src/world/map/layout.js'
+import {gateway,gateIsland,gatePassages,flagBase,screenWall,stadium,trackPoint,trackGaps,trackEdge,standApron,towerWalk,mixPoint,clinicDoor,tower,terraces,chunfengSites,entrance,ground,stands,libraryArcade} from '../../src/world/map/layout.js'
 
 export async function check(){
   const scene=new T.Scene(),k=kit(scene),fail=[]
@@ -17,6 +17,17 @@ export async function check(){
   const trees=garden(k)
   const world=k.finish()
   scene.updateMatrixWorld(true)
+  for(const name of ['NorthGate_Square','NorthGate_CarvedPiers','NorthGate_Vault','NorthGate_Address','NorthGate_Calligraphy',
+    'NorthGate_CenterBooth','NorthGate_Barrier_East','NorthGate_Barrier_West']){
+    const object=scene.getObjectByName(name)
+    if(!object?.isMesh||!object.geometry.attributes.position.array.every(Number.isFinite))fail.push('Invalid '+name)
+  }
+  const surface=new T.Raycaster(new T.Vector3(),new T.Vector3(0,-1,0))
+  const grounds=['NorthGate_Square','Roads','Footways'].map(n=>scene.getObjectByName(n)).filter(Boolean)
+  for(const dx of [-26,-15,0,15,26])for(const z of [12,29,46,49.9]){
+    surface.ray.origin.set(gateway.x+dx,1,z)
+    if(surface.intersectObjects(grounds,false)[0]?.object.name!=='NorthGate_Square')fail.push('Plaza surface '+dx+','+z)
+  }
   const solid=(x,z)=>!!world.capsuleIntersect(new Capsule(new T.Vector3(x,.35,z),new T.Vector3(x,1.52,z),.335))
   const expect=(name,pos,blocked)=>{if(solid(...pos)!==blocked&&!fail.includes(name))fail.push(name)}
   function walkLine(name,points,offsets=[0]){
@@ -82,7 +93,12 @@ export async function check(){
     if(roofs.length!==(id===6?1:3))fail.push(`Missing wing roof ${id}`)
   }
   for(const side of [-1,1]){
-    for(const d of [0,20.06])expect('gate arch',[gateway.x+d*side,gateway.z],false)
+    for(const d of [3.6,6.3,20.06])expect('gate arch '+d*side,[gateway.x+d*side,gateway.z],false)
+    expect('central booth '+side,[gateIsland.x,gateIsland.z+side*1.1],true)
+    expect('lane separator '+side,[gateway.x+side*5.04,gateway.z],true)
+    const across=d=>[[gateway.x+d*side,13],[gateway.x+d*side,-4]]
+    walkLine('gate vehicle lane '+side,across(3.6),[-.97,0,.97])
+    walkLine('gate pedestrian lane '+side,across(6.3),[-.3,0,.3])
     // Approach the exposed face like the movement loop. The triangle octree is one-sided.
     let x=gateway.x+side*6
     for(let i=0;i<30;i++){
@@ -180,7 +196,7 @@ export async function check(){
     for(let v=s.aisles[0];v<s.aisles.at(-1);v+=.2)if(!clear(5.17,v)){fail.push('Rear passage '+v);break}
   }
   for(let i=0;i<145;i++)expect('shop approach',mixPoint([shopDoor.x,-432.3],[shopDoor.x,shopDoor.z],i/144),false)
-  walkLine('gate through bollards',[[gateway.x,32],[screenWall.x,screenBeds.z+screenBeds.depth+.51]])
+  for(const path of gatePassages)walkLine('gate through bollards',[[gateway.x,32],...path,[screenWall.x,screenBeds.z+screenBeds.depth+.51]])
   for(const [x,z] of gatePosts)expect('gate bollard',[x,z+.21],true)
   for(let j=1;j<gatePosts.length;j++)expect('gate opening',mixPoint(gatePosts[j-1],gatePosts[j],.5),false)
   for(const side of [-1,1])for(let i=0;i<200;i++)expect('screen passage',[screenWall.x+11.7*side,entryCrossing[1]-i*.136],false)

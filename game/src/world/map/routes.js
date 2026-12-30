@@ -3,7 +3,7 @@ import {aStar} from 'ngraph.path'
 import {railObstacle} from '../water/lake-railings.js'
 import {courtBarrier} from '../props/court-fencing.js'
 import {parkingBlocked} from '../roads/north-parking.js'
-import {lanes,walkable,insideBlock,footprints,tower,mixPoint,nearPath,gateway,wet,inPassage,inResidencePassage,inRuyiPassage,civicObstacle,nearFence} from './layout.js'
+import {lanes,walkable,insideBlock,footprints,tower,mixPoint,nearPath,gateway,gatePassages,wet,inPassage,inResidencePassage,inRuyiPassage,civicObstacle,nearFence} from './layout.js'
 
 const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])
 const length=(a,b)=>distance(a.data,b.data)
@@ -37,7 +37,8 @@ function clearSegment(a,b,departing=false){
 }
 function network(){
   const bins=new Map()
-  for(const lane of lanes){
+  // Two through lines around the booth, not two extra roads painted over the plaza.
+  for(const lane of [...lanes,...gatePassages.map(points=>({points}))]){
     let prev
     for(let i=1;i<lane.points.length;i++){
       const a=lane.points[i-1],b=lane.points[i],n=Math.max(1,Math.ceil(distance(a,b)/5.5))
@@ -106,7 +107,10 @@ export function navigator(){
     }
     if(!route.length)return null
     let i=1
-    while(i<route.length-1&&distance(p,route[i])<5)i++
+    while(i<route.length-1&&distance(p,route[i])<5){
+      if(Math.abs(p[0]-gateway.x)<14&&Math.abs(p[1]-gateway.z)<18&&!clearSegment(p,route[i+1],true))break
+      i++
+    }
     const path=[p,...route.slice(i)]
     let remaining=0
     for(let j=1;j<path.length;j++)remaining+=distance(path[j-1],path[j])

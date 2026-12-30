@@ -9,8 +9,9 @@ import {createHash} from 'node:crypto'
 import {fileURLToPath} from 'node:url'
 import assert from 'node:assert/strict'
 
-const out=fileURLToPath(new URL('../../local/renders/toon/actions/',import.meta.url))
 const final=process.argv.includes('--final'),sample=process.argv.includes('--sample')
+const out=process.env.MOTION_OUT?process.env.MOTION_OUT+'/':sample?
+  `local/test-output/toon-actions/${new Date().toISOString().replace(/[:.]/g,'-')}/`:fileURLToPath(new URL('../../local/renders/toon/actions/',import.meta.url))
 const fps=final?60:30,width=final?1280:960,height=width*9/16
 const suffix=sample?'-sample':final?'':'-preview'
 const assetName='hero-toon.glb'
@@ -39,10 +40,10 @@ import {rowingBoat} from '/src/vehicles/boat/boat.js'
 import {waterLevel} from '/src/world/map/layout.js'
 import {crankAngle} from '/src/vehicles/bicycle/cycling.js'
 import {knockdown} from '/src/physics/impact/knockdown.js'
-import {speeds,controller} from '/src/physics/movement/motion.js'
+import {speeds,gaitSpeeds,controller} from '/src/physics/movement/motion.js'
 import {fields} from '/src/actors/wardrobe/character-look.js'
 import {characterShadows} from '/src/presentation/lighting/character-shadows.js'
-window.game={T,student,gaitPhase,prepareAvatar,swimRootDepth,parking,playerCar,boardScooter,rowingBoat,waterLevel,crankAngle,knockdown,speeds,controller,fields,characterShadows}`
+window.game={T,student,gaitPhase,prepareAvatar,swimRootDepth,parking,playerCar,boardScooter,rowingBoat,waterLevel,crankAngle,knockdown,speeds,gaitSpeeds,controller,fields,characterShadows}`
 const server=await createServer({configFile:false,logLevel:'error',cacheDir:'node_modules/.vite-toon-actions',
   server:{host:'127.0.0.1',port:0,hmr:false,watch:null,forwardConsole:false},
   optimizeDeps:{entries:['src/actors/player/people.js','src/vehicles/traffic/rides.js','src/physics/impact/knockdown.js','src/presentation/lighting/character-shadows.js']},
@@ -52,7 +53,7 @@ const server=await createServer({configFile:false,logLevel:'error',cacheDir:'nod
     })}}]})
 
 async function setup({female,width,height,fps,timeline,frames}){
-  const {T,student,gaitPhase,prepareAvatar,swimRootDepth,parking,playerCar,boardScooter,rowingBoat,waterLevel,crankAngle,knockdown,speeds,controller,fields,characterShadows}=window.game
+  const {T,student,gaitPhase,prepareAvatar,swimRootDepth,parking,playerCar,boardScooter,rowingBoat,waterLevel,crankAngle,knockdown,speeds,gaitSpeeds,controller,fields,characterShadows}=window.game
   await prepareAvatar()
   const {sin,cos,PI,min,max}=Math,{smoothstep:s,clamp}=T.MathUtils,dt=1/fps
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(34,16/9,.035,65)
@@ -106,6 +107,20 @@ async function setup({female,width,height,fps,timeline,frames}){
   const model=hero.avatar.model,skull=model.getObjectByName('Skull'),ankle=model.getObjectByName('LAnkle')
   const bounds=[skull,ankle,...['RAnkle','LPalm','RPalm'].map(name=>model.getObjectByName(name))]
   const found=new Set(),checks={clips:[],changes:[],minHeadY:10,maxHeadY:0,contacts:0,frames:0,clipped:0}
+  // Braking is an upper-body layer, not a playing mixer action. Count actual changes to the chest.
+  const {player}=hero.avatar,overlay=player.overlay,chest=model.getObjectByName('Chest'),before=new T.Quaternion()
+  let chapter
+  checks.overlays={}
+  player.overlay=function(name,u,w){
+    before.copy(chest.quaternion)
+    overlay.call(this,name,u,w)
+    const angle=before.angleTo(chest.quaternion)
+    if(w>.001&&angle>.0001){
+      found.add(name)
+      const key=chapter+':'+name,hit=checks.overlays[key]??={frames:0,peak:0}
+      hit.frames++;hit.peak=max(hit.peak,angle)
+    }
+  }
   const projected=new T.Vector3(),colors=new Set(),moving=new Set()
   const noHit={capsuleIntersect(){return false}}
   let phase=0,distance=0,speed=0,fall=null,shotStart,pedalDistance=0,stamp=-1
@@ -150,6 +165,7 @@ async function setup({female,width,height,fps,timeline,frames}){
   }
   function frame(index,n,capture){
     const ch=timeline[index],{id,seconds}=ch,u=n*dt,t=(ch.start+n+1)*dt,waterShot=id==='boat'||id==='swim'
+    chapter=id
     let feedback
     if(n===0){
       if(garage.busy?.(t))throw Error('Unfinished dismount before '+id)
@@ -166,7 +182,7 @@ async function setup({female,width,height,fps,timeline,frames}){
     }
     let a=1.22,r=4.24,centre=.94,rise=.36,subtitle='',lift=0
     if(index<6){
-      const v=[speeds.walk.cruise,speeds.walk.max,3.1,speeds.run.cruise,speeds.run.max,0][index]
+      const v=[speeds.walk.cruise,speeds.walk.max,gaitSpeeds.jog,speeds.run.cruise,speeds.run.max,0][index]
       speed+=clamp(v-speed,-speeds.run.brake*dt,speeds.run.accel*dt)
       pos.z-=speed*dt;walk(t,speed)
       a=.54+1.03*s(t,.3,6.78)+.18*s(t,7.2,10)-.46*s(t,10.6,14)
@@ -210,7 +226,9 @@ async function setup({female,width,height,fps,timeline,frames}){
       a=id==='car'?-1.19+.55*sin(PI*u/seconds):1.28+.31*sin(PI*u/seconds)
       r=id==='car'?6.36:4.69;rise=id==='car'?1.02:.39;centre=.91
     }else if(waterShot){
-      speed=id==='boat'?speeds.boat.cruise:speeds.swim.cruise*(1-s(u,3,3.55))
+      // Cruise now selects breaststroke. Accelerate into front crawl before treading water.
+      const swimSpeed=T.MathUtils.lerp(speeds.swim.cruise,speeds.swim.max,s(u,1,1.6))
+      speed=id==='boat'?speeds.boat.cruise:swimSpeed*(1-s(u,3,3.55))
       pos.z-=speed*dt;pos.y=waterLevel+(state.swim?-swimRootDepth:.074)+.018*sin(t*2.5)
       phase+=dt*(.56+speed*1.06)
       if(state.swim)hero.animate(t,phase,speed,false,0,false,false,false,null,{swim:true})
@@ -246,7 +264,7 @@ async function setup({female,width,height,fps,timeline,frames}){
       projected.setFromMatrixPosition(bone.matrixWorld).project(camera)
       if(!Number.isFinite(projected.lengthSq())||Math.abs(projected.x)>.97||Math.abs(projected.y)>.98||Math.abs(projected.z)>1)checks.clipped++
     }
-    if(n%3===0)for(const clip of model.animations){
+    for(const clip of model.animations){
       const action=hero.avatar.mixer.existingAction(clip)
       if(action?.enabled&&action.getEffectiveWeight()>.001)found.add(clip.name)
     }
@@ -315,11 +333,12 @@ async function record(browser,female){
     assert(change.duration>0,`Missing transition ${change.from} to ${change.to}`)
     assert(Math.abs(change.duration*fps-change.applied)<=1.01,`Incomplete visible transition ${change.from} to ${change.to}`)
   }
-  for(const name of ['Walk','Fast Walk','Jog','Run','Sprint','Hard Stop','Turn Left','Turn Right','Turn Around L','Turn Around R','Jump','Land','Stairs Up','Stairs Down','Swim','Tread']){
+  assert(report.overlays['stop:Hard Stop']?.frames>=fps/4,'Hard Stop must visibly affect the sprint stop')
+  for(const name of ['Walk','Fast Walk','Jog','Run','Sprint','Hard Stop','Turn Left','Turn Right','Turn Around L','Turn Around R','Jump','Land','Stairs Up','Stairs Down','Breaststroke','Swim','Tread']){
     assert(report.clips.includes(name),`Missing animation ${name}`)
   }
   assert.equal(report.clipped,0)
-  console.log(label,report.video,report.changes.map(c=>c.applied),report.source.sha256)
+  console.log(label,report.video??report.overlays,report.changes.map(c=>c.applied),report.source.sha256)
 }
 
 let browser

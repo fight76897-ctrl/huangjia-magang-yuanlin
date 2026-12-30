@@ -7,17 +7,17 @@ const start=v(),axis=v(),bend=v(),elbow=v(),target=v(),along=v(),up=new Vector3(
 const q=new Quaternion(),frame=new Quaternion(),base=new Quaternion(),down=new Quaternion(1,0,0,0)
 export const beat=(t,start,end,fade=.48)=>smoothstep(t,start,start+fade)*(1-smoothstep(t,end-fade,end))
 
-export function elbowFor(out,shoulder,wrist,l,r,side,back=0){
+export function elbowFor(out,shoulder,wrist,l,r,side,back=0,outward=.48){
   axis.subVectors(wrist,shoulder)
   const d=clamp(axis.length(),.05,l+r-.0001),projection=(l*l+d*d-r*r)/(2*d)
-  axis.normalize();bend.set(side*.48,-1,back+.42)
+  axis.normalize();bend.set(side*outward,-1,back+.42)
   bend.addScaledVector(axis,-bend.dot(axis)).normalize()
   return out.copy(shoulder).addScaledVector(axis,projection).addScaledVector(bend,Math.sqrt(Math.max(0,l*l-projection*projection)))
 }
 
 // Coordinates are relative to the student's feet. Solve to the centre of the palm
 // so props stay still as the shoulders move with breathing and conversation.
-export function reach(root,side,x,y,z,dx,dy,dz,weight=1,back=0){
+export function reach(root,side,x,y,z,dx,dy,dz,weight=1,back=0,outward){
   if(weight<=0)return
   if(!limbs.has(root)){
     const arm=k=>['Arm','Forearm','Palm'].map(n=>root.getObjectByName(k+n))
@@ -33,7 +33,7 @@ export function reach(root,side,x,y,z,dx,dy,dz,weight=1,back=0){
   }
   along.set(dx,dy,dz).normalize()
   target.set(x,y,z).addScaledVector(along,-.075)
-  elbowFor(elbow,start,target,fore.position.length(),palm.position.length(),side,back)
+  elbowFor(elbow,start,target,fore.position.length(),palm.position.length(),side,back,outward)
   function aim(bone,direction){
     // Use the bind twist, with the palm pointing down in the neutral pose.
     q.setFromUnitVectors(up,direction.normalize().negate()).multiply(down)
@@ -44,11 +44,11 @@ export function reach(root,side,x,y,z,dx,dy,dz,weight=1,back=0){
   return palm
 }
 
-export function gripProp(root,side,point,slope,curl,weight=1){
+export function gripProp(root,side,point,slope,curl,weight=1,roll=.44){
   if(weight<=0)return
   const palm=reach(root,side,point.x,point.y,point.z,0,slope,-1,weight)
   // Roll the thumb off the broad face and keep the walk clip's fist out of the prop.
-  palm.rotateY(side*.44*weight)
+  palm.rotateY(side*roll*weight)
   for(const digit of palm.children){
     if(!digit.isBone)continue
     const angle=side*(digit.name.endsWith('Digit4')?-.25:curl)

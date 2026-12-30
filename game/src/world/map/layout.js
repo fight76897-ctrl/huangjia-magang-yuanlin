@@ -15,6 +15,12 @@ const adminRing=[[-26.83,-308.19],[-33.99,-309.65],[-70.08,-311.06],[-70,-349.78
 // crossings so the asphalt, walkable deck and navigable channel never overlap.
 export const roads=data.roads.flatMap(r=>{
   const p=r.points
+  // The surveyed access line continues across the forecourt and beyond the campus.
+  // End the asphalt at the inner threshold; the through path below remains connected.
+  if(r.id===441600829){
+    const [[x,z],[u,v]]=p
+    return [{...r,points:[p[0],[x-(u-x)*z/(v-z),0]]}]
+  }
   if(r.id===1234356432)return [{...r,points:[...p.slice(0,8),[-37.5,-349.8]]},
     {...r,id:'qinghui-west',points:[[44.8,-349.8],...p.slice(8)]}]
   if(r.id===1580039826)return [{...r,points:adminRing,width:5.6,name:'行政楼环湖步道'}]
@@ -117,6 +123,14 @@ export const bounds=ring=>{
   return {left,right,top,bottom,x:(left+right)/2,z:(top+bottom)/2,w:right-left,d:bottom-top}
 }
 export const gateway=bounds(gate),limits=bounds(boundary)
+export const gatePlaza={x:gateway.x,near:gateway.z,far:50.5,width:57}
+// The compact booth in the arch is separate from the patrol post on the square.
+export const gateIsland={x:gateway.x,z:gateway.z+1.15,half:1.1,depth:2.2}
+export const gateRails=[-1,1].map(side=>({side,x:gateway.x+side*5.35,z:gateway.z,half:.21,depth:4.45}))
+export const gatePassages=gateRails.map(({side})=>{
+  const {x,z}=gateway,u=x+side*3.6
+  return [[x,z+13],[u,z+6],[u,z-6],[x,z-13]]
+})
 export const tower=planTower
 export const culture=locationOf('校区文化广场')
 // The entrance road crosses the axis before the inscription wall. Its exact
@@ -202,6 +216,10 @@ export function nearFence(x,z){
   return false
 }
 export function civicObstacle(x,z,pad=0){
+  if(Math.abs(z-gateway.z)<5+pad&&Math.abs(x-gateway.x)<6+pad){
+    if(Math.abs(x-gateIsland.x)<gateIsland.half+pad&&Math.abs(z-gateIsland.z)<gateIsland.depth+pad)return true
+    if(gateRails.some(r=>Math.abs(x-r.x)<r.half+pad&&Math.abs(z-r.z)<r.depth+pad))return true
+  }
   if(parkingBlocked(x,z,pad))return true
   if(Math.abs(z+461)<17+pad&&lakeSteps.some(s=>Math.abs(x-s.postX)<.16+pad&&s.posts.some(u=>Math.abs(z-s.z-u)<.16+pad)))return true
   if(Math.abs(x-terraces[0].x)<31&&Math.abs(z-terraces[0].z)<16){
@@ -650,7 +668,7 @@ export const paths=[
   {width:2.9,points:[[521.49,-472.52],[521.4,-481.74],[514.22,-481.74],[514.08,-495.81]]},
   {width:2.9,points:[[514,-526.1],[513.85,-551.23]]},
   {width:2.9,points:[[410.58,-492.84],[410.46,-506.26],[403.32,-506.23],[403.19,-516.6]]},
-  {width:15,points:[[gateway.x,48],[gateway.x,entryCrossing[1]],[screenWall.x,screenWall.z+4]]},
+  {width:15,forecourt:true,points:[[gateway.x,48],[gateway.x,entryCrossing[1]],[screenWall.x,screenWall.z+4]]},
   ...axisPaths,...avenueCrossings,
   {width:4.2,points:[fromPlan([4875.5,3008]),[flagBase.x,flagBase.z+4],fromPlan([5083.5,3008])]},
   {width:5,points:[[flagBase.x,flagBase.z-4],entrance(0).point]},

@@ -96,7 +96,10 @@ try{
           return b.right<=card.left||b.left>=card.right||b.top>=card.bottom||b.bottom<=card.top
         })
       }))
-      await shot('notification');await click('.ph-banner');await page.waitForSelector('#handset[open]')
+      await shot('notification');await click('#hudMenu')
+      assert(!await page.isVisible('.ph-banner'))
+      await page.locator('#directory').tap({trial:true})
+      await click('#hudMenu');await click('.ph-banner');await page.waitForSelector('#handset[open]')
       await page.keyboard.press('u');await page.waitForSelector('#handset',{state:'hidden'})
       await page.setViewportSize({width:390,height:844})
     }

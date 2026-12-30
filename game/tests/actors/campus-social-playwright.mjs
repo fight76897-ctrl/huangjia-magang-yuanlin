@@ -6,7 +6,7 @@ import {build} from 'vite'
 import production from '../../tools/build/vite.config.js'
 import {validateOfflineHtml} from '../../tools/build/offline-game.mjs'
 
-const out='local/test-output/semester/social'
+const out=process.env.CAMPUS_SOCIAL_OUT||'local/test-output/semester/social'
 mkdirSync(out,{recursive:true})
 const probe={name:'campus-social-playwright',enforce:'pre',transform(code,id){
   if(!id.endsWith('/src/core/main.js'))return
@@ -39,7 +39,7 @@ const probe={name:'campus-social-playwright',enforce:'pre',transform(code,id){
       for(let i=0;i<before.length;i+=4)if(Math.abs(before[i]-after[i])+Math.abs(before[i+1]-after[i+1])+Math.abs(before[i+2]-after[i+2])>30)count++
       return count
     }
-  };Object.assign(state,{hour:8,timeScale:0,quality:1,autoQuality:false,trafficDensity:1,crowdDensity:1,weather:0});window.S.step(2)`)
+  };Object.assign(state,{hour:8,timeScale:0,syncClock:false,quality:1,autoQuality:false,trafficDensity:1,crowdDensity:1,weather:0});window.S.step(2)`)
 }}
 
 console.log('Building production HTML in memory')
@@ -143,9 +143,26 @@ try{
   await page.locator('[data-action=paw]').click();await step(14)
   await shot('cat-paw',()=>S.coverage([S.cats.cats[0].root]))
   await check('paw contact',()=>{
-    const cat=S.cats.cats[0],hand=cat.root.getObjectByName('Pet'),paw=cat.legs.find(l=>l.front&&l.s>0).paw
-    const gap=hand.getWorldPosition(new S.T.Vector3()).distanceTo(paw.getWorldPosition(new S.T.Vector3()))
-    return {gap,pass:cat.action==='paw'&&gap<.04&&S.visible(hand)}
+    const cat=S.cats.cats[0],fallback=cat.root.getObjectByName('Pet'),paw=cat.legs.find(l=>l.front&&l.s>0).paw
+    const model=S.hero.avatar.model,fur=cat.model.getObjectByName('Mantle'),center=paw.getWorldPosition(new S.T.Vector3())
+    // The crouching player uses skinned fingers, not the detached fallback.
+    const hand=['ArmsM','HandsM','ArmsF','HandsF'].map(n=>model.getObjectByName(n)).find(m=>m&&S.visible(m))
+    if(!hand||!fur)return {pass:false,reason:'Missing visible hand or paw mesh'}
+    function vertices(mesh,bones){
+      const points=[],indices=mesh.geometry.attributes.skinIndex
+      for(let i=0;i<indices.count;i++)if(bones.test(mesh.skeleton.bones[indices.getX(i)].name)){
+        points.push(mesh.getVertexPosition(i,new S.T.Vector3()).applyMatrix4(mesh.matrixWorld))
+      }
+      return points
+    }
+    const pads=vertices(fur,/^PawFrontR$/)
+    let gap=Infinity,surface=Infinity
+    for(const v of vertices(hand,/^R(Palm|Digit)/)){
+      gap=Math.min(gap,v.distanceTo(center))
+      for(const pad of pads)surface=Math.min(surface,v.distanceTo(pad))
+    }
+    return {gap,surface,mesh:hand.name,pass:cat.action==='paw'&&gap<.04&&S.visible(hand)&&S.visible(fur)&&
+      cat.playerStroke&&!S.visible(fallback)&&surface<.006}
   })
   await step(23);await page.keyboard.press('Escape');await step(3)
   await check('pet props removed',()=>({pass:!S.session&&['Pet','Teaser','Bowl'].every(k=>!S.visible(S.cats.cats[0].root.getObjectByName(k)))}))

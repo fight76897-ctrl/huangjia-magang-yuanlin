@@ -5,7 +5,9 @@ import { kit } from '../../src/shared/utils/draw.js'
 import { architecture } from '../../src/world/buildings/architecture.js'
 import { garden } from '../../src/world/vegetation/garden.js'
 import { polygonShape } from '../../src/world/buildings/blocks.js'
-import { water, waterLevel, footprints } from '../../src/world/map/layout.js'
+import { water, waterLevel, footprints, gateway } from '../../src/world/map/layout.js'
+import {gateParking} from '../../src/world/roads/north-parking.js'
+import {guardPosts,posts} from '../../src/actors/npc/patrol.js'
 import { rowingBoat } from '../../src/vehicles/boat/boat.js'
 import { student,prepareAvatar } from '../../src/actors/player/people.js'
 import { crankAngle,gearRatio,wheelRadius,pedalHalf,soleOffset } from '../../src/vehicles/bicycle/cycling.js'
@@ -18,6 +20,32 @@ import {shopKeeper} from '../../src/gameplay/shopping/convenience.js'
 function download(data,name){
   const link=document.createElement('a');link.download=name
   link.href=URL.createObjectURL(new Blob([data],{type:'model/gltf-binary'}));link.click()
+}
+
+// Retain the campus coordinate system so the gate can also be appended to the full Blender file.
+export async function northGateAsset(){
+  const source=new T.Scene(),k=kit(source),scene=new T.Scene()
+  await architecture(k);gateParking(k);guardPosts(k);k.finish()
+  const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.81}),bounds=new T.Box3()
+  for(const item of [...source.children]){
+    const {zone=''}=item.userData
+    if(!/^(NorthGate_|Zhaobi|GuardPost)/.test(zone))continue
+    if(zone==='GuardPost'&&bounds.setFromObject(item).min.x>posts[0].x+5)continue
+    const piece=item.isInstancedMesh?bake(item,mat):item
+    if(piece.material.isMeshLambertMaterial){
+      const m=piece.material
+      piece.material=new T.MeshStandardMaterial({color:m.color,map:m.map,roughness:.85,side:m.side,vertexColors:m.vertexColors})
+    }
+    if(!piece.name)piece.name=zone+'_Detail'
+    scene.add(piece)
+  }
+  const parts=['NorthGate_Arch','NorthGate_CarvedPiers','NorthGate_Square','NorthGate_Address','NorthGate_Calligraphy','Zhaobi_Calligraphy',
+    'NorthGate_CenterBooth','NorthGate_Barrier_East','NorthGate_Barrier_West']
+  const data=await new GLTFExporter().parseAsync(scene,{binary:true,maxTextureSize:1024})
+  const result=await new GLTFLoader().parseAsync(data,'')
+  for(const name of parts)if(!result.scene.getObjectByName(name))throw Error(`Missing gate part: ${name}`)
+  download(data,'NorthGate.glb')
+  return {objects:scene.children.length,bytes:data.byteLength,origin:[gateway.x,gateway.z]}
 }
 
 export async function rooms(){

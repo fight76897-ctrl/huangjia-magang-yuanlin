@@ -12,6 +12,32 @@ export const posts=[{x:12.6,z:17.1,name:'北门值勤岗',route:[[8.9,19],[8.9,3
   {x:403,z:-335.5,name:'生活区值勤岗',route:[[404,-330],[436,-330]]}]
 export const patrolRoutes=[...posts.map(p=>p.route),[[34,-420],[34,-457]]]
 export const postView=i=>({x:posts[i].x,z:posts[i].z+4,yaw:0,name:posts[i].name})
+
+function gateBooth(k){
+  const {box,cyl}=k,frame=0x28373d,glass=0x3e6266,edge=0x697677
+  box(0x373e41,0,2.734,0,3.21,.41,2.77)
+  box(0x7a8280,0,2.958,0,3.29,.072,2.85)
+  box(frame,0,2.513,0,3.29,.076,2.85)
+  for(let i=-13;i<=13;i++)box(0x50595a,i*.108,2.743,1.392,.026,.249,.016)
+  for(const s of [-1,1]){
+    box(frame,s*1.237,.613,0,.092,.955,2.08)
+    box(0x4e5b60,s*1.291,.619,0,.031,.786,1.921)
+    box(glass,s*1.203,1.798,0,.046,1.203,1.93)
+    for(const z of [-.8,-.3,.3,.8])box(edge,s*1.238,1.755,z,.034,1.293,.046)
+    box(frame,0,.607,s*1.056,2.49,.947,.084)
+    box(0x465157,-.467,.624,s*1.107,1.413,.746,.018)
+    box(0x8a9997,-.45,1.078,s*1.16,1.691,.057,.286)
+  }
+  box(frame,-.418,1.827,1.067,.045,1.41,.074)
+  box(0x27434b,-.464,1.788,1.026,1.413,.047,.036)
+  box(0x13518a,-1.043,1.73,1.097,.249,1.126,.048)
+  for(const y of [1.42,1.61,1.8,1.99])box(0xf2ece0,-1.043,y,1.128,.136,.094,.015)
+  box(0xbbc3bc,.692,1.34,1.128,.157,.048,.051)
+  box(0xbabfb7,.73,3.188,-.33,.85,.41,.52)
+  cyl(0x364040,.637,3.187,-.057,.161,.05,[Math.PI/2,0,0])
+  for(let j=-2;j<=2;j++)box(0x798785,.635,3.19+j*.042,-.023,.212,.012,.015)
+}
+
 export function guardPosts(k){
   for(const {x,z,name} of posts){
     if(footprint(x,z+.9,3.5,4.95,0,.04))throw Error('Invalid post apron: '+name)
@@ -36,7 +62,9 @@ export function guardPosts(k){
     box(0x15404a,.7,1.11,1.055,.78,1.92,.066)
     box(0x688b93,.7,1.48,1.093,.65,.94,.023)
     box(0xd2dcd4,.43,.96,1.135,.045,.25,.081)
-    sign(name,0,2.62,1.264,1.98,.36);wall(0,0,2.72,2.29,2.94)
+    const atGate=x===posts[0].x
+    if(atGate)gateBooth(k)
+    sign(name,0,atGate?2.73:2.62,atGate?1.414:1.264,1.98,.36);wall(0,0,2.72,2.29,2.94)
     k.building?.(null)
     },0,'GuardPost',ground(x,z))
   }

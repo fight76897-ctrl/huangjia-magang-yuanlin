@@ -41,6 +41,7 @@ export function contactSolver(model,rig,cycle){
       arm:at(k+'Arm'),fore:at(k+'Forearm'),palm:at(k+'Palm'),angles:{},goal:new Vector3(),rotation:new Quaternion()}
   })
   const hands=['ArmsM','ArmsF','HandsM','HandsF'].map(at).filter(Boolean)
+  const shortSleevesF=at('ArmsF')
   const digits=limbs.flatMap(({s})=>Array.from({length:5},(_,i)=>at((s<0?'L':'R')+'Digit'+i))).filter(Boolean)
   const target=new Vector3(),orientation=new Quaternion()
   let incoming
@@ -89,8 +90,23 @@ export function contactSolver(model,rig,cycle){
       foot.quaternion.copy(leg.quaternion).multiply(knee.quaternion).invert().multiply(rotation).multiply(shoe)
     }
   }
+  // Seat the smaller palms against the same full-size props. The phone rests
+  // between both hands when typing, but against the right thumb during a call.
+  function fitProp({id,weight}){
+    const {arm,fore,palm}=limbs[1]
+    if(id==='phone'){
+      for(const limb of limbs)limb.palm.rotateZ(-limb.s*.04*weight)
+    }else if(id==='call')palm.rotateY(.1*weight)
+    else if(id==='drink'){
+      // Shift the elbow a few millimetres while retaining the bottle's tilt.
+      const slim=shortSleevesF.visible
+      q.setFromEuler(euler.set((slim?.024:.009)*weight,0,(slim?.013:.006)*weight))
+      arm.quaternion.multiply(q);fore.quaternion.premultiply(q.invert())
+    }
+  }
   function solve(_,pose,vehicle){
     if(pose==='fall'){contactFall();return}
+    if(!vehicle&&rig.female&&rig.heldProp?.item)fitProp(rig.heldProp)
     if(vehicle==='board'){legs(vehicle);return}
     if(vehicle==='bike'){bars();return}
     if(vehicle==='scooter'){

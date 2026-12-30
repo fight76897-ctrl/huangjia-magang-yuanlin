@@ -10,6 +10,7 @@
     "build:offline": "vite build --config tools/build/vite.config.js",
     "release:offline": "node tools/build/release-offline.mjs",
     "test:offline": "node tests/integration/offline-explorer.mjs",
+    "test:regressions": "node tools/validation/phase3-regressions.mjs",
     "test:minimap": "node tests/presentation/minimap.mjs && node tests/presentation/minimap-play.mjs",
     "test:interiors": "node tests/world/interior-snapshot.mjs",
     "test:semester": "node tests/physics/lake-entry.mjs && node tests/integration/jing-lake.mjs && node tests/gameplay/club-games.mjs && node tests/integration/semester.mjs",

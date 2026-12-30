@@ -3,6 +3,7 @@ import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {chromium} from 'playwright'
+import {skinBase} from '../../src/actors/wardrobe/skin-tone.js'
 
 // Keep the exact same GLB for every view, even during a concurrent animation export.
 const glb=readFileSync('src/actors/assets/hero-toon.glb')
@@ -41,27 +42,33 @@ try{
     scene.add(actor.root)
     const pixels=()=>{
       renderer.render(scene,camera)
-      const buffer=new Uint8Array(width*height*4)
-      gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,buffer)
+      const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight,buffer=new Uint8Array(w*h*4)
+      gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,buffer)
       if(gl.getError()!==gl.NO_ERROR)throw Error('WebGL readback failed')
       return buffer
     }
     // Render a second, unlit ID pass at the identical pose. Classify mixed meshes
     // using the original vertex colours before any material or shirt tint.
-    const tags=['other','face','neck','arm','hand','leg','bottom','shirt','lips','eyes','hair']
+    const tags=['other','face','neck','arm','leftHand','leg','bottom','shirt','lips','eyes','hair','rightHand']
     const markers=new Map()
+    const bones=hero.avatar.model.getObjectByName('FaceM').skeleton.bones
+    const hand=side=>bones.flatMap((bone,i)=>bone.name[0]===side&&/(Palm|Digit)/.test(bone.name)?[`skinIndex.x==${i}.`]:[]).join('||')
+    // The hands are lit from different sides. A pooled median can switch hands at an LOD change.
+    const arms=`((${hand('L')})?4.:(${hand('R')})?11.:3.)`
     function marker(name){
       const part=name.slice(0,-1)
-      const code=part==='Face'||part==='Profile'?'1.':part==='Neckline'?'2.':part==='Arms'?'(position.y<.91?4.:3.)':
-        part==='Hands'?'4.':part==='Shorts'||part==='Pleats'?'(color.r>.4?5.:6.)':
-        part.startsWith('CampusLOD')?'(color.r-color.g>.09&&color.g-color.b>.04?(position.y>1.39?2.:position.y<.91?4.:3.):(color.r>.98&&color.g>.93&&color.b>.83&&color.b<.9?7.:0.))':
+      // The portrait includes the upper throat, also on Profile. The neck column ends
+      // 125 mm below the 1.622 m eye line (visage.py); Neckline is just the collar end.
+      const code=part==='Face'||part==='Profile'?'(position.y<1.497?2.:1.)':part==='Neckline'?'2.':
+        part==='Arms'||part==='Hands'?arms:part==='Shorts'||part==='Pleats'?'(color.r>.4?5.:6.)':
+        part.startsWith('CampusLOD')?`(color.r-color.g>.09&&color.g-color.b>.04?(position.y>1.39?2.:${arms}):(color.r>.98&&color.g>.93&&color.b>.83&&color.b<.9?7.:0.))`:
         part==='Student'||part.startsWith('Layer')?'7.':part==='Lips'?'8.':part==='Gaze'?'9.':/^(Hair|Cut)/.test(part)?'10.':'0.'
       if(!markers.has(code)){
         const mat=new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true})
         mat.customProgramCacheKey=()=>code
         mat.onBeforeCompile=s=>{
-          s.vertexShader=s.vertexShader.replace('#include <color_vertex>',`float region=(${code})/16.;
-            vColor=vec4(region,region*region,0.,1.);`)
+          s.vertexShader=s.vertexShader.replace('#include <color_vertex>',`float region=${code};
+            vColor=vec4(16.*region,region*region,0.,255.)/255.;`)
           s.fragmentShader=s.fragmentShader.replace('#include <colorspace_fragment>','')
         }
         markers.set(code,mat)
@@ -69,6 +76,8 @@ try{
       return markers.get(code)
     }
     function capture(label,model,distance,lights){
+      // Match angular sampling density without moving the camera or changing its FOV.
+      renderer.setPixelRatio(Math.round(distance/3))
       camera.position.set(.04,.93,-distance);camera.lookAt(0,.93,0)
       const saved=new Map()
       model.traverseVisible(o=>{if(o.isMesh){saved.set(o,o.material);o.material=marker(o.name)}})
@@ -80,12 +89,25 @@ try{
         sun.visible=sky.visible=light==='day';ambient.visible=light==='neutral'
         const buf=pixels(),groups={}
         for(let i=0;i<id.length;i+=4){
-          const code=Math.round(id[i]*16/255),tag=tags[code]
+          const code=id[i]/16,tag=tags[code]
           // A mixed triangle may interpolate two labels into a third. The
           // squared second component rejects these boundary pixels.
-          if(!tag||tag==='other'||Math.abs(id[i]-code*255/16)>.51||Math.abs(id[i+1]-code*code*255/256)>.51)continue
+          if(!tag||tag==='other'||id[i+1]!==code*code)continue
           const channels=groups[tag]??=[[],[],[]]
           for(let k=0;k<3;k++)channels[k].push(buf[i+k])
+        }
+        // Lips is the mouth interior (visage.mouth), hidden at rest. Render the actual
+        // material on its own layer to measure it without sampling stray edge pixels.
+        if(light==='neutral'&&model===actor.root&&distance===3){
+          const mouth=[...saved.keys()].find(o=>/^Lips[MF]$/.test(o.name))
+          if(!mouth)throw Error(label+' missing mouth')
+          mouth.layers.enable(1);ambient.layers.enable(1);camera.layers.set(1)
+          scene.background.set(0)
+          const oral=pixels(),channels=groups.lips=[[],[],[]]
+          for(let i=0;i<oral.length;i+=4)if(oral[i]||oral[i+1]||oral[i+2]){
+            for(let k=0;k<3;k++)channels[k].push(oral[i+k])
+          }
+          camera.layers.set(0);ambient.layers.disable(1);mouth.layers.disable(1);scene.background.set(0x708293)
         }
         const rgb={},count={}
         for(const [key,channels] of Object.entries(groups)){
@@ -106,7 +128,8 @@ try{
       const sex=female?'F':'M'
       hero.root.visible=true;actor.root.visible=false
       look.setGender(female)
-      for(const [label,layer,lower] of [['short',1,2],['long',2,3],['again',1,2]]){
+      const lowerLong=female?3:2 // Pleats are not a men's option. Keep bare-leg coverage.
+      for(const [label,layer,lower] of [['short',1,2],['long',2,lowerLong],['again',1,2]]){
         Object.assign(look,{layer,lower,bag:4,access:0,outer:0,tint:0x529ed4})
         hero.avatar.reset();hero.animate(1.2,0,0,false,0,false,false,false,null,{})
         capture(`${sex}-${label}`,hero.avatar.model,3,label==='again'?['neutral']:lights)
@@ -117,7 +140,7 @@ try{
           appearance:{female,skin,face:2,layer:1,lower:2,accessories:[]}}
         for(const [detail,distance,view] of [[0,3,'near'],[1,10,'far'],[0,3,'back'],[0,3,'coat']]){
           p.range=distance
-          if(view==='coat'){p.appearance.layer=2;p.appearance.lower=3;p.id+=100}
+          if(view==='coat'){p.appearance.layer=2;p.appearance.lower=lowerLong;p.id+=100}
           actor.update(p,1.2,0x529ed4,detail)
           const testLighting=key!=='repeat'&&(view==='near'||view==='far')
           capture(`${sex}-${key}-${view}`,actor.root,distance,testLighting?lights:['neutral'])
@@ -140,12 +163,13 @@ try{
     assert(delta<=limit,`${label} ${type} gap ${delta.toFixed(2)} > ${limit}`)
   }
   for(const {label,light,rgb,count} of rows){
-    assert(count.face>40&&count.neck>4&&count.hand>4,`${label} missing visible skin ${JSON.stringify(count)}`)
-    if(light==='dark')check('dark',Math.max(...rgb.face,...rgb.neck,...rgb.hand),1,label)
+    assert(count.face>40&&count.neck>4&&count.leftHand>200&&count.rightHand>200,`${label} missing visible skin ${JSON.stringify(count)}`)
+    if(light==='dark')check('dark',Math.max(...rgb.face,...rgb.neck,...rgb.leftHand,...rgb.rightHand),1,label)
     if(light==='day')assert(rgb.face[0]>120&&rgb.face[0]>rgb.face[1],`${label} missing lit face`)
     if(light==='neutral'){
-      const expected=label.includes('-light-')?[255,210,173]:label.includes('-dark-')||label.includes('-repeat-')?[185,121,80]:label[0]==='M'?[229,172,137]:[236,183,148]
-      const parts=['face','neck','hand']
+      const hex=label.includes('-light-')?0xffd2ad:label.includes('-dark-')||label.includes('-repeat-')?0xb97950:skinBase(label[0])
+      const expected=[hex>>16,(hex>>8)&255,hex&255]
+      const parts=['face','neck','leftHand','rightHand']
       if(!/-(coat|long)$/.test(label))parts.push('arm')
       if(!label.endsWith('-far'))parts.push('leg')
       for(const part of parts){
@@ -158,7 +182,7 @@ try{
     for(const key of ['dark','light','repeat']){
       const near=pick(`${sex}-${key}-near`),back=pick(`${sex}-${key}-back`),far=pick(`${sex}-${key}-far`)
       assert.deepEqual(back.rgb,near.rgb)
-      for(const part of ['face','neck','hand','arm']){
+      for(const part of ['face','neck','leftHand','rightHand','arm']){
         check('neutralLOD',gap(near.rgb[part],far.rgb[part]),10,`${sex} ${key} ${part}`)
         if(key!=='repeat')check('dayLOD',gap(pick(near.label,'day').rgb[part],pick(far.label,'day').rgb[part]),18,`${sex} ${key} ${part}`)
       }

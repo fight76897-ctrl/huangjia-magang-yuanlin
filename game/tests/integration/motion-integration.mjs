@@ -11,7 +11,7 @@ import {performer,takes} from '../actors/motion-scenes.mjs'
 
 const out=process.env.MOTION_OUT||'local/test-output/motion-qa'
 const sha256=createHash('sha256').update(readFileSync('src/actors/assets/hero-toon.glb')).digest('hex')
-const report={sha256,repeatedFrames:0,maxMatrixDelta:0,maxMorphDelta:0,scaled:[],lod:[]}
+const report={sha256,repeatedFrames:0,maxMatrixDelta:0,maxMorphDelta:0,pivotFrames:0,maxPivotDelta:0,scaled:[],lod:[]}
 await prepareAvatar()
 
 function repeat(root,model,label){
@@ -118,13 +118,20 @@ for(const parented of [false,true])for(const fps of [30,60,120]){
     report.scaled.push({parented,fps,sx,sy,contacts,driftMm:drift})
     assert(contacts>5&&drift<.1,JSON.stringify(report.scaled.at(-1)))
     p.speed=0
-    for(let i=0;i<8;i++){
+    const joints=['Pelvis','Chest','LAnkle','RAnkle'].map(name=>model.getObjectByName(name))
+    // Include multiple 152 ms foot exchanges, even at 120 Hz.
+    for(let i=0;i<fps/2;i++){
       t+=1/fps;anchor.rotation.y+=.04
       const update=()=>{actor.update(p,t,0x226644,0,anchor,floor);anchor.updateMatrixWorld(true)}
       update()
-      const foot=model.getObjectByName('LAnkle'),first=foot.matrixWorld.clone()
+      const first=joints.map(joint=>joint.matrixWorld.clone())
       update()
-      assert(foot.matrixWorld.elements.every((n,j)=>Math.abs(n-first.elements[j])<1e-7),'Same-time pivot advanced twice')
+      for(const [k,joint] of joints.entries()){
+        const delta=Math.max(...joint.matrixWorld.elements.map((n,j)=>Math.abs(n-first[k].elements[j])))
+        assert(delta<1e-7,`Same-time pivot advanced twice: ${sex}/${fps}/${i} ${joint.name} ${delta}`)
+        report.maxPivotDelta=Math.max(report.maxPivotDelta,delta)
+      }
+      report.pivotFrames++
     }
     anchor.rotation.y=0
     p.range=12;actor.update(p,t,0x226644,1,anchor,floor);anchor.updateMatrixWorld(true)

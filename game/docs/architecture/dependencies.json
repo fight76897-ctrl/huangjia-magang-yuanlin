@@ -46,6 +46,7 @@
   "src/actors/animation/detention.js": [
     "src/actors/animation/social-poses.js"
   ],
+  "src/actors/animation/eyelids.js": [],
   "src/actors/animation/npc-motion.js": [
     "src/actors/animation/avatar-gait.js",
     "src/actors/avatar/avatar-runtime.js"
@@ -76,6 +77,7 @@
   "src/actors/avatar/avatar-runtime.js": [
     "src/actors/animation/avatar-gait.js",
     "src/actors/animation/clip-player.js",
+    "src/actors/animation/eyelids.js",
     "src/actors/animation/shoulder-line.js",
     "src/actors/animation/social-poses.js",
     "src/actors/animation/stride-data.js",
@@ -393,6 +395,7 @@
     "src/vehicles/traffic/traffic.js",
     "src/world/buildings/architecture.js",
     "src/world/buildings/chunfeng-ao.json",
+    "src/world/buildings/gate-checkpoint.js",
     "src/world/interiors/interior.js",
     "src/world/interiors/rooftop.js",
     "src/world/interiors/stairwell.js",
@@ -1679,6 +1682,13 @@
     "src/shared/utils/draw.js",
     "src/world/buildings/building-palette.js"
   ],
+  "src/world/buildings/gate-checkpoint.js": [
+    "src/world/map/layout.js"
+  ],
+  "src/world/buildings/gate-square.js": [
+    "src/shared/utils/draw.js",
+    "src/world/map/layout.js"
+  ],
   "src/world/buildings/library-exterior.js": [
     "src/shared/materials/photo-surfaces.js",
     "src/shared/utils/draw.js",
@@ -1697,6 +1707,9 @@
   "src/world/buildings/north-gate.js": [
     "src/shared/materials/photo-surfaces.js",
     "src/shared/utils/draw.js",
+    "src/world/buildings/gate-checkpoint.js",
+    "src/world/buildings/gate-square.js",
+    "src/world/buildings/north-gate-detail.json",
     "src/world/map/layout.js"
   ],
   "src/world/buildings/qiushi.js": [

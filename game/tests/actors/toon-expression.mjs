@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url'
 import {chromium} from 'playwright'
 import {PNG} from 'pngjs'
 
-const project=new URL('../../',import.meta.url),dir=new URL('local/test-output/toon-expressions/',project)
+const project=new URL('../../',import.meta.url),dir=new URL('local/test-output/gate-fixes/model/expressions/',project)
 const sha=buffer=>createHash('sha256').update(buffer).digest('hex')
 const asset='src/actors/assets/hero-toon.glb',bytes=await readFile(new URL(asset,project)),hash=sha(bytes)
 const expected=process.argv[2]?.toLowerCase()
@@ -36,15 +36,24 @@ function verifyExpression(sex,rows,data){
   const closed=rows.filter(r=>r.values.Blink>=.9999)
   const eyes=data.closedEyes={frames:closed.length,triangles:0,reversed:0,collapsed:0,samples:[]}
   assert(closed.length&&closed.some(r=>r.pose==='read')&&closed.some(r=>!r.pose),`${sex}: need full closure in idle and reading`)
-  for(const r of closed){
-    eyes.samples.push({time:r.t,pose:r.pose,...r.eyeSurface})
+  const motion=data.blinkMotion={frames:0,triangles:0}
+  for(const r of rows.filter(r=>r.values.Blink>0)){
+    const shut=r.values.Blink>=.9999
+    motion.frames++
+    if(shut)eyes.samples.push({time:r.t,pose:r.pose,...r.eyeSurface})
+    assert.deepEqual(Object.keys(r.eyeSurface),['negativeX','positiveX'])
     for(const [side,surface] of Object.entries(r.eyeSurface)){
       assert(surface.tested>0,`${sex} ${side} empty eye region at ${r.t}s`)
-      eyes.triangles+=surface.tested;eyes.reversed+=surface.reversed;eyes.collapsed+=surface.collapsed
+      motion.triangles+=surface.tested
+      if(shut){
+        eyes.triangles+=surface.tested;eyes.reversed+=surface.reversed;eyes.collapsed+=surface.collapsed
+        assert(surface.dropMm>4,`${sex} ${side} eyelid did not descend at ${r.t}s`)
+      }
       assert.equal(surface.reversed,0,`${sex} ${side} flipped at ${r.t}s`)
       assert.equal(surface.collapsed,0,`${sex} ${side} collapsed at ${r.t}s`)
     }
   }
+  assert(motion.frames>eyes.frames,`${sex}: missing partial blinks`)
   // At 200 Hz a 16/s exponential ease toward 0.94 has a 0.07227 maximum step.
   // Allow a small margin and verify the whole ramp, including both input edges.
   const limit=.08
@@ -125,13 +134,20 @@ try{
         for(let k=0;k<weights.length;k++)if(weights[k])b.addScaledVector(temp.fromBufferAttribute(delta[k],i),weights[k])
         base.push(a);morphed.push(b)
       }
-      const eyes=[{tested:0,reversed:0,collapsed:0},{tested:0,reversed:0,collapsed:0}]
+      const eyes=Array.from({length:2},()=>({tested:0,reversed:0,collapsed:0,dropMm:0}))
+      const blink=delta[face.morphTargetDictionary.Blink]
+      // Include every triangle touching the authored lid, even across the old eye-box boundary.
+      const lid=i=>{
+        const p=base[i]
+        return blink.getX(i)||blink.getY(i)||blink.getZ(i)||p.z<=-.06&&Math.abs(p.y-1.622)<=.023&&Math.abs(p.x)>=.009&&Math.abs(p.x)<=.062
+      }
       for(let i=0;i<idx.count;i+=3){
         const a=idx.getX(i),b=idx.getX(i+1),c=idx.getX(i+2),p=base[a]
-        if(p.z>-.06||Math.abs(p.y-1.622)>.023||Math.abs(p.x)<.009||Math.abs(p.x)>.062)continue
+        if(!lid(a)&&!lid(b)&&!lid(c))continue
         normal.subVectors(base[b],p).cross(edge.subVectors(base[c],p))
         cross.subVectors(morphed[b],morphed[a]).cross(edge.subVectors(morphed[c],morphed[a]))
         const side=eyes[Number(p.x>0)];side.tested++
+        side.dropMm=Math.max(side.dropMm,(p.y-morphed[a].y)*1000)
         if(!Number.isFinite(cross.lengthSq())||cross.lengthSq()<=normal.lengthSq()*1e-10)side.collapsed++
         else if(normal.dot(cross)<0)side.reversed++
       }
@@ -148,7 +164,7 @@ try{
         const h=skull(),c=chest(),rel=c.clone().invert().multiply(h)
         const values=Object.fromEntries(Object.entries(face.morphTargetDictionary).map(([name,i])=>[name,round(face.morphTargetInfluences[i])]))
         const row={t,pose,rootYaw:round(deg(yaw)),head:angles(h),chest:angles(c),relative:angles(rel),values}
-        if(values.Blink>=.9999)row.eyeSurface=eyeSurface()
+        if(values.Blink>0)row.eyeSurface=eyeSurface()
         log.push(row)
       }
       return log.at(-1)

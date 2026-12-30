@@ -3,9 +3,13 @@ import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright'
 import { PNG } from 'pngjs'
 import {mkdirSync} from 'node:fs'
+import {exploreCampus} from './explore-campus.js'
 
-mkdirSync('local/test-output',{recursive:true})
+const out='local/test-output/explore'
+mkdirSync(out,{recursive:true})
 
+const legacy=process.argv.includes('--legacy-survey')
+assert(legacy||!process.env.GAME_URL,'GAME_URL targets the archived survey only: add --legacy-survey or unset GAME_URL for the current source test')
 const url=process.env.GAME_URL||pathToFileURL('dist/index.html').href
 const browser=await chromium.launch({channel:process.env.BROWSER||'chrome',headless:true,args:['--enable-unsafe-swiftshader']})
 const failures=[]
@@ -31,7 +35,7 @@ async function start(width,height,small=false){
   return page
 }
 async function shot(p,name){
-  const png=PNG.sync.read(await p.screenshot({path:`local/test-output/${name}.png`}))
+  const png=PNG.sync.read(await p.screenshot({path:`${out}/${name}.png`}))
   const colors=new Set(),samples=[]
   for(let y=png.height*.15|0;y<png.height*.85;y+=7)for(let x=png.width*.15|0;x<png.width*.85;x+=7){
     const i=(y*png.width+x)*4
@@ -247,10 +251,15 @@ async function mobile(){
   await p.close();console.log('Touch: layout, movement and orbit verified')
 }
 try{
-  if(!process.env.ROOMS_ONLY){await chunfeng(false);await chunfeng(true)}
-  if(!process.env.CHUNFENG_ONLY){
-    if(!process.env.ROOMS_ONLY){await desktop();await mobile()}
-    await rooms()
+  // The archived survey build has a separate photo journal and starts in orbit mode.
+  if(!legacy){
+    await exploreCampus(browser,{shot,layout,canvasCheck,changed,failures})
+  }else{
+    if(!process.env.ROOMS_ONLY){await chunfeng(false);await chunfeng(true)}
+    if(!process.env.CHUNFENG_ONLY){
+      if(!process.env.ROOMS_ONLY){await desktop();await mobile()}
+      await rooms()
+    }
   }
   assert.deepEqual(failures,[])
 }finally{await browser.close()}

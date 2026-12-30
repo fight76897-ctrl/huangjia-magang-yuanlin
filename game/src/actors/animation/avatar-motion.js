@@ -82,7 +82,9 @@ export function playerMotion(root,rig,umbrella,shade,reach){
       // The planted ankle moves back at exactly the root's forward speed.
       const recovery=clamp((u-stance)/(1-stance),0,1)
       const swing=sin(PI*recovery)**2
-      const travel=u<stance?stance-2*u:stance*(2*smoothstep(recovery,0,1)-1)
+      // Match the stance velocity at toe-off and touchdown, then blend into the swing.
+      const edge=recovery<.5?u-stance:u-1
+      const travel=u<stance?stance-2*u:stance*(2*smoothstep(recovery,0,1)-1)-2*edge*(1-smoothstep(Math.abs(edge),0,.035))
       limb.forward=lerp(length*move*travel,.15*s,air)+z+.69*sit-.25*seat+.793*lie+.09*s*photo
       const level=floor?floorLevel(root,floor,limb.leg.position.x,z-limb.forward,lift):0
       const clearance=(stairs?.205:.116+.19*run)*swing*move

@@ -1,10 +1,66 @@
 import * as T from 'three'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {paint} from '../../shared/utils/draw.js'
 import {gateway,screenWall,screenBeds,gatePosts} from '../map/layout.js'
 import {patina} from '../../shared/materials/photo-surfaces.js'
+import pier from './north-gate-detail.json' with {type:'json'}
+import {gateSquare} from './gate-square.js'
+import {gateCheckpoint} from './gate-checkpoint.js'
 
 const pi=Math.PI
-const brick=0x9b3b2b,red=0xa33e29,wood=0x642c21,soffit=0x452920,stone=0xbfbeb7,white=0xdad8ce,base=0x95938b,cap=0x585552
+const brick=0x99342a,red=0xa63a2a,wood=0x652d23,soffit=0x462620,stone=0xdcd9d1,white=0xeeeade,base=0xa29e96,cap=0x363b47
+
+// Mirror one Blender-authored pier into a single opaque draw, preserving face winding.
+function carvedPiers(k){
+  const xyz=[],rgb=[],color=new T.Color(),g=new T.BufferGeometry()
+  for(const [hex,vertices,triangles] of pier.layers){
+    color.setHex(hex)
+    for(const side of [-1,1])for(const face of [-1,1]){
+      for(let i=0;i<triangles.length;i++){
+        const j=3*triangles[face===side?i:i+2-i%3*2]
+        xyz.push(side*vertices[j]*pier.unit,vertices[j+1]*pier.unit,face*vertices[j+2]*pier.unit)
+        rgb.push(color.r,color.g,color.b)
+      }
+    }
+  }
+  g.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
+  g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));g.computeVertexNormals()
+  k.mesh(g,new T.MeshStandardMaterial({vertexColors:true,roughness:.77}),0,0,0).name='NorthGate_CarvedPiers'
+}
+
+function entryFittings(k){
+  const {box,cyl,mesh}=k
+  for(const side of [-1,1]){
+    // Folding red doors park against the reveals, not across either playable passage.
+    for(const a of [-1,1]){
+      const u=20.06*side+a*1.942
+      box(0x8c2723,u,1.655,1.167,.096,3.29,2.88)
+      for(const z of [.04,.74,1.45,2.16])box(0xa8352a,u-a*.054,1.625,z,.056,3.13,.655)
+      for(const y of [.32,1.43,2.96])box(0x72231f,u-a*.093,y,1.17,.05,.11,2.78)
+      cyl(0xce9951,u-a*.145,1.4,.05,.098,.105,[0,0,Math.PI/2])
+    }
+    const u=side*7.81
+    for(const sign of [-1,1]){
+      box(0xe9e5dc,u,1.18,sign*3.87,.9,.19,.45)
+      box(0xb7b6b0,u,.59,sign*3.81,.836,1.06,.425)
+      for(let i=0;i<4;i++)box(0x807e77,u,.226+i*.227,sign*4.03,.84,.017,.018)
+      box(0x333b3e,side*9.46,4.36,sign*4.18,.181,.436,.173)
+      box(0xc59b58,side*9.46,4.28,sign*4.28,.095,.226,.06)
+    }
+    // Access readers beside the two pedestrian passages.
+    box(0x353b42,u,1.04,4.53,.41,2.08,.37)
+    box(0x9aa4a1,u,1.47,4.73,.32,.47,.056)
+    box(0xb5f1cf,u,1.59,4.77,.22,.075,.037)
+    box(0x1f282d,u,2.09,4.53,.452,.083,.405)
+    k.wall(u,4.53,.43,.41,2.08)
+  }
+  const map=paint(384,256,(c,w,h)=>{
+    c.fillStyle='#153969';c.fillRect(0,0,w,h);c.strokeStyle='#edf3f6';c.lineWidth=7;c.strokeRect(9,9,w-18,h-18)
+    c.fillStyle='white';c.textAlign='center';c.font='bold 49px Microsoft YaHei,sans-serif';c.fillText('马岗大道',w/2,72)
+    c.font='bold 152px Arial';c.fillText('33',w/2,214)
+  })
+  mesh(new T.PlaneGeometry(.9,.6),new T.MeshLambertMaterial({map}),-8.93,2.095,4.184,false).name='NorthGate_Address'
+}
 
 function finish(hex,scale,roughness){
   const map=paint(512,512,(c,w,h)=>{
@@ -17,14 +73,30 @@ function finish(hex,scale,roughness){
     }
     c.putImageData(data,0,0)
     patina(c,hex===stone?'stone':'clay',5)
+    if(hex===brick){
+      for(let row=0;row<40;row++){
+        const h=512/40,y=row*h
+        c.fillStyle='#50211965';c.fillRect(0,y,w,.85)
+        for(let x=(row%2)*16;x<w;x+=32)c.fillRect(x,y,.87,h)
+        c.fillStyle='#f798713d';c.fillRect(0,y+1,w,.65)
+      }
+    }
   })
   map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(scale,scale)
   return new T.MeshStandardMaterial({map,bumpMap:map,bumpScale:.004,roughness})
 }
 
 export function northGate(k,plaque,inscription,schoolName,inkPanels){
+  gateSquare(k)
   const {box,mesh,wall,cyl,beam,orb}=k
-  const stucco=finish(brick,.29,.87),granite=finish(stone,.39,.8)
+  const stucco=finish(brick,.225,.87),granite=finish(stone,.39,.8)
+  // Bake the static pieces in each building's local frame; keep the two moving arms separate.
+  const vaults=[],rims=[],walls=[],tiles=[]
+  const roofMaterial=new T.MeshStandardMaterial({vertexColors:true,roughness:.56,side:T.DoubleSide})
+  function tileBatch(){
+    mesh(mergeGeometries(tiles),roofMaterial,0,0,0).name='Gate_stepped_hip_tiles'
+    tiles.length=0
+  }
   const front=(mat,x,y,z,w,h,name)=>{
     const m=mesh(new T.PlaneGeometry(w,h),mat,x,y,z,false);m.name=name
     if(z<0)m.rotateY(pi)
@@ -38,37 +110,30 @@ export function northGate(k,plaque,inscription,schoolName,inkPanels){
     const geo=new T.ExtrudeGeometry(shape,{depth,steps:1,curveSegments:48,bevelEnabled:false})
     mesh(geo,stucco,x,0,-depth/2).name=face
     wall(x,0,2*r,depth,top-spring-r,spring+r)
-    const n=r>5?41:19
+    const n=r>5?49:23
+    const lining=new T.CylinderGeometry(r-.012,r-.012,depth+.025,n*2,1,true,pi/2,pi)
+    lining.rotateX(pi/2)
+    vaults.push(lining.translate(x,spring,0))
     for(const s of [-1,1]){
       const edge=s*(depth/2+.03)
       for(let i=0;i<n;i++){
         const ang=(i+.5)*pi/n,off=i===Math.floor(n/2)?.072:0
         const length=r+lip*.5
-        box([stone,0xc4c1b9,0xbdbab3,0xcfcac2][i%4],x+Math.cos(ang)*length,spring+Math.sin(ang)*length,edge,
-          lip+off,(r+lip*.7)*pi/n-.012,.27+off,[0,0,ang])
+        box([white,0xe7e4db,0xeae7e0,0xe5e2db][i%4],x+Math.cos(ang)*length,spring+Math.sin(ang)*length,edge,
+          lip+off,(r+lip)*pi/n-.004,.27+off,[0,0,ang])
       }
       for(const side of [-1,1]){
         const u=x+side*(r+lip*.5)
         for(let i=0;i<4;i++)box(i%2?stone:0xc4c2bf,u,(i+.5)*spring/4,edge,lip,spring/4-.008,.28)
         box(base,u,.24,edge,lip+.14,.48,.44)
       }
-      const trim=mesh(new T.RingGeometry(r+lip-.024,r+lip+.085,n*2,1,0,pi),granite,x,spring,edge+s*.17)
-      if(s<0)trim.rotation.y=pi
-      for(const side of [-1,1]){
-        for(const a of [.72,.8]){
-          const u=x+side*r*a,y=spring+r*.91
-          box(0x78382d,u,y,edge,.085,r*.16,.083,[0,0,side*pi/4])
-        }
-        const u=x+side*.83*r,y=spring+.795*r
-        if(r>5){
-          box(wood,u,y,edge,.75,.75,.085,[0,0,pi/4]);box(0xab6042,u,y,edge+s*.072,.51,.51,.07,[0,0,pi/4])
-          orb(0x774335,u,y,edge+s*.132,.149,.149,.05)
-        }
-      }
+      const trim=new T.RingGeometry(r+lip-.024,r+lip+.085,n*2,1,0,pi)
+      if(s<0)trim.rotateY(pi)
+      rims.push(trim.translate(x,spring,edge+s*.17))
     }
-    for(let i=0;i<=n;i++){
-      const t=i*pi/n
-      box(0x763428,x+(r-.008)*Math.cos(t),spring+(r-.008)*Math.sin(t),0,.021,.018,depth,[0,0,t])
+    for(const z of [-1,1]){
+      box(0x423932,x,spring+r-.065,z*depth*.32,.38,.095,.38)
+      box(0xffefc6,x,spring+r-.12,z*depth*.32,.294,.036,.294)
     }
   }
   // Hip-and-gable roof. The short vertical gable and the swept hips meet at the break line.
@@ -76,7 +141,7 @@ export function northGate(k,plaque,inscription,schoolName,inkPanels){
     const W=w/2,D=d/2,ridge=W-D*.83
     const point=(u,t,s)=>{
       const reach=W-(W-ridge)*Math.min(1,t/.47)
-      const lift=rise*.51*Math.pow(Math.abs(u),6)*Math.pow(1-t,3)
+      const lift=rise*.61*Math.pow(Math.abs(u),7)*Math.pow(1-t,3)
       return [x+u*reach,y+rise*(.62*t+.38*t*t)+lift,s*D*(1-t)]
     }
     const strips=Math.round(w/pitch),segments=9
@@ -116,16 +181,24 @@ export function northGate(k,plaque,inscription,schoolName,inkPanels){
         const [px,py,pz]=point(s,0,sign)
         beam(cap,[px,py,pz],[px+s*.38,py+rise*.14,pz+sign*.32],.12)
         orb(cap,px+s*.35,py+rise*.14,pz+sign*.31,.145,.173,.153)
+        if(tone===clay&&w>9){
+          for(const t of [.038,.103,.168,.233]){
+            const [u,h,v]=point(s,t,sign)
+            box(cap,u,h+.125,v,.22,.18,.3,[0,-s*sign*.54,0])
+            orb(0x323a49,u,h+.26,v,.092,.152,.105)
+            beam(cap,[u,h+.27,v],[u+s*.095,h+.405,v+sign*.085],.049)
+          }
+        }
       }
     }
     const g=new T.BufferGeometry();g.setIndex(indices)
     g.setAttribute('position',new T.Float32BufferAttribute(xyz,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals()
-    mesh(g,new T.MeshStandardMaterial({vertexColors:true,roughness:.56,side:T.DoubleSide}),0,0,0).name='Gate_stepped_hip_tiles'
+    tiles.push(g)
     box(cap,x,y+rise+.056,0,2*ridge+.32,.28,.36)
     box(0x373636,x,y+rise+.22,0,2*ridge+.51,.095,.43)
     for(const sign of [-1,1])box(cap,x+sign*ridge,y+rise+.23,0,.245,.53,.42,[0,0,sign*.25])
   }
-  const clay=[0xc97c2c,0xe7a345,0xb66925,0xd18d38,0xd1872b,0xce7d34]
+  const clay=[0xca752d,0xe89c43,0xb46429,0xd48739,0xd5852e,0xd07b35]
   function cornice(x,y,w,d){
     for(const [dy,dw,h,c] of [[-.38,.13,.38,stone],[-.15,.33,.13,white],[0,.65,.18,base],[.22,.94,.26,white],[.48,1.17,.24,wood],[.71,1.6,.27,soffit]]){
       box(c,x,y+dy,0,w+dw,h,d+dw)
@@ -136,33 +209,33 @@ export function northGate(k,plaque,inscription,schoolName,inkPanels){
     }
   }
   k.building?.('gate')
+  gateCheckpoint(k)
   k.local(gateway.x,gateway.z,1,1,1,()=>{
-    arch(0,7.39,2.35,11.42,7.18,.59,'NorthGate_Arch')
+    arch(0,7.39,2.35,11.42,7.18,.47,'NorthGate_Arch')
+    carvedPiers(k)
+    entryFittings(k)
     for(const s of [-1,1]){
       const x=s*11.655
       box(brick,x,6.19,0,8.53,12.38,7.21);wall(x,0,8.53,7.21,12.38)
-      for(let j=0;j<6;j++)box(j%2?stone:base,x,(j+.5)*.259,0,8.79-j*.103,.254,7.88-j*.11)
+      for(const [y,w,h,d,c] of [[.14,8.65,.28,7.97,base],[.7,8.56,.86,7.79,0xbdbbb3],[1.2,8.58,.14,7.97,stone]])box(c,x,y,0,w,h,d)
       for(const side of [-1,1]){
-        for(const dx of [8.66,10.51,13.02,15.05]){
-          const u=dx*s,z=3.63*side
-          cyl(red,u,6.29,z,.59,10.26)
-          for(const [h,r,c] of [[1.52,.69,stone],[1.71,.71,base],[1.88,.63,stone],[10.96,.68,wood],[11.22,.72,red]])cyl(c,u,h,z,r,.174)
-        }
-        box(0x833529,x,6.45,side*3.686,2.03,9.54,.19)
-        for(const y of [3.46,9.41]){
-          const z=side*3.86
-          box(stone,x,y,z,1.64,2.69,.25);box(0x78766b,x,y,z+side*.14,1.37,2.45,.12)
-          for(let i=-3;i<=3;i++)box(0xb6b6ae,x+i*.179,y,z+side*.223,.081,2.41,.08)
-          for(let i=-2;i<=2;i++)box(white,x,y+i*.473,z+side*.231,1.43,.066,.07)
-        }
+        const face=new T.PlaneGeometry(8.52,10.38)
+        const uv=face.attributes.uv
+        for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*8.52,uv.getY(i)*10.38)
+        if(side<0)face.rotateY(pi)
+        walls.push(face.translate(x,6.48,side*3.617))
       }
       arch(s*20.06,1.99,3.35,7.68,5.5,.32,'NorthGate_SideArch')
       for(const [u,w] of [[16.995,2.15],[23.13,2.16]]){
         box(red,s*u,3.95,0,w,7.9,5.52);wall(s*u,0,w,5.6,7.9)
-        for(const side of [-1,1])cyl(brick,s*u,4.15,2.8*side,.41,6.56)
+        for(const side of [-1,1]){
+          box(red,s*u,4.33,2.86*side,1.64,6.72,.42)
+          for(const dx of [-.38,.38])box(0x87291f,s*u+dx,4.39,3.074*side,.173,5.65,.04)
+        }
         for(let j=0;j<4;j++)box(j%2?base:stone,s*u,.145+j*.29,0,w+.29-j*.059,.29,6.16-j*.121)
       }
-      cornice(19.83*s,8.52,9.8,6.43);roof(s*19.95,10.34,12.55,9.25,2.1,clay)
+      box(brick,s*19.96,8.84,0,8.05,2.8,5.54)
+      cornice(19.83*s,8.34,9.8,6.43);roof(s*19.95,10.08,12.55,9.25,2.1,clay)
       box(brick,s*26.32,2.54,0,4.26,5.08,3.76);wall(s*26.32,0,4.26,3.76,5.08)
       box(base,s*26.32,.56,0,4.26,1.12,4.13)
       roof(s*26.01,5.55,5.98,5.78,1.42,clay)
@@ -175,22 +248,35 @@ export function northGate(k,plaque,inscription,schoolName,inkPanels){
       }
       wall(s*50.305,0,43.7,.65,2.82)
     }
-    box(wood,0,11.38,0,32.27,.43,8.27)
-    cornice(0,11.98,32.38,8.46)
-    box(brick,0,13.81,0,31.97,2.44,8.46)
-    cornice(0,15.04,32.38,8.86)
-    box(soffit,0,16.13,0,36.11,.82,11.75)
+    box(white,0,11.19,0,32.27,.57,9.62)
+    box(brick,0,13.47,0,31.97,3.9,8.46)
+    box(soffit,0,15.97,0,36.11,.94,11.75)
+    for(const [y,w,h,d,c] of [[11.52,32.6,.13,9.96,base],[11.76,32.44,.35,9.58,white],[12.02,32.68,.17,10,stone],
+      [14.28,32.46,.12,9.37,base],[14.47,32.69,.23,9.58,white],[14.67,32.88,.1,9.86,stone],[14.85,33,.17,10.1,white]])box(c,0,y,0,w,h,d)
     for(const s of [-1,1]){
       // The face must be proud of both cornices even when viewed from the arch.
-      box(stone,0,13.6,4.85*s,18.44,2.83,1.36)
-      box(base,0,13.6,5.55*s,17.96,2.52,.12)
-      for(const y of [12.24,14.96])box(white,0,y,5.23*s,18.84,.16,.94)
-      for(const u of [-9.06,9.06])box(white,u,13.6,5.55*s,.2,2.64,.24)
-      if(s===1)front(plaque,0,13.6,5.64,17.82,2.32,'NorthGate_Calligraphy')
-      for(let j=0;j<38;j++)box(wood,(j-18.5)*.937,15.94,s*5.59,.37,.71,2.62)
+      box(stone,0,13.16,4.62*s,15.94,2.16,.84)
+      for(const y of [12.13,14.23])box(white,0,y,5.02*s,16.28,.13,.28)
+      for(const u of [-7.85,7.85])box(white,u,13.16,5.061*s,.24,2.15,.24)
+      if(s===1)front(plaque,0,13.16,5.07,15.46,1.986,'NorthGate_Calligraphy')
+      for(let j=-15;j<=15;j++)box(white,j*1.016,11.632,s*4.95,.271,.669,.36)
+      for(let j=-16;j<=16;j++){
+        const u=j*1.016
+        box(red,u,15.24,s*4.51,.172,.63,.66)
+        box(wood,u,15.665,s*5.34,.76,.222,1.53)
+        box(wood,u,15.94,s*5.59,.37,.71,2.62)
+      }
+      for(const u of [-3.5,3.5]){
+        box(0x353330,u,10.87,s*4.09,.46,.092,.42)
+        box(0xffeac1,u,10.807,s*4.09,.331,.035,.308)
+      }
     }
     wall(0,0,33,8.2,5.4,11.37)
     roof(0,16.55,41.29,14.12,3.84,clay)
+    tileBatch()
+    mesh(mergeGeometries(walls),stucco,0,0,0,false).name='NorthGate_Brick'
+    mesh(mergeGeometries(rims),granite,0,0,0).name='NorthGate_Rim'
+    mesh(mergeGeometries(vaults),new T.MeshLambertMaterial({color:0xdedbd2,side:T.DoubleSide}),0,0,0).name='NorthGate_Vault'
   },Math.atan2(.14,56.98),'NorthGate_1580039819')
 
   // The screen is distinct from the arch. The campus project photo shows a taller central panel.
@@ -218,6 +304,7 @@ export function northGate(k,plaque,inscription,schoolName,inkPanels){
     }
     box(stone,0,4.99,0,10.47,.255,1.93);box(wood,0,5.22,0,10.68,.22,2.11)
     roof(0,5.44,11.19,2.63,.73,charcoal,.163)
+    tileBatch()
     box(0x484942,0,2.87,.69,8.96,3.56,.083)
     for(const s of [-1,1]){
       box(stone,0,1.62,s*.705,9.13,.178,.14);box(stone,0,4.18,s*.705,9.13,.178,.14)

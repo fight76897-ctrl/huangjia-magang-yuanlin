@@ -13,6 +13,7 @@ function rigFor(model){
     const at=name=>model.getObjectByName(name)
     const legs=['L','R'].map(key=>({side:key==='L'?-1:1,thigh:at(key+'Thigh'),shin:at(key+'Shin'),ankle:at(key+'Ankle')}))
     rigs.set(model,{legs,angles:{},pelvis:at('Pelvis'),spine:at('Spine'),chest:at('Chest'),head:at('Skull'),
+      armsF:at('ArmsF'),handsF:at('HandsF'),
       lastPoint:new Vector3(),lastHand:new Quaternion(),fromPoint:new Vector3(),fromHand:new Quaternion()})
   }
   return rigs.get(model)
@@ -104,7 +105,9 @@ export function petContact(hero,cat,t){
       basis.copy(model.matrixWorld).invert().multiply(cat.head.matrixWorld)
       point.set(.022,-.014,.006).applyMatrix4(basis)
       z.set(0,sin(stroke),cos(stroke)).transformDirection(basis)
-      point.addScaledVector(z,.083*size/model.scale.x+.018)
+      // The smaller template has a thinner palm as well as a shorter reach.
+      const pad=(rig.armsF.visible||rig.handsF.visible)?.011:.018
+      point.addScaledVector(z,.083*size/model.scale.x+pad)
       x.set(0,sin(stroke+.55),cos(stroke+.55)).transformDirection(basis)
       y.set(-1,0,0).transformDirection(basis);curl=.055
     }else if(paw){
@@ -121,8 +124,8 @@ export function petContact(hero,cat,t){
       point.addScaledVector(x,.055).addScaledVector(y,.025);curl=.84
     }else if(feed){
       const bowl=root.getObjectByName('Bowl')
-      model.worldToLocal(bowl.localToWorld(point.set(.107,.055,.006)))
-      point.y+=.043;point.z+=.064
+      model.worldToLocal(bowl.localToWorld(point.set(.103,.055,.006)))
+      point.y+=.043*model.scale.x;point.z+=.064*model.scale.x
       x.set(0,1,0);y.set(-.54,-.46,-1);curl=.27
     }else{
       const beckon=.5+.5*sin(8.5*u)
