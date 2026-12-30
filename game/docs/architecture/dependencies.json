@@ -1383,23 +1383,15 @@
     "src/world/interiors/teaching-interiors.js"
   ],
   "src/world/interiors/interior.js": [
-    "src/gameplay/shopping/commerce-catalog.js",
-    "src/gameplay/shopping/commerce-rooms.js",
-    "src/gameplay/shopping/convenience.js",
     "src/presentation/lighting/character-shadows.js",
     "src/shared/utils/draw.js",
-    "src/world/buildings/library.js",
-    "src/world/interiors/residence-room.js",
     "src/world/interiors/room-decor.js",
-    "src/world/interiors/room-public.js",
-    "src/world/interiors/room-reading.js",
     "src/world/interiors/room-shell.js",
     "src/world/interiors/room-themes.js",
-    "src/world/interiors/teaching-access.js",
-    "src/world/interiors/teaching-interiors.js",
-    "src/world/map/layout.js",
-    "src/world/map/places.js",
-    "src/world/props/sports.js"
+    "src/world/interiors/rooms/furniture.js",
+    "src/world/interiors/rooms/profile.js",
+    "src/world/interiors/rooms/registry.js",
+    "src/world/interiors/rooms/story-props.js"
   ],
   "src/world/interiors/residence-room.js": [],
   "src/world/interiors/rooftop.js": [
@@ -1424,6 +1416,79 @@
   ],
   "src/world/interiors/room-themes.js": [
     "src/shared/utils/draw.js"
+  ],
+  "src/world/interiors/rooms/auditorium.js": [],
+  "src/world/interiors/rooms/bathroom.js": [
+    "src/world/interiors/rooms/palette.js"
+  ],
+  "src/world/interiors/rooms/clinic.js": [
+    "src/world/interiors/rooms/palette.js"
+  ],
+  "src/world/interiors/rooms/dorm-corridor.js": [
+    "src/world/interiors/rooms/palette.js"
+  ],
+  "src/world/interiors/rooms/dorm.js": [
+    "src/world/interiors/residence-room.js",
+    "src/world/interiors/room-shell.js",
+    "src/world/interiors/rooms/palette.js"
+  ],
+  "src/world/interiors/rooms/fitness.js": [
+    "src/world/interiors/rooms/palette.js"
+  ],
+  "src/world/interiors/rooms/furniture.js": [
+    "src/world/interiors/room-reading.js",
+    "src/world/interiors/rooms/palette.js"
+  ],
+  "src/world/interiors/rooms/kitchen.js": [
+    "src/world/interiors/rooms/palette.js"
+  ],
+  "src/world/interiors/rooms/lobby.js": [
+    "src/world/interiors/rooms/palette.js"
+  ],
+  "src/world/interiors/rooms/palette.js": [],
+  "src/world/interiors/rooms/profile.js": [
+    "src/gameplay/shopping/commerce-catalog.js",
+    "src/world/map/layout.js",
+    "src/world/map/places.js"
+  ],
+  "src/world/interiors/rooms/registry.js": [
+    "src/gameplay/shopping/commerce-rooms.js",
+    "src/gameplay/shopping/convenience.js",
+    "src/world/buildings/library.js",
+    "src/world/interiors/room-public.js",
+    "src/world/interiors/room-reading.js",
+    "src/world/interiors/rooms/auditorium.js",
+    "src/world/interiors/rooms/bathroom.js",
+    "src/world/interiors/rooms/clinic.js",
+    "src/world/interiors/rooms/dorm-corridor.js",
+    "src/world/interiors/rooms/dorm.js",
+    "src/world/interiors/rooms/fitness.js",
+    "src/world/interiors/rooms/kitchen.js",
+    "src/world/interiors/rooms/lobby.js",
+    "src/world/interiors/rooms/rotunda.js",
+    "src/world/interiors/rooms/staff.js",
+    "src/world/interiors/rooms/teaching-lobby.js",
+    "src/world/interiors/rooms/tower.js",
+    "src/world/interiors/teaching-interiors.js",
+    "src/world/props/sports.js"
+  ],
+  "src/world/interiors/rooms/rotunda.js": [
+    "src/world/interiors/rooms/palette.js",
+    "src/world/map/places.js"
+  ],
+  "src/world/interiors/rooms/staff.js": [
+    "src/world/interiors/rooms/palette.js"
+  ],
+  "src/world/interiors/rooms/story-props.js": [
+    "src/world/interiors/rooms/palette.js"
+  ],
+  "src/world/interiors/rooms/teaching-lobby.js": [
+    "src/world/interiors/rooms/palette.js",
+    "src/world/interiors/teaching-access.js",
+    "src/world/map/places.js"
+  ],
+  "src/world/interiors/rooms/tower.js": [
+    "src/world/map/places.js"
   ],
   "src/world/interiors/stairwell.js": [
     "src/shared/utils/draw.js",
