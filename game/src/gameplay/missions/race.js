@@ -344,10 +344,16 @@ export function racing(kit){
       },
       prompt:()=>null,
       damage(type){if(type==='person'&&phase==='run'){penalty+=3;kit.call('+3 秒','撞到同学',1)}},
-      caught(){end();versus?.leave();ui.notice('比赛中止：被保安拦下了。')},
-      cancel(){end();versus?.leave();ui.notice('已退出比赛。')},
+      caught(){quest?.cancel();end();versus?.leave();ui.notice('比赛中止：被保安拦下了。')},
+      cancel(){quest?.cancel();end();versus?.leave();ui.notice('已退出比赛。')},
       // The others are home and the time for stragglers has run out.
-      timeUp(){end()}}
+      timeUp(){quest?.cancel();end()}}
+    const quest=options.quest
+    if(quest){
+      Object.assign(mission,{questId:quest.id,title:quest.title,tap:quest.tap})
+      // A results-screen rematch is a regular race, not another quest settlement.
+      options={...options,quest:undefined}
+    }
     // Each game pushes only its own ride off a friend it overlaps.
     function bumps(){
       if(phase!=='run'||state.mode==='walk')return
@@ -400,6 +406,7 @@ export function racing(kit){
       ai.advance(Infinity,total)
       const result=time+penalty,finished=field.map(r=>({name:r.name,time:r.done}))
       const table=[...finished,{name:'你',time:result,me:true}].sort((a,b)=>a.time-b.time),rank=table.findIndex(r=>r.me)+1
+      quest?.finish()
       const fresh=!race.custom&&book.add(race.id,result,rank),prize=race.prize[rank-1]??0
       if(prize)kit.account.earn(`${race.name} · 第 ${rank} 名`,prize)
       memory.set('race:runs',(memory.get('race:runs')||0)+1);if(rank===1)memory.set('race:wins',(memory.get('race:wins')||0)+1)

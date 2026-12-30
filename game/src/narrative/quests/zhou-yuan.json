@@ -1,0 +1,15 @@
+{
+  "id":"zhou-yuan","name":"周予安","title":"倒数第三排",
+  "gift":{"name":"书页靛蓝","color": "#394E87","outfit":{"name":"课代表针织衫","layer":7,"tint": "#5B7FA6"}},
+  "episodes":[
+    {"title":"折角的那页","requires":{"affinity":0,"level":1,"hours":[7,21]},
+     "dialogue":{"start":"我把错题折了个角，结果整页都掉了。上次翻开书，还是在春华堂门口。","end":"背面怎么有一行铅笔字？原来这道题去年也有人做错。"},
+     "steps":[{"kind":"find","at":"chunhua","item":"折角的习题纸","shape":"paper"},{"kind":"quiz","at":"chunhua","question":"phys-flow"}],"reward":{"coins":24,"affinity":5}},
+    {"title":"借阅回执","requires":{"affinity":40,"level":2,"hours":[8,21]},
+     "dialogue":{"start":"我想知道是谁留下的字。旧书里那张借阅回执，可能落在图书馆前廊了。","end":"原来是上一届的学习小组。他们把最后一道题留给下一届改。"},
+     "steps":[{"kind":"find","at":"library","item":"蓝边借阅回执","shape":"paper"},{"kind":"quiz","at":"library","question":"phys-valve"}],"reward":{"coins":32,"affinity":6}},
+    {"title":"换我出一道","requires":{"affinity":80,"level":3,"hours":[7,21]},
+     "dialogue":{"start":"今天我们也留一页。先给帮忙装订的同学送饭，再替我试试题。","end":"我把你的解法也写进去了。下次有新同学来，倒数第三排就坐满了。"},
+     "steps":[{"kind":"delivery","kitchen":14,"site":2,"dish":"白切鸡饭","recipient":"装订笔记的同学"},{"kind":"quiz","at":"chunhua","question":"anatomy-mitral"}],"reward":{"coins":55,"affinity":8,"gift":true}}
+  ]
+}

@@ -8,7 +8,7 @@ import {sites} from '../../world/map/places.js'
 import {routine,stops} from '../../narrative/characters/named-profiles.js'
 import {chapters,farewell,heard,nextChapter,photoLine,remember} from '../../narrative/events/unsigned-orders.js'
 import {chooseReply,orderCheckpoint,resumeBook} from '../../narrative/events/order-book.js'
-import {basePay,courier,kinds,kitchens,limitFor,makeOrders,replyFor,settle,spill} from './orders.js'
+import {basePay,courier,dishes,kinds,kitchens,limitFor,makeOrders,replyFor,settle,spill} from './orders.js'
 
 export const siteName=id=>sites[id].name
 const clothes=[0xed7446,0x52a1c7,0xf2bc49,0x8f79b8,0x66ae94,0xe58fa0,0xf4efe0,0x4c6d8f]
@@ -89,19 +89,34 @@ export function deliveries(kit){
     customer.root.removeFromParent();customer=null
   }
 
-  function accept(order){
+  function errand({dish,kitchen,site,recipient},quest){
+    const item=dishes.find(([name])=>name===dish)
+    if(!item||!kitchens.includes(kitchen)||!sites[site]||!quest)return false
+    const [,price,kind]=item,distance=metres(kitchen,site)
+    if(!Number.isFinite(distance))return false
+    return accept({dish,kitchen,site,price,kind,metres:distance,limit:limitFor(distance,kind),pay:basePay(distance,kind),
+      customer:{name:recipient,look:2,female:true}},quest)
+  }
+  function accept(order,quest){
     if(!kit.available('送餐'))return false
     const checkpoint=order.story?orderCheckpoint(memory,order.index):null
     if(checkpoint&&(order.index!==job.data.chapter||checkpoint.phase()===3))return false
     const door=doorstep(order.kitchen,3),label=siteName(order.kitchen)
     let phase='fetch',seconds=0,food=100,motor=false,last=null,warned=false
-    const carried=checkpoint?.carry()
+    const carried=checkpoint?.carry()??quest?.carried
     if(carried){
       phase='carry';seconds=carried.seconds;food=carried.food;motor=carried.motor
-      order={...order,pay:carried.pay,limit:carried.limit};kit.pack(true)
+      if(checkpoint)order={...order,pay:carried.pay,limit:carried.limit}
+      else spawn(order)
+      kit.pack(true)
     }else checkpoint?.save(1)
-    function saveCarry(){checkpoint?.save(2,{seconds:Math.ceil(seconds),food,motor:+motor,pay:order.pay,limit:order.limit})}
-    const mission={id:'delivery',icon:'Soup',title:order.dish,color:0xffb25a,order,
+    let savedAt=-1
+    function saveCarry(){
+      savedAt=Math.ceil(seconds)
+      checkpoint?.save(2,{seconds:savedAt,food,motor:+motor,pay:order.pay,limit:order.limit})
+      quest?.save(food,savedAt,motor)
+    }
+    const mission={id:'delivery',icon:'Soup',questId:quest?.id,tap:quest?.tap,title:quest?.title??order.dish,color:0xffb25a,order,
       get goal(){
         if(phase==='fetch')return state.inside?null:door
         if(order.story){
@@ -143,7 +158,7 @@ export function deliveries(kit){
           return
         }
         seconds+=dt;motor||=state.mode==='scooter'||state.mode==='car'
-        if(checkpoint&&Math.ceil(seconds)!==memory.get('order:seconds'))saveCarry()
+        if((checkpoint||quest)&&Math.ceil(seconds)!==savedAt)saveCarry()
         if(!warned&&order.limit-seconds<15){warned=true;ui.chime(620,.12,.1);ui.chime(620,.12,.1)}
         if(customer){
           const p=customer.root.position,range=Math.hypot(p.x-pos.x,p.z-pos.z)
@@ -192,7 +207,11 @@ export function deliveries(kit){
         if(phase==='carry'&&!order.story){job.record({stars:0,total:0});ui.notice('这单已经退回食堂，不收费用。')}
         end()
       }}
-    function end(){checkpoint?.save(0);dismiss();kit.pack(false);kit.clear(mission);boardAt=-Infinity}
+    function end(delivered=false){
+      if(kit.mission()!==mission)return
+      checkpoint?.save(0);dismiss();kit.pack(false);kit.clear(mission);boardAt=-Infinity
+      if(quest){if(delivered)quest.finish();else quest.cancel()}
+    }
     function hand(){
       if(kit.mission()!==mission)return
       if(order.story&&!receives(order,whereIs(order.to).stop))return
@@ -202,7 +221,7 @@ export function deliveries(kit){
       memory.set('delivery:done',job.data.done);memory.set('delivery:earned',job.data.earned)
       state.progress?.award('delivery',{stars:result.stars})
       const hurt=customer?.hurt
-      end();ui.sound?.('cash')
+      end(true);ui.sound?.('cash')
       const rows=[['配送费',result.base],['小费',result.tip],[motor?'骑手等级加成':'绿色出行加成',result.bonus]].filter(([,v])=>v)
       const receipt=`<div class="mi-stars" aria-label="${result.stars} 星">${'★'.repeat(result.stars)}<i>${'★'.repeat(5-result.stars)}</i></div>
         <table class="mi-bill">${rows.map(([k,v])=>`<tr><td>${k}</td><td>¥${v}</td></tr>`).join('')}<tr><th>到账</th><th>¥${result.total}</th></tr></table>`
@@ -257,5 +276,5 @@ export function deliveries(kit){
       cancel(){kit.clear(mission)}}
     kit.begin(mission);kit.phone.close()
   }
-  return {job,orders,story,accept,gift,follow,surgeText,siteName,resumeReply:order=>scene_(order)}
+  return {job,orders,story,accept,errand,gift,follow,surgeText,siteName,resumeReply:order=>scene_(order)}
 }

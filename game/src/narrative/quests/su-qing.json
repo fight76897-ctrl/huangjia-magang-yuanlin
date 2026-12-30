@@ -1,0 +1,15 @@
+{
+  "id":"su-qing","name":"苏晴","title":"留白的练习",
+  "gift":{"name":"雨后薄荷青","color":"#53B7AD","outfit":{"name":"听雨衬衫","layer":2,"tint":"#A9D3C2"}},
+  "episodes":[
+    {"title":"空白的三秒","requires":{"affinity":0,"level":1,"hours":[7,21]},
+     "dialogue":{"start":"模拟交谈的计时卡落在秋实堂了。我总是接话太快，想用它提醒自己停三秒。","end":"停下来的时候，我才听见她说的是“我有点怕”。"},
+     "steps":[{"kind":"find","at":"qiushi","item":"三秒计时卡","shape":"paper"},{"kind":"quiz","at":"qiushi","question":"phys-lung"}],"reward":{"coins":24,"affinity":5}},
+    {"title":"还热的那份","requires":{"affinity":40,"level":2,"hours":[10,20]},
+     "dialogue":{"start":"搭档在秋实堂三栋替大家收拾教具，午饭还没顾上。帮我把这份饭送到楼下吧。","end":"她让我带句话：今天终于有人问她想吃什么了。"},
+     "steps":[{"kind":"delivery","kitchen":24,"site":19,"dish":"番茄牛腩饭","recipient":"技能课搭档"}],"reward":{"coins":34,"affinity":6}},
+    {"title":"把椅子留给你","requires":{"affinity":80,"level":3,"hours":[8,21]},
+     "dialogue":{"start":"小组要做一张新海报。拍下图书馆门口，再帮我把最后一张练习卡核一遍。","end":"海报上只留了一句话：“坐一会儿，我在听。”留白比字多，我喜欢。"},
+     "steps":[{"kind":"photo","at":"library","subject":"libraryDoor"},{"kind":"quiz","at":"library","question":"anatomy-diaphragm"}],"reward":{"coins":55,"affinity":8,"gift":true}}
+  ]
+}

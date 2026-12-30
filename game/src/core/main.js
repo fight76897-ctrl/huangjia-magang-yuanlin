@@ -393,9 +393,11 @@ async function boot(){
     if(p.id==='xu-xinyi'&&p.stop===stops.club&&named.atPost(p))options.push(['union','学生会策划',()=>{
       if(p.stop===stops.club&&named.atPost(p))ui.life.union()
     }])
+    const invitation=quests?.chains?.invitation(p)
+    if(invitation)options.push(invitation)
     return options.filter(([kind])=>kind!=='clubTennis')
   }
-  function start(kind,object,versus){
+  function start(kind,object,versus,onQuestBasket){
     if(session||state.fall||state.seat||dive)return
     if(kind==='clubTrail'){
       quests.orient.begin(quests.orient.courses[0],{onEnd:({won})=>{const message=settleEvent(memory,kind,won);if(message)ui.notice(message)}});return
@@ -434,7 +436,7 @@ async function boot(){
     else if(kind==='gym')session=fitnessSession(context)
     else if(kind==='badminton')session=createClubGames({...context,kind:'badmintonRally',court:object})
     else if(kind==='exercise')session=exerciseSession(context,object)
-    else if(kind==='basket'||kind==='cup')session=basketballSession(context)
+    else if(kind==='basket'||kind==='cup')session=basketballSession({...context,onQuestBasket})
     else session=sportSession(context)
   }
   // Among friends, an event under way can be turned into a contest on the spot.
@@ -923,6 +925,7 @@ async function boot(){
     eyeFloor=pos.y;hero.root.rotation.y=-heading;lastHud=-1
   }
   quests=missions({scene,world,state,hero,camera,named,actors,ui,garage,rules,place,chat,raceFriends:game=>{ui.close();party.open(game)},api:{clear,changeMode,travel,enter,openStop,
+    look,applyLook,questCourt:()=>enter(sites[7],'主球场',1),questBall:done=>start('basket',null,null,done),
     streetSeatFree:()=>!mp.carpool.passengers.length,
     photo:()=>lens.open('photo'),
     turn(x,y){if(state.paused)return;state.yaw+=x;pitch=clamp(pitch+y,-.8,.94)},

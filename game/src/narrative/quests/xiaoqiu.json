@@ -1,0 +1,15 @@
+{
+  "id":"xiaoqiu","name":"小邱","title":"两份，另一份给谁",
+  "gift":{"name":"陶然蜜柚","color":"#ECB04B"},
+  "episodes":[
+    {"title":"多出来的餐票","requires":{"affinity":0,"level":1,"hours":[7,23]},
+     "dialogue":{"start":"如意坊南门掉了一张双人餐票。你可别扔，背面是我认真做了三天的菜单。","end":"两份不代表我一个人吃两份。好吧，昨天确实是。"},
+     "steps":[{"kind":"find","at":"ruyi","item":"双人餐票","shape":"paper"}],"reward":{"coins":20,"affinity":5}},
+    {"title":"趁热送到","requires":{"affinity":40,"level":2,"hours":[10,22]},
+     "dialogue":{"start":"今晚另一份给春草园的老同学。帮我从陶然轩取一份叉烧饭，别把底下那层酱汁洒了。","end":"他回了个空餐盒的照片。行，这条测评我给满分。"},
+     "steps":[{"kind":"delivery","kitchen":14,"site":8,"dish":"叉烧双拼饭","recipient":"春草园老同学"}],"reward":{"coins":35,"affinity":6}},
+    {"title":"菜单的最后一栏","requires":{"affinity":80,"level":3,"hours":[11,22]},
+     "dialogue":{"start":"新菜单最后一栏叫“一起吃”。先帮我对一道生化题，再给守着打印机的同学送饭吧。","end":"封面印好了。你看，作者栏这次有两个人的名字。"},
+     "steps":[{"kind":"quiz","at":"tao","question":"chem-yield"},{"kind":"delivery","kitchen":24,"site":1,"dish":"煲仔饭","recipient":"打印菜单的同学"}],"reward":{"coins":55,"affinity":8,"gift":true}}
+  ]
+}

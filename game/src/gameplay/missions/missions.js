@@ -21,12 +21,14 @@ import {toys} from './toys.js'
 import {encounters} from './encounters.js'
 import {phoneHand} from './phone-hand.js'
 import {createDrift} from '../../vehicles/drift.js'
+import {characterQuests,questStyle} from '../quests/chains.js'
+import '../quests/quests.css'
 import './missions.css'
 
 const icon=glyph=>createElement(glyph,{'aria-hidden':'true'})
 const marks={Soup,Trophy,Gift,Radar,PartyPopper,ShieldCheck,Droplets,Compass,Bell}
 export function missions({scene,world,state,hero,camera,named,actors,ui,api,garage,rules,place,chat,raceFriends}){
-  const fitCar=(style,lit)=>garage.setStyle(style,state.quality,lit)
+  const fitCar=(style,lit)=>garage.setStyle(questStyle(state.memory,style),state.quality,lit)
   const {memory}=state,account=ui.commerce.account,gear=gearStore(undefined,fitCar,()=>state.progress?.level??1),box=inbox()
   const light=beacon(scene),arrows=trailMarks(scene),bag=deliveryBox(hero),arches=gates(scene),ribbon=rainbow(scene),dust=sparks(scene,420,.26),show=fireworks(scene,{chime:ui.chime,event:ui.audio.event})
   const drift=createDrift({scene,state,hero,ui,flames:dust})
@@ -89,7 +91,7 @@ export function missions({scene,world,state,hero,camera,named,actors,ui,api,gara
       if(!gear.take('firework'))return
       phone.close();show.launch(now,state.pos);ui.notice(state.night>.4?'抬头看！':'白天也能放，不过晚上更好看。')
     },
-    wrap(mode,i){gear.paint(mode,i);if(mode==='scooter')garage.repaint(mode,wraps[i][1])},
+    wrap(mode,i){kit.chains.clearWrap(mode);gear.paint(mode,i);if(mode==='scooter')garage.repaint(mode,wraps[i][1])},
     // The body of the player's own car. Changing it needs both feet on the ground.
     carBody(id){
       if(garage.active?.id==='car')return false
@@ -102,10 +104,12 @@ export function missions({scene,world,state,hero,camera,named,actors,ui,api,gara
   const hand=phoneHand({hero,camera,world,state,scene})
   const shop=createWrapShop(kit,()=>now)
   kit.chat=chat
+  const chains=kit.chains=characterQuests(kit)
   phone=createPhone({state,box,hand,apps:phoneApps(kit),clear:api.clear,sound:ui.sound,place:()=>document.querySelector('#place').textContent,extra:()=>chat?.unread??0})
   chat?.attach(phone)
   if(gear.data.wrap.scooter)garage.repaint('scooter',wraps[gear.data.wrap.scooter][1])
   fitCar(gear.data.style,gear.has('glow'))
+  chains.restoreWraps()
 
   // ------------------------------------------------------------------ gadgets
   const driving=()=>['car','scooter','bike','board'].includes(state.mode)&&!state.tank
@@ -197,6 +201,7 @@ export function missions({scene,world,state,hero,camera,named,actors,ui,api,gara
     toybox.update(t,dt);street.update(t,dt)
     state.tune=(gear.has('motor')&&state.mode==='scooter'?1.18:1)*(garage.active?.id==='car'&&state.mode==='car'?carModel(gear.data.body).speed:1)*(boost>0?1.42:drift.kicking?1.22:1)*(state.mode==='walk'&&!state.swim?toybox.pace*(current?.pace??1):1)
     state.hull.horn=horn>0?1.5:0;state.spring=gear.has('spring')
+    chains.update()
     current?.update(t,dt,speed)
     way=guide(t)
     const at=current?.goal;state.goalMark=at?{x:at.x,z:at.z}:null
@@ -217,7 +222,7 @@ export function missions({scene,world,state,hero,camera,named,actors,ui,api,gara
     }
   }
   card.addEventListener('click',e=>{if(!e.target.closest('button'))current?.tap?.()})
-  return {update,key,phone,hand,account,gear,box,delivery,story,race,events,fight,orient,toys:toybox,street,drift,
+  return {update,key,phone,hand,chains,account,gear,box,delivery,story,race,events,fight,orient,toys:toybox,street,drift,
     friendRace:(id,config,net,done)=>friendRace({kit,id,config,net,done,chime:ui.chime}),
     get current(){return current},
     prompt:()=>current?current.prompt?.()??null:shop.prompt()??(state.near?null:street.prompt()),

@@ -559,6 +559,8 @@
     "src/gameplay/missions/race.js",
     "src/gameplay/missions/toys.js",
     "src/gameplay/missions/water-fight.js",
+    "src/gameplay/quests/chains.js",
+    "src/gameplay/quests/quests.css",
     "src/gameplay/shopping/wrap-shop.js",
     "src/presentation/phone/phone-apps.js",
     "src/presentation/phone/phone.js",
@@ -888,6 +890,31 @@
     "src/gameplay/progression/data.js",
     "src/gameplay/progression/journal.js"
   ],
+  "src/gameplay/quests/catalog.js": [
+    "src/narrative/quests/afei.json",
+    "src/narrative/quests/huang-zixuan.json",
+    "src/narrative/quests/liang-jiawen.json",
+    "src/narrative/quests/su-qing.json",
+    "src/narrative/quests/xiaoqiu.json",
+    "src/narrative/quests/zhou-yuan.json"
+  ],
+  "src/gameplay/quests/chains.js": [
+    "src/gameplay/missions/order-trails.js",
+    "src/gameplay/missions/props.js",
+    "src/gameplay/missions/race.js",
+    "src/gameplay/quests/catalog.js",
+    "src/gameplay/quests/journal.js",
+    "src/gameplay/social/affinity.js",
+    "src/gameplay/study/medical-bank.js",
+    "src/gameplay/study/medical-cards.js",
+    "src/narrative/characters/named-profiles.js",
+    "src/vehicles/car/wrap-style.js",
+    "src/world/map/layout.js"
+  ],
+  "src/gameplay/quests/journal.js": [
+    "src/gameplay/quests/catalog.js"
+  ],
+  "src/gameplay/quests/quests.css": [],
   "src/gameplay/shopping/commerce-catalog.js": [],
   "src/gameplay/shopping/commerce-props.js": [
     "src/actors/avatar/avatar-mesh.js"

@@ -73,6 +73,7 @@ export function inPatrolSight(guard,pos,world){
   return !wall||wall.distance>=d-.15
 }
 
+export {evidence as trailEvidence}
 function evidence(scene,index,step,at){
   const paper=index===1&&!step,pen=index===5
   const root=new Group()
