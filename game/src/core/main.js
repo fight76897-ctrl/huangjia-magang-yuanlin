@@ -604,6 +604,7 @@ async function boot(){
       start('window',{site,arrive:()=>{memory.set('late'+site.id);enter(site,room,floor,exit,true)}})
       return
     }
+    if(!(site.type==='tower'&&room==='观景台'))rules.enterBuilding(state)
     doorway()
     const parent=state.inside?.room
     if(site.id===1&&!stairTo)floor=room==='四楼赠书专区'?4:room==='三楼中文社科书库'?3:room?2:Math.max(2,floor)

@@ -95,6 +95,16 @@ export function createMultiplayer({scene,world,hero,state,look,ui,bridge,getLift
     }
   })
 
+  state.isClockGuest=()=>room.role==='guest'
+  state.blockGuestClock=()=>{
+    if(!state.isClockGuest())return false
+    ui.notice('联机时时间由房主控制')
+    // A modal journal or phone would otherwise cover the notice on the body.
+    const notice=document.getElementById('campusNotice')
+    if(notice)document.querySelector('dialog[open]')?.append(notice)
+    return true
+  }
+
   const session={
     log:chatLog,
     rename(value){

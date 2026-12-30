@@ -630,6 +630,7 @@ export function interfaceFor(trees,state,api){
     map:campus,journal,pause,snap:api.photo,jump:api.jump,pose:api.pose,multiplayer:api.multiplayer,party:api.party,
     sound(){audio.toggle(!audio.enabled);soundLabel()},
     time(){
+      if(state.blockGuestClock?.())return
       state.syncClock=false
       const h=state.hour;state.hour=h<6?10.5:h>=22?.25:h>=19?22.25:h>=17?21:17.75
     },

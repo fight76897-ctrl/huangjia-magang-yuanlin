@@ -7,6 +7,7 @@ export function roomLife({state,api,panel,cmd,close,notice,back,decorate,wardrob
   function rest(){
     const h=state.inside,bed=h.locations.find(p=>p.kind==='bed')
     if(!bed||h.site.type!=='dorm')return
+    if(state.blockGuestClock?.())return
     close();state.syncClock=false;state.hour=(state.hour+1)%24
     memory.set('base:site',h.site.id);memory.set('base:floor',h.floor)
     memory.set('base:room',parseInt(h.room,10));memory.set('base:hour',state.hour)
@@ -23,6 +24,7 @@ export function roomLife({state,api,panel,cmd,close,notice,back,decorate,wardrob
     if(site?.type!=='dorm'||!Number.isInteger(floor)||floor<1||floor>site.block.levels||!roomNames(site,floor).includes(room)||!Number.isFinite(hour)||hour<0||hour>=24)return
     get('mySchool').insertAdjacentHTML('afterend',cmd('resumeDorm','DoorOpen','回到'+site.name+' '+room))
     get('resumeDorm').onclick=()=>{
+      if(state.blockGuestClock?.())return
       if(api.task()||state.activity||state.ride||state.memory.get('security:wanted'))return notice('先结束当前任务、同行或追捕。')
       close();state.syncClock=false;state.hour=hour;api.enter(site,room,floor,null,true)
     }

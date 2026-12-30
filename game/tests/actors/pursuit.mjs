@@ -229,6 +229,21 @@ for(const flag of ['inside','swim','boat','aerial','deck','lookout']){
   teamStep(team,51,dt,walker,5)
 }
 
+// Sample live positions, not last frame's range or the first officer alone.
+team.reset();assert.equal(team.distanceTo(walker.pos),Infinity)
+const door=point(0),room={inside:{room:'303'},mode:'walk',hour:23,pos:point(400,-500)}
+team.update(52,0,{...walker,pos:door},2)
+guards[0].root.position.copy(point(-16));guards[1].root.position.copy(point(9,32))
+guards[2].root.position.copy(door) // inactive reserve
+assert.equal(team.distanceTo(door),15)
+for(let i=0;i<80;i++){
+  if(i===30){room.inside={room:'hall'};room.pos.set(-500,0,400)}
+  assert.deepEqual(team.update(52+i*.1,.1,room,2,door),{caught:false,distance:Infinity,officer:null})
+  assert(guards.slice(0,2).every(g=>g.root.visible&&!g.light.lamp.visible))
+}
+assert(team.distanceTo(door)<=1.05,'No officer waited at the original door')
+assert(team.update(60,dt,{...walker,pos:door},2).caught,'Pursuit did not resume at the door')
+
 // Only four safe placements fit in a one-way passage. A large jump in the
 // animation clock must not consume the fifth officer's dispatch cooldown.
 let open=false

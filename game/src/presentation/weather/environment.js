@@ -40,6 +40,8 @@ function save({quality,chosenQuality,volumes,crowdDensity}){
   try{localStorage.setItem(prefsKey,JSON.stringify({quality:chosenQuality??quality,volumes,crowdDensity}))}catch{}
 }
 export function advanceTime(state,dt){
+  // Guests receive the room clock in onWorld, never the local timezone or speed.
+  if(state.isClockGuest?.())return state.hour
   if(state.syncClock){
     const now=new Date()
     state.hour=now.getHours()+now.getMinutes()/60+(now.getSeconds()+now.getMilliseconds()/1000)/3600
@@ -113,8 +115,12 @@ export function environmentPanel({state,panel,cmd,close,audio,onChange}){
     if(['hour','syncClock','weather','wind','rain','quiet','crowdDensity','trafficDensity','volumes'].includes(key))audio.refresh()
     refresh();onChange?.(state,key)
   }
-  const moment=choices('envMoment',i=>{state.hour=moments[i][1];changed('hour')})
-  const rate=choices('envRate',i=>{state.timeScale=rates[i];changed('timeScale')})
+  function changeClock(key,value){
+    if(state.blockGuestClock?.())return refresh()
+    state[key]=value;changed(key)
+  }
+  const moment=choices('envMoment',i=>changeClock('hour',moments[i][1]))
+  const rate=choices('envRate',i=>changeClock('timeScale',rates[i]))
   const quality=choices('envQuality',i=>{state.quality=state.chosenQuality=i;changed('quality')})
   const weather=choices('sky',i=>{setWeather(state,i);changed('weather');close()},weatherIcons)
   const quiet=get('env-quiet'),sound=get('env-sound'),sync=get('env-syncClock')
@@ -123,7 +129,7 @@ export function environmentPanel({state,panel,cmd,close,audio,onChange}){
   density.onchange=()=>{state.crowdDensity=Number(density.value);changed('crowdDensity')}
   season.value=state.season
   season.onchange=()=>{state.season=Number(season.value);changed('season')}
-  sync.onchange=()=>{state.syncClock=sync.checked;changed('syncClock')}
+  sync.onchange=()=>changeClock('syncClock',sync.checked)
   quiet.onchange=()=>{state.quiet=quiet.checked;changed('quiet')}
   sound.onchange=()=>{audio.toggle(sound.checked);changed('sound')}
   const inputs=root.querySelectorAll('input[type=range]')
@@ -131,6 +137,7 @@ export function environmentPanel({state,panel,cmd,close,audio,onChange}){
     const id=input.id.slice(4)
     input.oninput=()=>{
       const v=input.valueAsNumber
+      if(id==='hour')return changeClock('hour',v/60)
       if(id.startsWith('volume-')){
         state.volumes[id.slice(7)]=v/100;changed('volumes');return
       }
@@ -138,7 +145,7 @@ export function environmentPanel({state,panel,cmd,close,audio,onChange}){
         if(!v)state.weather=1
         else if(state.weather!==5)state.weather=v>69?4:v>40?7:2
       }
-      state[id]=id==='hour'?v/60:v/100;changed(id)
+      state[id]=v/100;changed(id)
     }
   }
   // The game loop pauses while the dialog is open. Update its clock at minute boundaries.
@@ -149,7 +156,7 @@ export function environmentPanel({state,panel,cmd,close,audio,onChange}){
     density.value=String(densityLevels.reduce((a,b)=>Math.abs(b-state.crowdDensity)<Math.abs(a-state.crowdDensity)?b:a))
     clearTimeout(clockTimer)
     sync.checked=state.syncClock
-    if(state.syncClock){
+    if(state.syncClock&&!state.isClockGuest?.()){
       advanceTime(state,0)
       clockTimer=setTimeout(()=>{if(root.isConnected&&state.syncClock)refresh()},60000-Date.now()%60000)
     }
