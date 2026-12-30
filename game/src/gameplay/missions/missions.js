@@ -27,7 +27,7 @@ export function missions({scene,world,state,hero,camera,named,actors,ui,api,gara
   const {memory}=state,account=ui.commerce.account,gear=gearStore(),box=inbox()
   const light=beacon(scene),arrows=trailMarks(scene),bag=deliveryBox(hero),arches=gates(scene),ribbon=rainbow(scene),dust=sparks(scene,420,.26),show=fireworks(scene,{chime:ui.chime,event:ui.audio.event})
   const drift=createDrift({scene,state,hero,ui,flames:dust})
-  const route=routes(),target={x:0,z:0}
+  const route=routes(),customRoute=routes(),target={x:0,z:0}
   let current=null,phone,carrying=false,boost=0,horn=0,lastRoute=null,routeAt=-Infinity,now=0,hooked=null
 
   // ----------------------------------------------------------------- the HUD
@@ -135,11 +135,11 @@ export function missions({scene,world,state,hero,camera,named,actors,ui,api,gara
   const clock=s=>{const n=Math.max(0,Math.ceil(s));return `${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}`}
   function guide(t){
     const goal=current?.goal
-    if(!goal||state.inside&&Math.abs((goal.y??state.pos.y)-state.pos.y)>6){light.hide();arrows.hide();lastRoute=null;return null}
+    if(!goal||state.inside&&Math.abs((goal.y??state.pos.y)-state.pos.y)>6){light.hide();lastRoute=null;return null}
     if(Math.hypot(goal.x-target.x,goal.z-target.z)>3||!lastRoute){target.x=goal.x;target.z=goal.z;routeAt=-Infinity}
-    if(state.inside)return light.hide(),arrows.hide(),{remaining:Math.hypot(goal.x-state.pos.x,goal.z-state.pos.z)}
+    if(state.inside)return light.hide(),{remaining:Math.hypot(goal.x-state.pos.x,goal.z-state.pos.z)}
     const path=current.path
-    if(path){light.hide();if(path.length<2)arrows.hide();else arrows.lay(path,t,current.color);return {path,remaining:Math.hypot(goal.x-state.pos.x,goal.z-state.pos.z)}}
+    if(path){light.hide();return {path,remaining:Math.hypot(goal.x-state.pos.x,goal.z-state.pos.z)}}
     light.show(goal.x,goal.z,current.color)
     if(t-routeAt>.35){
       routeAt=t
@@ -147,8 +147,23 @@ export function missions({scene,world,state,hero,camera,named,actors,ui,api,gara
       if(!hooked||hooked.x!==target.x||hooked.z!==target.z)hooked={...target}
       lastRoute=route(state.pos,hooked)
     }
-    if(lastRoute)arrows.lay([[state.pos.x,state.pos.z],...lastRoute.path.slice(1)],t,current.color);else arrows.hide()
     return {path:lastRoute?.path,remaining:lastRoute?.remaining??Math.hypot(goal.x-state.pos.x,goal.z-state.pos.z)}
+  }
+  // Keep estimating the task independently. The minimap and the single trail share the detour.
+  function trail(t){
+    if(state.inside)return arrows.hide()
+    const {pos,waypoint}=state
+    if(waypoint){
+      const {target}=waypoint
+      if(Math.hypot(target.x-pos.x,target.z-pos.z)<=3){
+        state.waypoint=null;customRoute(pos,null);ui.notice('已到达目的地')
+      }else if(waypoint.at==null||t-waypoint.at>.12||Math.hypot(pos.x-waypoint.x,pos.z-waypoint.z)>4.5){
+        waypoint.way=customRoute(pos,target);waypoint.at=t;waypoint.x=pos.x;waypoint.z=pos.z
+      }
+    }
+    const path=state.waypoint?state.waypoint.way?.path:state.goalPath
+    if(!path||path.length<2)return arrows.hide()
+    arrows.lay([[pos.x,pos.z],...path.slice(1)],t,state.waypoint?0x1664e6:current.color)
   }
   let way=null,drawAt=-1
   function draw(){
@@ -177,6 +192,7 @@ export function missions({scene,world,state,hero,camera,named,actors,ui,api,gara
     way=guide(t)
     const at=current?.goal;state.goalMark=at?{x:at.x,z:at.z}:null
     state.goalPath=way?.path
+    trail(t)
     if(carrying)bag.update(state)
     light.update(t,camera.position);dust.update(dt);show.update(t,dt)
     ribbon.update(t,state.pos,-hero.root.rotation.y,speed,gear.has('trail')&&!state.inside&&state.mode!=='walk'&&!state.tank)

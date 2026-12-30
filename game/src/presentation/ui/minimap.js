@@ -1,5 +1,4 @@
 import {createElement,BedDouble,Utensils,ShoppingBag,ShieldAlert,UserRound,Flag,MapPin,Building2} from 'lucide'
-import {navigator as routes} from '../../world/map/routes.js'
 import {miniView,plan} from './map-projection.js'
 import './minimap.css'
 
@@ -7,7 +6,7 @@ const marks={dorm:BedDouble,food:Utensils,shop:ShoppingBag,guard:ShieldAlert,fri
 const radius=90,range=125
 const icon=glyph=>createElement(glyph,{'aria-hidden':'true'})
 
-export function minimap({base,state,api,open,notice,labels,player}){
+export function minimap({base,state,api,open,labels,player}){
   const button=document.createElement('button')
   button.id='miniMap';button.title='校园地图';button.setAttribute('aria-label',button.title)
   button.innerHTML=`<span id="mapDisc"><canvas width="360" height="360"></canvas><b id="mapNorth">N</b></span>
@@ -18,11 +17,10 @@ export function minimap({base,state,api,open,notice,labels,player}){
   const places=labels.filter(({site})=>['shop','food','dorm'].includes(site.type))
     .map(({site,anchor})=>({type:site.type,x:anchor[0],z:anchor[2]}))
     .sort((a,b)=>Number(a.type==='dorm')-Number(b.type==='dorm'))
-  const pins=new Map(),route=routes()
-  let destination=null,way=null,lastX,lastZ,lastYaw,lastPath,hadActors=false
+  const pins=new Map()
+  let lastX,lastZ,lastYaw,lastPath,lastWaypoint,hadActors=false
   function select(point){
-    destination=point;way=null;lastX=undefined
-    if(!point)route(state.pos,null)
+    state.waypoint=point?{target:point}:null
   }
   function locate(el,x,y){
     el.style.left=(50+x*50/radius)+'%';el.style.top=(50+y*50/radius)+'%'
@@ -55,14 +53,16 @@ export function minimap({base,state,api,open,notice,labels,player}){
       ctx.beginPath();ctx.moveTo(0,0)
       for(let i=1;i<path.length;i++)ctx.lineTo(path[i][0]-x,path[i][1]-z)
       ctx.lineJoin='round';ctx.lineCap='round'
-      ctx.strokeStyle=destination?'#f3fbff':'#71451c';ctx.lineWidth=8;ctx.stroke()
-      ctx.strokeStyle=destination?'#1664e6':'#ffcf45';ctx.lineWidth=4.5;ctx.stroke()
+      ctx.strokeStyle=state.waypoint?'#f3fbff':'#71451c';ctx.lineWidth=8;ctx.stroke()
+      ctx.strokeStyle=state.waypoint?'#1664e6':'#ffcf45';ctx.lineWidth=4.5;ctx.stroke()
     }
     ctx.restore();player(ctx,0,0,0,9)
     locate(north,Math.sin(yaw)*radius,Math.cos(yaw)*radius)
   }
   function update(){
-    const {inside,pos,goalMark,goalPath}=state
+    const {inside,pos,goalMark,goalPath,waypoint}=state
+    const destination=waypoint?.target,way=waypoint?.way
+    if(waypoint!==lastWaypoint){lastWaypoint=waypoint;lastX=undefined}
     if(inside){
       const text=`${inside.site.name}・${inside.floor}楼・${inside.room||'大堂'}`
       if(room.lastChild.textContent!==text)room.lastChild.textContent=text
@@ -72,12 +72,8 @@ export function minimap({base,state,api,open,notice,labels,player}){
     if(disc.hidden){disc.hidden=false;room.hidden=true}
     if(destination){
       const d=Math.hypot(destination.x-pos.x,destination.z-pos.z)
-      if(d<=3){select(null);notice('已到达目的地')}
-      else{
-        if(pos.x!==lastX||pos.z!==lastZ)way=route(pos,destination)
-        const text=(way?'':'直线 ')+Math.round(way?.remaining??d)+' 米'
-        if(distance.textContent!==text)distance.textContent=text
-      }
+      const text=(way?'':'直线 ')+Math.round(way?.remaining??d)+' 米'
+      if(distance.textContent!==text)distance.textContent=text
     }
     if(distance.hidden===!!destination)distance.hidden=!destination
     if(document.body.classList.contains('hud-hidden'))return
@@ -107,5 +103,5 @@ export function minimap({base,state,api,open,notice,labels,player}){
     for(const place of places)show(place,place.type,place,79)
     for(const [key,el] of pins)if(!visible.has(key)){el.remove();pins.delete(key)}
   }
-  return {update,select,get destination(){return destination}}
+  return {update,select,get destination(){return state.waypoint?.target}}
 }

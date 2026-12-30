@@ -633,7 +633,7 @@ export function interfaceFor(trees,state,api){
   }
   for(const [id,fn] of Object.entries(actions))$('#'+id).onclick=()=>{fn();document.activeElement?.blur()}
   const hudControls=hud({state,api,actions})
-  const atlas=maps(trees,state,api,campus,notice)
+  const atlas=maps(trees,state,api,campus)
   const fireButton=$('#tankFire')
   const alert=document.createElement('div'),alertText=document.createElement('span')
   alert.id='securityStatus';alert.hidden=true;alert.append(icon('ShieldAlert'),alertText);$('#game').append(alert)

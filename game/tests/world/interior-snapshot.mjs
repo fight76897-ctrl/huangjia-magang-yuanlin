@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {isDeepStrictEqual} from 'node:util'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {createServer} from 'vite'
 import {chromium} from 'playwright'
@@ -12,9 +13,7 @@ const server=await createServer({configFile:false,appType:'custom',logLevel:'err
 let browser
 try{
   await server.listen()
-  // V8 tiering changes comparator calls in the original seeded decor sorts.
-  // Use one execution tier for exact geometry checks, never for performance tests.
-  browser=await chromium.launch({channel:process.env.BROWSER||'chrome',args:['--js-flags=--jitless']})
+  browser=await chromium.launch({channel:process.env.BROWSER||'chrome'})
   const page=await browser.newPage(),errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   page.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
@@ -67,7 +66,7 @@ try{
     const l=data.layouts[i]
     return {...l,doors:data.points[l.doors],seats:data.points[l.seats],locations:data.points[l.locations]}
   }
-  let fields
+  let fields,changed=0
   for(const floor of floors){
     const rows=await page.evaluate(f=>window.inspectFloor(f),floor)
     for(const [i,row] of rows.entries()){
@@ -84,7 +83,9 @@ try{
       if(expected){
         const baseline=expected.cases[cases.length]
         assert.deepEqual(key,baseline?.slice(0,-1),'Room list or routing: '+key.join('/'))
-        assert.deepEqual(expand({layouts,points},item.at(-1)),expand(expected,baseline.at(-1)),'Layout: '+key.join('/'))
+        const actual=expand({layouts,points},item.at(-1)),old=expand(expected,baseline.at(-1))
+        const changes=[...new Set([...Object.keys(old),...Object.keys(actual)])].filter(k=>!isDeepStrictEqual(old[k],actual[k]))
+        if(changes.length){changed++;console.log('DIFF '+JSON.stringify({key,changes}))}
       }
       cases.push(item)
     }
@@ -94,6 +95,9 @@ try{
   if(record){
     const lines=items=>items.map(v=>JSON.stringify(v)).join(',\n')
     writeFileSync(fixture,`{\n"fields":${JSON.stringify(fields)},\n"cases":[\n${lines(cases)}\n],\n"layouts":[\n${lines(layouts)}\n],\n"points":[\n${lines(points)}\n]\n}\n`,{flag:'wx'})
-  }else assert.deepEqual(snapshot,expected)
+  }else{
+    assert.equal(changed,0,`Changed room layouts: ${changed}`)
+    assert.deepEqual(snapshot,expected)
+  }
   console.log(record?'Recorded':'Matched',{sites:new Set(floors.map(f=>f.id)).size,floors:floors.length,cases:cases.length,layouts:layouts.length})
 }finally{await browser?.close();await server.close()}

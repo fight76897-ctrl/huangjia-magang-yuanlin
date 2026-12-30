@@ -36,6 +36,15 @@ try{
     await layout()
     for(const type of ['dorm','shop','food'])assert(await page.locator('.miniPin.'+type).count()>0,type)
     const before=await page.evaluate(()=>check.state.pos.toArray())
+    const arrows=async color=>page.waitForFunction(color=>{
+      const {state,scene}=check,m=scene.getObjectByName('MissionArrows')
+      if(color==null)return !m.count
+      const path=state.waypoint?.way?.path??state.goalPath
+      if(!m.count||!path?.[1]||m.material.color.getHex()!==color)return false
+      const [x,z]=path[1],a=m.instanceMatrix.array
+      // The first chevron lies on the line through the player and the next waypoint.
+      return Math.abs((a[12]-state.pos.x)*(z-state.pos.z)-(a[14]-state.pos.z)*(x-state.pos.x))<.02
+    },color)
     await click('#miniMap');await click('#pickDestination');await click('.poi[data-key="13"]')
     await page.waitForSelector('.miniPin.destination.edge');assert.deepEqual(await page.evaluate(()=>check.state.pos.toArray()),before)
     const pixels=()=>page.locator('#mapDisc canvas').evaluate(c=>{
@@ -44,12 +53,14 @@ try{
       return blue
     })
     assert(await pixels()>100,'Missing route pixels')
+    await arrows(0x1664e6)
     await shot('route')
     const old=await page.locator('#mapNorth').getAttribute('style')
     await page.evaluate(()=>{check.state.yaw+=Math.PI/2})
     await page.waitForFunction(old=>document.querySelector('#mapNorth').getAttribute('style')!==old,old)
     await click('#miniMap');await shot('full');await click('#clearDestination');await click('#close')
     await page.waitForSelector('.miniPin.destination',{state:'detached'});assert.equal(await pixels(),0)
+    await arrows(null)
     await click('#miniMap');await page.fill('#guideSearch','不存在的地点')
     const map=page.locator('#bigmap canvas'),{width,height}=await map.boundingBox()
     const tap=(x,y)=>map[touch?'tap':'click']({position:{x,y}})
@@ -60,6 +71,7 @@ try{
     assert.equal(await page.innerText('#miniRoom'),'春风园・3楼・303 宿舍')
     await page.evaluate(()=>{check.openStop('gate');check.quests.delivery.gift()})
     await page.waitForSelector('.miniPin.mission.edge');await page.waitForSelector('#miniDistance')
+    await arrows(0x1664e6)
     await layout();await shot('mission')
     assert(await page.evaluate(()=>check.changeMode('car')))
     await page.keyboard.down('c')
@@ -71,6 +83,9 @@ try{
     if(touch)for(const [width,height] of [[844,390],[568,320],[320,640],[390,844]]){
       await page.setViewportSize({width,height});await layout();await shot('mission')
     }
+    await click('#miniMap');await click('#clearDestination');await click('#close');await arrows(0xffd27a)
+    await click('#miniMap');await click('.guideRow[data-key="24"] .guideRoute');await arrows(0x1664e6)
+    await page.evaluate(()=>check.openStop('24'));await arrows(0xffd27a)
     await page.evaluate(()=>{check.quests.current.cancel();check.openStop('ruyi')})
     await page.waitForSelector('.miniPin.mission',{state:'detached'})
     await click('#miniMap');await click('.guideRow[data-key="24"] .guideRoute')

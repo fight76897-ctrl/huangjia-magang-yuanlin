@@ -1133,8 +1133,7 @@
   "src/presentation/ui/minimap.css": [],
   "src/presentation/ui/minimap.js": [
     "src/presentation/ui/map-projection.js",
-    "src/presentation/ui/minimap.css",
-    "src/world/map/routes.js"
+    "src/presentation/ui/minimap.css"
   ],
   "src/presentation/ui/style.css": [],
   "src/presentation/ui/ui.js": [
@@ -1579,6 +1578,7 @@
   "src/world/map/routes.js": [
     "src/world/map/layout.js",
     "src/world/props/court-fencing.js",
+    "src/world/roads/north-parking.js",
     "src/world/water/lake-railings.js"
   ],
   "src/world/map/sketch.js": [

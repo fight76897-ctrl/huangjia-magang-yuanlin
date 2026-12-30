@@ -14,7 +14,7 @@ const pi=Math.PI
 function path(c,points){
   c.moveTo(...points[0]);for(const p of points.slice(1))c.lineTo(...p)
 }
-export function maps(trees,state,api,showMap,notice){
+export function maps(trees,state,api,showMap){
   const scale=matchMedia('(pointer:coarse)').matches?1:2
   const el=document.createElement('canvas');el.width=plan.width*scale;el.height=plan.height*scale
   const c=el.getContext('2d');c.scale(scale,scale);c.translate(plan.x,plan.z)
@@ -90,7 +90,7 @@ export function maps(trees,state,api,showMap,notice){
     ctx.fillStyle='#126e8a';ctx.strokeStyle='#fff';ctx.lineWidth=size*.24;ctx.lineJoin='round';ctx.shadowColor='#102c38ae';ctx.shadowBlur=5
     ctx.beginPath();ctx.moveTo(0,-size*1.35);ctx.lineTo(size,size);ctx.lineTo(0,size*.51);ctx.lineTo(-size,size);ctx.closePath();ctx.stroke();ctx.fill();ctx.restore()
   }
-  const mini=minimap({base:el,state,api,open:showMap,notice,labels:buildingLabels,player})
+  const mini=minimap({base:el,state,api,open:showMap,labels:buildingLabels,player})
   function full(host,open,close){
     const map=document.createElement('canvas');map.width=plan.width;map.height=plan.height
     const ctx=map.getContext('2d');host.append(map)
