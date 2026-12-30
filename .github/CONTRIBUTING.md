@@ -2,6 +2,10 @@
 
 开发工程在 [game/](../game/)。从仓库根目录运行 `cd game` 后，再执行下列命令。详见[项目结构](../game/docs/architecture/overview.md)和[功能索引](../game/docs/architecture/module-index.md)。
 
+## v1.14 贡献记录
+
+- **Codex** 整合小地图、室内场景、主线和角色委托，加入校园声望、车衣改装、派对杯、车载电台、「今天」与存档迁移。录音来源和许可见[声音鸣谢](../game/src/presentation/audio/CREDITS.md)。
+
 ## v1.13 贡献记录
 
 - **Codex** 增加手机医学题库、团队赛地图选择和虹桥水战，调整射击瞄准、载具模型和画地为牢的交叉画线规则，补充桌面、触屏与联机回归。

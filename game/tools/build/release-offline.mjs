@@ -9,7 +9,7 @@ const candidate='dist/index.html'
 const stage=join(root,'local','temp','release-offline')
 const outputs=[gameName,archiveName]
 const notes=['docs/guides/PLAY.txt','docs/development/Deep-update.md','docs/development/Update-notes.md',
-  'docs/campus/Indoor-evidence.md','docs/campus/Commerce-evidence.md']
+  'docs/campus/Indoor-evidence.md','docs/campus/Commerce-evidence.md','src/presentation/audio/CREDITS.md']
 
 function readNote(path){
   const bytes=readFileSync(join(root,path)),text=bytes.toString('utf8')
@@ -34,6 +34,7 @@ function documents(html,info,version){
   entries.set('VERSION.txt',Buffer.from(manifest.join('\n')+'\n'))
   entries.set('LICENSES.txt',Buffer.from([
     'MGCollege - third-party notices',
+    'Music and sound effects: see CREDITS.md for authors, source pages, licenses and edits.',
     'Map data (c) OpenStreetMap contributors, ODbL 1.0',
     'https://www.openstreetmap.org/copyright',
     'https://opendatacommons.org/licenses/odbl/1-0/',
