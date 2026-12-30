@@ -169,12 +169,12 @@ function snacks(k,ctx){
 
 function study(k,ctx){
   const {box,cyl,beam}=k
-  // Capped pendants over the centre aisle, above the wayfinding sightline.
-  for(const z of [-5.46,-1.78,1.9]){
-    cyl(ink,0,4.134,z,.015,.836)
-    cyl(brass,0,3.708,z,.075,.169)
-    for(let j=0;j<4;j++)cyl(0x205953,0,3.622-j*.042,z,.153+j*.061,.045)
-    cyl(brass,0,3.479,z,.348,.025);cyl(0xffe6a5,0,3.456,z,.287,.028)
+  // Frame the far sign with the two rear pendants, keeping the centre aisle clear.
+  for(const [x,z] of [[-2.4,-3.62],[2.4,-3.62],[0,1.9]]){
+    cyl(ink,x,4.134,z,.015,.836)
+    cyl(brass,x,3.708,z,.075,.169)
+    for(let j=0;j<4;j++)cyl(0x205953,x,3.622-j*.042,z,.153+j*.061,.045)
+    cyl(brass,x,3.479,z,.348,.025);cyl(0xffe6a5,x,3.456,z,.287,.028)
   }
   for(const s of sides){
     for(let j=0;j<4;j++){

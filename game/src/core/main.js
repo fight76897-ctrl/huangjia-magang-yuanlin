@@ -293,6 +293,8 @@ async function boot(){
     if(!id&&!summon&&mode==='car'&&state.mode==='walk'&&!fitsCar(pos.x,pos.z,state.yaw))return false
     if(forced&&mode==='walk')garage.drop(pos,heading)
     else if(!garage.change(state.mode,mode,pos,summon?state.yaw:heading,t,id,summon,rider))return false
+    // Once mounted, the walking rig no longer ticks the phone's stow animation.
+    if(mode!=='walk'&&quests?.hand.active){quests.phone.close();quests.hand.drop()}
     if(id)heading=state.yaw=garage.active.yaw
     state.driverDoor=false;state.headlights=null
     ride.hide();car.hide();head.visible=true;lastMoving=0;motion.reset();state.pose=null

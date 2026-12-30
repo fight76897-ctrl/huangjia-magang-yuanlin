@@ -140,9 +140,10 @@ async function run([id,index,via,hour,place,choice,options]){
       row.status='pass';return
     }
     assert.equal(start.id,'delivery');assert.equal(start.ordered,spec.to);assert.equal(start.phase,1);assert.match(start.goal,/陶然轩/)
-    await page.evaluate(()=>{const {x,z}=ep.m.goal;ep.near(x,z,1.6,4.6)})
-    await page.waitForFunction(()=>ep.state.memory.get('order:phase')===2)
-    const carried=await stage('carrying');assert(carried.checkpoint['order:food']===100&&carried.checkpoint['order:pay']>0)
+    // Moving across campus can trigger shader warm-up. Check the first game updates, not a wall-clock poll.
+    await page.evaluate(()=>{const {x,z}=ep.m.goal;ep.near(x,z,1.6,4.6)});await tick()
+    const carried=await stage('carrying');assert.equal(carried.phase,2)
+    assert(carried.checkpoint['order:food']===100&&carried.checkpoint['order:pay']>0)
     if(options.late){await page.evaluate(h=>{ep.state.hour=h},options.late);await tick()}
     if(options.late){
       await page.evaluate(s=>ep.near(s.x,s.z,1.55,2.6),stops[place])

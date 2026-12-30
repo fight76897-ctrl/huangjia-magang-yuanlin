@@ -47,6 +47,18 @@ try{
       await page.evaluate(([id,name])=>{g.state.hour=id===20?10:12;g.enter(g.sites[id],name,2)},[id,name])
       await inside(name);await click('#life-'+action);await page.waitForSelector('#lifeText');await click('#close')
     }
+    // At the aisle edge a stool used to win both desk prompts.
+    for(const [id,x,selector] of [['atlas',-1.39,'#lifeText'],['review',-1.39,'.med-deck'],['bones',2.03,'#classroom .class-model canvas']]){
+      await page.waitForFunction(()=>!g.state.paused)
+      const label=await page.evaluate(([id,x])=>{
+        const point=g.state.inside.interactions.find(p=>p.id===id)
+        g.state.pos.set(x,0,point.z)
+        return point.label
+      },[id,x])
+      await page.waitForFunction(label=>g.state.near?.label===label,label)
+      if(mobile)await click('#interact');else await page.keyboard.press('e')
+      await page.waitForSelector(selector);await click('#overlay #close')
+    }
     assert.deepEqual(errors,[]);await page.close()
   }
 }finally{await browser.close()}

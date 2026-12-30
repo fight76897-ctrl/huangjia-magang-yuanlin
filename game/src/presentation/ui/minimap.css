@@ -36,7 +36,8 @@ body:not(.hud-touch) #game:has(#mpBadge:not([hidden])) :is(#chatFeed,#quickChat)
 .hud-touch #miniMap{bottom:calc(var(--hud-bottom) + 170px*var(--hud-scale))}
 .hud-touch #game:has(#mpBadge:not([hidden])){--room-top:calc(var(--hud-top) + 52px)}
 .hud-touch #game:has(#mpBadge:not([hidden])):has(#mission:not([hidden])){--room-top:calc(var(--hud-top) + 60px + 101px*var(--hud-scale))}
-.hud-touch #game:has(#mpBadge:not([hidden])) #mpBar{top:var(--room-top)}
+.hud-touch #game:has(#mpBadge:not([hidden])) #mpBar{top:var(--room-top);bottom:auto}
+.hud-touch #game:has(#mpBadge:not([hidden])) #chatFeed{bottom:auto}
 .hud-touch #game:has(#mpBadge:not([hidden])) :is(#chatFeed,#securityStatus){top:calc(var(--room-top) + 44px)}
 @media(min-width:550px) and (max-height:520px) and (orientation:landscape){
   .hud-touch #game:has(#mpBadge:not([hidden])) #mpBar{top:auto;bottom:var(--hud-bottom);left:var(--map-offset)}

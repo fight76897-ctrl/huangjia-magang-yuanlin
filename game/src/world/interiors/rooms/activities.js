@@ -12,7 +12,7 @@ const rooms=new Map([
     ['bookmark','翻看红色书签','BookOpen',-6.1,4.2],['study','挑一个座位','GraduationCap',0,4.65],['notes','翻开医学题库','NotebookPen',3.42,1.1]
   ]],
   ['20:2F 局解实验室',[
-    ['atlas','查阅图谱索引','BookOpen',-3.5,3.98],['bones','观察骨骼','ScanEye',3.03,7.24],['review','翻开复习卡','NotebookPen',-3.5,-.86]
+    ['atlas','查阅图谱索引','BookOpen',-2.45,3.98],['bones','观察骨骼','ScanEye',3.03,7.24],['review','翻开复习卡','NotebookPen',-2.45,-.86]
   ]]
 ])
 

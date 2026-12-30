@@ -240,7 +240,7 @@ export function campusRhythm({scene,world,state,ui}){
     if(!off&&breaks.some(m=>hour*60>=m&&hour*60<m+15))for(const lane of walks){
       const {x,z,dx,dz,length}=lane
       if(Math.hypot(eye.x-x-dx*length/2,eye.z-z-dz*length/2)>[20,25,31,36][quality])continue
-      const count=Math.min([2,4,5,6][quality],Math.round([2,3,5,6][quality]*weight))
+      const count=Math.min([2,3,5,6][quality],Math.round([2,2,5,6][quality]*weight))
       // Each shoulder has its own racetrack. No teleport at loop wrap and no crossing the door axis.
       const r=.62,arc=Math.PI*r,loop=(length+arc)*2
       for(let i=0;i<count;i++){

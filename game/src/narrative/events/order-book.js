@@ -18,8 +18,12 @@ export function outcome(memory){
   if(!heard(memory,'listen'))return null
   return endings[[1,2,3,4,5].filter(i=>heard(memory,'clue'+i)).length>=3?1:2]
 }
-export function clues(memory){
-  return chapters.flatMap(c=>c.choices.filter(o=>heard(memory,o.flag)).map(o=>notes[o.flag]))
+export function clues(memory,completed=memory.get('unsigned:chapter')||0){
+  // The safe-driving award also grants favor. Only a completed order can be a diary entry.
+  return chapters.slice(0,completed).flatMap(c=>{
+    const reply=c.choices.find(o=>heard(memory,o.flag))
+    return reply?[notes[reply.flag]]:[]
+  })
 }
 // Older saves kept the chapter in both the courier book and the encounter log.
 export function resumeBook(job,memory){

@@ -58,6 +58,18 @@ test('all 64 delivery histories survive reload and end exactly once',()=>{
   assert.deepEqual(tally,[32,16,16])
 })
 
+test('safe driving keeps the shared favor but cannot invent an order reply',()=>{
+  const reload=journal([['unsigned:favor',true],['calm:done',1],['unsigned:chapter',1],['unsigned:keep',true]],{chapter:1,done:3})
+  const {memory,job}=reload()
+  assert.equal(clues(memory).length,1);assert(!clues(memory).join('').includes('热汤'))
+  assert(chooseReply(job,memory,1,chapters[1].choices[0]))
+  const after=reload().memory
+  assert.equal(clues(after).length,2);assert.match(clues(after)[1],/节目/)
+  assert(heard(after,'favor'));assert.equal(after.get('calm:done'),1)
+  const old=journal([['unsigned:favor',true]],{chapter:2,done:4})()
+  assert.match(clues(old.memory,old.job.data.chapter)[0],/热汤/)
+})
+
 test('old progress wins over a stale copy, checkpoints do not cross chapters',()=>{
   for(const [log,book,want] of [[3,1,3],[1,4,4],[true,0,0],[7,2,2]]){
     const reload=journal([['unsigned:chapter',log],['unsigned:keep',true]],{chapter:book,done:9})

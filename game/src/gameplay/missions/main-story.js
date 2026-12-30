@@ -58,7 +58,7 @@ export function mainStory(kit){
   }
   function journal(back){
     const {index,entry,order,ending,hint,action,wait}=status(),current=mission()
-    const items=clues(memory)
+    const items=clues(memory,index)
     for(let i=1;i<=Math.min(index,5);i++){
       const clue=trails.info(i).clue
       if(clue)items.push(clue)
