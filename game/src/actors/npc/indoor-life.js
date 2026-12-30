@@ -35,7 +35,7 @@ export function indoorContacts(t,dt,state,previousPos,host,residents,named){
     sight.direction.divideScalar(length)
     const wall=room.world?.rayIntersect(sight)
     if(wall&&wall.distance<length-.04)return
-    if(p.knockDown(t,-strike.side,strike))hit=true
+    if(p.knockDown(t,-strike.side,strike)){hit=true;state.npcReactions?.hit(p,strike)}
   }
   if(room.hasGuide){room.contactHost=host;contact(host)}
   for(const p of room.commercePeople??[])contact(p)

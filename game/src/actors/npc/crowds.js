@@ -227,6 +227,25 @@ export function crowds(scene,world,benches=[]){
       return
     }
     if((state.hull?.active||p.alarm)&&escape(p,t,dt,state))return
+    // React in place, never redirect the route or steal a traffic dodge.
+    const reactions=state.npcReactions
+    if(reactions&&p.range<14&&!p.entering&&!p.leaving){
+      const away=reactions.retreat(p,dt)
+      if(away||!heavy&&reactions.watch(p)){
+        p.speed=0
+        if(away?.step){
+          const {x,z,step}=away,y=ground(x,z),u=(x-path.x)*path.dx+(z-path.z)*path.dz
+          const edge=Math.abs((z-path.z)*path.dx-(x-path.x)*path.dz)
+          if(u>=.25&&u<=path.length-.25&&edge<=path.width*.5-.36&&Math.abs(y-pos.y)<.29&&clear(x,z,y,state,p,p.radius)){
+            pos.set(x,y,z);p.u=u;p.speed=step/dt;student.x=x;student.z=z
+            p.phase+=gaitPhase(step,p.speed)*p.cadence/p.height
+          }
+        }
+        const turn=wrap(Math.atan2(pos.x-state.pos.x,pos.z-state.pos.z)-root.rotation.y)
+        root.rotation.y+=turn*Math.min(1,dt*5);p.look=clamp(turn,-.84,.84)
+        p.poseTime=t;p.posePhase=p.phase;p.nextPose=t;p.nextProbe=t;return
+      }
+    }
     if(heavy&&!p.seeking){
       // Head toward the nearest covered end rather than crossing through buildings.
       if(path.cover==='entry')p.sign=-1

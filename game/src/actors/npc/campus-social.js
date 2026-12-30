@@ -164,7 +164,7 @@ function coupleContacts(couple,world){
       hits.sort((a,b)=>a.hit.timeOfImpact-b.hit.timeOfImpact)
       for(const {p,hit} of hits){
         if(!p.knockDown(t,-hit.side,hit))continue
-        if(!vehicle)break
+        if(!vehicle){state.npcReactions?.hit(p,hit);break}
         state.onContact?.(hit,p)
       }
     }

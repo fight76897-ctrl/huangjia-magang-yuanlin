@@ -83,7 +83,7 @@ export function namedCampus({scene,world,state,hero,camera,lens,clear,onLesson,i
       if(p.stop===stop&&(!stop||p.placed&&p.root.parent===(h?indoor:scene))&&p.activity===now?.activity)continue
       const localMove=!h&&p.placed&&p.root.parent===scene&&p.root.visible&&stop&&
         hypot(stop.x-p.root.position.x,stop.z-p.root.position.z)<65
-      p.placed=false;p.stop=stop;p.activity=now?.activity;p.root.visible=false;p.returning=false
+      p.placed=false;p.stop=stop;p.activity=now?.activity;p.root.visible=false;p.returning=false;p.steppedAside=false
       p.chair=stop?.seat&&h?.seats.find(s=>s.id===stop.seat);p.seated=false
       if(!stop){p.root.removeFromParent();continue}
       const destination=h?indoor:scene
@@ -109,7 +109,7 @@ export function namedCampus({scene,world,state,hero,camera,lens,clear,onLesson,i
     const yaw=hero.root.rotation.y,a=person.root.position
     const side=(a.x-pos.x)*cos(yaw)-(a.z-pos.z)*sin(yaw)>0?1:-1
     companion={person,room:state.inside,left:90,previous:pos.clone(),trail:[],side}
-    person.returning=false;person.pause=0
+    person.returning=false;person.steppedAside=false;person.pause=0
     ui.companion(person)
   }
   function photo(person){
@@ -221,6 +221,21 @@ export function namedCampus({scene,world,state,hero,camera,lens,clear,onLesson,i
       }
       if(p.seated){a.copy(home);p.seated=false}
     }
+    const reactions=state.npcReactions
+    if(reactions&&!lens.active&&!p.chair&&!p.returning&&p.range<14){
+      const away=reactions.retreat(p,dt)
+      if(away||reactions.watch(p)){
+        p.speed=0
+        if(away?.step&&valid(away.x,away.z,a)&&Math.abs(floor(away.x,away.z)-a.y)<.26&&
+          !people.some(q=>q!==p&&q.root.visible&&hypot(away.x-q.root.position.x,away.z-q.root.position.z)<1.01)){
+          a.set(away.x,floor(away.x,away.z),away.z);p.speed=away.step/dt;p.steppedAside=true
+          p.phase+=gaitPhase(away.step/root.scale.y,p.speed)*p.cadence
+        }
+        root.rotation.y+=wrap(atan2(a.x-pos.x,a.z-pos.z)-root.rotation.y)*(1-Math.exp(-dt*6))
+        return
+      }
+    }
+    if(p.steppedAside){p.steppedAside=false;p.returning=true}
     if(near&&!p.returning){
       root.rotation.y+=wrap(atan2(a.x-pos.x,a.z-pos.z)-root.rotation.y)*(1-Math.exp(-dt*6))
       p.speed=0;p.pause=time+.62;return

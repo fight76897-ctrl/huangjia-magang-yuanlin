@@ -343,6 +343,7 @@
     "src/gameplay/shopping/convenience.js",
     "src/gameplay/social/chat.js",
     "src/gameplay/social/interactions.js",
+    "src/gameplay/social/npc-reactions.js",
     "src/gameplay/social/student-union.js",
     "src/gameplay/sports/basketball.js",
     "src/gameplay/sports/club-games.js",
@@ -824,6 +825,7 @@
     "src/shared/utils/draw.js",
     "src/world/buildings/building-palette.js"
   ],
+  "src/gameplay/social/affinity.js": [],
   "src/gameplay/social/campus-arcade.css": [],
   "src/gameplay/social/campus-arcade.js": [
     "src/gameplay/social/campus-arcade.css"
@@ -846,10 +848,15 @@
   ],
   "src/gameplay/social/named-social.css": [],
   "src/gameplay/social/named-social.js": [
+    "src/gameplay/social/affinity.js",
     "src/gameplay/social/named-social.css",
     "src/narrative/characters/named-profiles.js",
+    "src/narrative/dialogue/dialogue.js",
     "src/narrative/events/banquet-rules.js",
     "src/narrative/events/jargon.js"
+  ],
+  "src/gameplay/social/npc-reactions.js": [
+    "src/narrative/dialogue/passers.js"
   ],
   "src/gameplay/social/student-union.js": [
     "src/gameplay/sports/club-games.js"
@@ -991,6 +998,13 @@
     "src/gameplay/shopping/commerce-catalog.js",
     "src/world/map/layout.js"
   ],
+  "src/narrative/dialogue/dialogue.js": [
+    "src/gameplay/social/affinity.js",
+    "src/narrative/dialogue/chen-yuhang.json",
+    "src/narrative/dialogue/lin-zhixia.json",
+    "src/narrative/dialogue/wang.json"
+  ],
+  "src/narrative/dialogue/passers.js": [],
   "src/narrative/events/banquet-rules.js": [
     "src/narrative/events/banquets.json"
   ],

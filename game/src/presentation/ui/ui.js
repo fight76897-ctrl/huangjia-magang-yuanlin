@@ -470,7 +470,7 @@ export function interfaceFor(trees,state,api){
   }
   const outdoors=[['迎新志愿者','我刚从行政楼回来。要一起去学生办吗？',1],['摄影社同学','我想去桥顶拍一张塔影。',5],['图书馆助理','今天的还书车已经回到图书馆了。',3],['校园向导','我最常在紫荆坛和朋友碰头。',2],['课代表','春华堂的同学已经下课了。',7],['划艇社同学','图书馆西边的石阶旁停着龙舟。',4],['校史志愿者','沿着虹桥向西就是凌云塔。',6],['篮球队员','我们待会在综合馆练球。',9],['实验课助教','我要回秋实堂整理今天的课堂笔记。',8]]
   outdoors.push(['书院同学','我刚从宿舍骑过来，待会到图书馆借本书。',3],['美术社同学','我们在湖边画塔影。黄昏的水面会变成金色。',4])
-  function talk(i){
+  function talk(i,person){
     const h=state.inside
     const lines={office:['值班老师','今天想去哪个部门办事？'],library:['图书管理员','想找一个安静的位置吗？可以去自习室看看。'],dorm:h?.room?['室友','我挑了靠阳台的床。书桌旁边还有位置放你的书。']:['书院助理','你要找哪个房间？我这里有楼层名录。'],food:['食堂师傅','烧味刚出炉，还有新煲的糖水。'],gym:['校队队长','下课后我们在球场集合。'],tower:['讲解员','楼上的展览有景湖和校园航拍。'],lab:['实验课老师','今天的研讨在楼里举行。']}
     if(h?.site.type==='dorm'&&h.room&&!h.room.includes('宿舍'))lines.dorm=['书院同学','一楼有几间共用的活动室，楼上是寝室。']
@@ -478,7 +478,8 @@ export function interfaceFor(trees,state,api){
     lines.shop=['店员','文具和课本在两边的架子上。']
     lines.rotunda=['展廊志愿者','圆厅里有一圈校园照片，从门口沿着柱子走一圈就能看到。']
     lines.staff=['值班老师','这里是教工公寓，前面是公共休息区。']
-    const [name,words,dest]=i<0?lines[h.site.type]||['同班同学','我来找自习的位置，一起看看教室吧。']:outdoors[i]
+    const [name,original,dest]=i<0?lines[h.site.type]||['同班同学','我来找自习的位置，一起看看教室吧。']:outdoors[i]
+    const words=state.npcReactions?.line(name,original,person)??original
     panel('talk','MessageCircle',name,`<p class="speech">${words}</p><div class="foot">${cmd('bye','Check','再见')}${cmd('showDir',i<0?'Building2':'Footprints',i<0?'楼层与房间':'一起去'+places[dest].name,true)}</div>`)
     dialog.className='compact';$('#bye').onclick=close;$('#showDir').onclick=()=>i<0?directory():goToGuide(places[dest])
   }

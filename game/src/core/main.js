@@ -1,6 +1,7 @@
 import '../shared/utils/chinese-canvas.js'
 import '../presentation/ui/style.css'
 import {namedCampus} from '../actors/npc/named-campus.js'
+import {createNpcReactions} from '../gameplay/social/npc-reactions.js'
 import {stops} from '../narrative/characters/named-profiles.js'
 import {bridgeVault,lakeJump,lakeWade,lakeExit,lakeReturn,canSwim} from '../physics/movement/lake-entry.js'
 import {railVaultPose} from '../actors/animation/rail-vault.js'
@@ -478,7 +479,9 @@ async function boot(){
     quests.damage('person',hit.impactSpeed)
     if(hit.impactSpeed>.8)shake(hit.impactSpeed/(hull.kind==='tank'?42:hull.kind==='car'?15:8),'thud')
   }
-  state.onContact=struck
+  state.npcReactions=createNpcReactions({state,now:()=>t,wanted:()=>rules.wanted,
+    notice:text=>{if(!document.querySelector('#campusNotice')&&!quests?.current)ui.notice(text)}})
+  state.onContact=(hit,p)=>{struck(hit);state.npcReactions.hit(p,hit)}
   function fallOver(hit){
     const {side,dx,dz,force}=hit,mode=hit.playerMode||state.mode
     const riding=state.mode!=='walk'
@@ -1446,7 +1449,7 @@ async function boot(){
       if(host.root.visible&&room===danceRoom&&story.eligible('dance'))offer(host.root.position,3,'街舞队合练',()=>story.open('dance'))
       if(host.root.visible&&room==='社团活动室'&&site.id===7&&story.eligible('comic'))offer(host.root.position,3,'动漫社在赶稿',story.comic)
       if(host.root.visible&&h.shop)offer(host.root.position,3.56,'和红阿姨聊聊',ui.auntie)
-      else if(host.root.visible)offer(host.root.position,2.45,'交谈',()=>ui.talk(-1))
+      else if(host.root.visible)offer(host.root.position,2.45,'交谈',()=>ui.talk(-1,host))
       for(const point of h.locations){
         if(point.kind==='commerce'||(state.near&&point.kind!=='seat'))continue
         if(point.kind==='seat'&&h.seats.some(s=>Math.hypot(s.x-point.x,s.z-point.z)<.12))continue
@@ -1525,7 +1528,7 @@ async function boot(){
           else pet()
         })
       }
-      if(!state.near)crowd.people.forEach(s=>{if(s.root.visible&&!s.down&&!s.riding)offer(s.root.position,2.7,s.visitor!=null?'和国际访客交谈':'交谈',()=>s.visitor!=null?ui.visitor(s.visitor):ui.talk(s.role))})
+      if(!state.near)crowd.people.forEach(s=>{if(s.root.visible&&!s.down&&!s.riding)offer(s.root.position,2.7,s.visitor!=null?'和国际访客交谈':'交谈',()=>s.visitor!=null?ui.visitor(s.visitor):ui.talk(s.role,s))})
       if(state.mode==='walk'){
         const v=garage.nearest(pos)
         if(v)state.near={label:v.label,act:()=>changeMode(v.mode,v.id),ride:true}
@@ -1675,7 +1678,10 @@ async function boot(){
         const strike=contactImpact(actor,previousPos,pos,dt,state.mode,state.onStudentHit,hull,state.runningContact)
         if(!strike)continue
         struck(strike)
-        if(strike.other&&actor.knockDown(t,-strike.side,strike)&&strike.impactSpeed>=3.5)state.memory.set('incident')
+        if(strike.other&&actor.knockDown(t,-strike.side,strike)){
+          state.npcReactions.hit(actor,strike)
+          if(strike.impactSpeed>=3.5)state.memory.set('incident')
+        }
         if(strike.player){hit??=strike;if(!hull.active)break}
       }
       if(contact&&state.mode!=='car'&&(wallImpact||hit?.player))fallOver(wallImpact||hit)
@@ -1736,6 +1742,7 @@ async function boot(){
       proximity()
       const task=!dive&&!state.fall&&quests.prompt()
       if(task)state.near=task
+      else if(!quests.current)state.npcReactions.rideBy(crowd.people)
       ui.update(t,speed);lastHud=t
     }
     if(t>4&&load.hidden)quests.welcome()
